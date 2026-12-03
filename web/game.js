@@ -31,9 +31,9 @@ window.addEventListener('keydown',e=>{
      return;
    }
    if(e.code==='Enter'&&e.target.matches('button'))return;
-   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','KeyZ','KeyI','KeyC','KeyF','KeyB'].includes(e.code))e.preventDefault();
+   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','KeyZ','KeyI','KeyK','KeyF','KeyB'].includes(e.code))e.preventDefault();
    if(!e.repeat){
-     if(['Escape','KeyZ','KeyI','KeyC'].includes(e.code))closeQuick();
+     if(['Escape','KeyZ','KeyI','KeyK'].includes(e.code))closeQuick();
      else if(e.code==='ArrowUp'||e.code==='ArrowDown')navigateQuick(e.code==='ArrowUp'?-1:1);
      else if(e.code==='ArrowLeft'||e.code==='ArrowRight')cycleQuickTab(e.code==='ArrowLeft'?-1:1);
      else if(e.code==='Enter')activateQuick();
@@ -44,7 +44,7 @@ window.addEventListener('keydown',e=>{
  }
  if(e.target.matches('input,select,textarea')&&document.pointerLockElement!==c)return;
  if(!e.repeat){
-   const tabs={KeyZ:'favorites',KeyI:'inventory',KeyC:'controls',Escape:'expedition'};
+   const tabs={KeyZ:'favorites',KeyI:'inventory',KeyK:'controls',Escape:'expedition'};
    if(tabs[e.code]&&(e.code!=='Escape'||document.pointerLockElement!==c)){
      e.preventDefault();openQuick(tabs[e.code]);return;
    }
@@ -53,19 +53,29 @@ window.addEventListener('keydown',e=>{
  if(gameplayBlocked())return;
  if(e.target.matches('button')&&e.code==='Space')return;
  keys[e.code]=true;
- if(['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+ if(['Space','ArrowLeft','ArrowRight','KeyC','ShiftRight','ShiftLeft'].includes(e.code))e.preventDefault();
  const actions={Space:'attack',KeyF:'spell',KeyQ:'power',KeyE:'secondary_power',KeyR:'dodge',KeyH:'potion',KeyJ:'greater_potion',KeyT:'switch_stance',KeyG:'interact',KeyX:'throw_pebble',KeyB:'swap_weapon'};
  if(!e.repeat&&actions[e.code])queue(actions[e.code]);
  if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code))queue('select_spell',{slot:e.code.slice(-1)});
 });
 window.addEventListener('keyup',e=>keys[e.code]=false);
 window.addEventListener('blur',clearInput);
-c.addEventListener('contextmenu',e=>e.preventDefault());
+// Opera's native right-button mouse gestures may close the tab, outside
+// JavaScript's control. Fullscreen/gameplay uses keyboard or LT for guarding.
+const rightMouseGuardAllowed=()=>AetherController.canMouseGuard(Boolean(document.fullscreenElement),navigator.userAgent,document.pointerLockElement===c);
+$('game').addEventListener('contextmenu',e=>{if(!gameplayBlocked())e.preventDefault()});
+c.addEventListener('auxclick',e=>{if(e.button===2)e.preventDefault()});
+
 c.addEventListener('mousedown',e=>{
- if(gameplayBlocked()||![0,2].includes(e.button))return;
- e.preventDefault();document.activeElement?.blur();inputMode='keyboard';
- if(e.button===0){mouseHeld=true;queue('attack')}
- else mouseGuard=true;
+ if(![0,2].includes(e.button))return;
+ e.preventDefault();
+ if(gameplayBlocked())return;
+ if(e.button===2){
+   if(rightMouseGuardAllowed()){mouseGuard=true;inputMode='keyboard'}
+   return;
+ }
+ document.activeElement?.blur();inputMode='keyboard';
+ mouseHeld=true;queue('attack');
  if(document.pointerLockElement!==c){const request=c.requestPointerLock?.();request?.catch?.(()=>{})}
 });
 window.addEventListener('mouseup',e=>{if(e.button===0)mouseHeld=false;if(e.button===2)mouseGuard=false});
@@ -83,7 +93,7 @@ setInterval(async()=>{
  if(!blocked)a+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.11;
  let f=blocked?0:Math.max(-1,Math.min(1,(keys.KeyW?1:0)-(keys.KeyS?1:0)+(padState?.forward||0)));
  let s=blocked?0:Math.max(-1,Math.min(1,(keys.KeyD?1:0)-(keys.KeyA?1:0)+(padState?.strafe||0)));
- const previousSeed=state.seed,previousHub=state.hub;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!blocked&&!!(keys.ShiftRight||mouseGuard||padState?.guard),sprint:!blocked&&!!(keys.ShiftLeft||padState?.sprint)});
+ const previousSeed=state.seed,previousHub=state.hub;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!blocked&&!!(keys.KeyC||keys.ShiftRight||(mouseGuard&&rightMouseGuardAllowed())||padState?.guard),sprint:!blocked&&!!(keys.ShiftLeft||padState?.sprint)});
  if(!blocked&&(keys.Space||mouseHeld||padState?.attack)&&!state.me.strike&&state.me.last<=state.me.seen){
    const focus=['Staff','Scepter'].includes(state.me.weapon.kind);
    const action=padState?.attack&&!keys.Space&&!mouseHeld&&focus&&!state.safe?'spell':'attack';
@@ -440,14 +450,14 @@ const quickTabs=['favorites','inventory','spells','styles','expedition','control
 let quickTab='favorites',quickIndex=0,quickRows=[],quickKey='';
 const controls=[
  ['Move','W A S D','Left stick'],['Look / turn','Mouse / ← →','Right stick'],
- ['Attack (staff casts on controller)','Left mouse / Space','RT'],['Block or magical ward','Right mouse / right Shift','LT'],['Sprint (hold)','Left Shift','A'],
+ ['Attack (staff casts on controller)','Left mouse / Space','RT'],['Block or magical ward','C / right Shift','LT'],['Sprint (hold)','Left Shift','A'],
  ['Cast selected spell','F','D-pad ←'],['Class power','Q','D-pad →'],['Secondary power','E','Hold Y'],['Swap primary / backup','B','Tap Y'],
  ['Interact / open chest','G','D-pad ↑'],['Evade','R','B'],['Healing potion','H','D-pad ↓'],
  ['Greater potion','J','X → Favorites'],['Spell slots','1 / 2 / 3','Inventory → Spells'],
  ['Cycle stance','T','Right stick click'],['Throw pebble','X','Left stick click'],
  ['Favorites','Z','X'],['Inventory / scroll','I','LB / RB'],
  ['Expedition menu','Esc (after releasing mouse)','Menu / Start'],
- ['Controls','C','View / Back'],['Fullscreen','V / ⛶','⛶ (mouse or keyboard)'],
+ ['Controls','K','View / Back'],['Fullscreen','V / ⛶','⛶ (mouse or keyboard)'],
  ['Menu navigation','↑ ↓ / ← → tabs','LB / RB or D-pad ↑ ↓ · ← → tabs'],
  ['Crafting panels','Tab / mouse','D-pad ↑ ↓ focus · ← → adjust · A activate'],
  ['Activate / favorite / close','Enter / F / Esc','A / X / B']
@@ -508,7 +518,7 @@ function renderQuick(){
      for(const value of values){const cell=document.createElement(index?'td':'th');cell.textContent=value;tr.append(cell)}
      table.append(tr);
    }
-   rows.append(table);$('quickHint').textContent='Controller: '+(padState?.id||'Connect an Xbox-compatible controller and press a button.')+' · A / Enter changes sensitivity settings. Scroll the control list with the right stick or mouse. Gamepad access may require HTTPS or localhost.';
+   rows.append(table);$('quickHint').textContent='Controller: '+(padState?.id||'Connect an Xbox-compatible controller and press a button.')+' · A / Enter changes sensitivity settings. Scroll the control list with the right stick or mouse. Gamepad access may require HTTPS or localhost. Use C or right Shift to guard in fullscreen; right-click guard is available only in windowed pointer-lock play outside Opera.';
    return;
  }
  if(quickTab==='spells'){

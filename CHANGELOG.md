@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2 development preview — Cathedral and fullscreen hotfix
+- Cathedral arches render as fixed world-space vertical planes with near clipping, source-alpha runs and per-column sprite occlusion.
+- C / right Shift guard in fullscreen; K opens controls; LT unchanged. Right-mouse guard is permitted only in windowed pointer-lock play outside Opera.
+- 45 native crossing/turning renders, input-policy tests and 45 gameplay tests passed.
+
 ## 0.8.1 development preview — The workshops
 - Named, linked spell circles with four link profiles in addition to Direct, actual compiler effects and freehand selection of discovered glyphs.
 - Eight martial moves, conditional sequence entries, three named style profiles and re-equippable unlocked augmentations.

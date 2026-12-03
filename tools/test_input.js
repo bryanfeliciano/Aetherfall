@@ -6,6 +6,11 @@ const pad={index:0,connected:true,mapping:'standard',id:'Test Xbox pad',axes:[0,
 Object.defineProperty(global,'navigator',{value:{getGamepads:()=>[pad]},configurable:true});
 require('../web/input.js');
 const controller=new AetherController();
+assert.equal(AetherController.canMouseGuard(false,'Chrome/158',true),true);
+assert.equal(AetherController.canMouseGuard(true,'Chrome/158',true),false);
+assert.equal(AetherController.canMouseGuard(false,'Chrome/158 OPR/141',true),false);
+assert.equal(AetherController.canMouseGuard(false,'Chrome/158',false),false);
+
 function button(index,value){pad.buttons[index]={pressed:!!value,value}}
 assert.equal(controller.sample(0).forward,0);
 pad.axes=[.1,-.6,.6,0];

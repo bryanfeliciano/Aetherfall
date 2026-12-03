@@ -1,4 +1,6 @@
-# Aetherfall Alpha 0.8.1 development preview
+# Aetherfall Alpha 0.8.2 development preview
+
+This hotfix retains the workshop additions of 0.8.1. Cathedral archways now use fixed geometry and near clipping. Fullscreen guard uses C or Right Shift, or LT on an Xbox controller. K opens Controls. The right mouse button is disabled as a guard action in fullscreen and Opera. Actual Windows browser reproduction remains pending.
 
 This workshop-focused preview builds on Alpha 0.8 mythic encounters and preserves the user-confirmed 0.7.1 foundations.
 

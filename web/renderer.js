@@ -9,6 +9,23 @@
  const texCanvas=document.createElement('canvas');texCanvas.width=256;texCanvas.height=384;
  let texPixels=null;
  loaded.then(()=>{if(images.textures.naturalWidth){const g=texCanvas.getContext('2d',{willReadFrequently:true});g.drawImage(images.textures,0,0);texPixels=g.getImageData(0,0,256,384).data}});
+ // Fixed architectural surfaces use their source-alpha runs for per-column occlusion.
+ let archAlphaRuns=null;
+ loaded.then(()=>{
+   const a=asset('CathedralArch');if(!a)return;
+   const canvas=document.createElement('canvas');canvas.width=a.w;canvas.height=a.h;
+   const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,a.w,a.h);
+   const pixels=g.getImageData(0,0,a.w,a.h).data;
+   archAlphaRuns=Array.from({length:a.w},(_,x)=>{
+     const runs=[];let start=-1;
+     for(let y=0;y<=a.h;y++){
+       const opaque=y<a.h&&pixels[(y*a.w+x)*4+3]>127;
+       if(opaque&&start<0)start=y;
+       if(!opaque&&start>=0){runs.push([start,y]);start=-1}
+     }
+     return runs;
+   });
+ });
  const REGIONS={
    'Cathedral':{height:2.8,wall:16,floor:17,ceil:18,glow:'rgba(244,207,128,.25)',decor:[]},
    'Crypt of Embers':{height:1.25,wall:0,floor:4,ceil:7,glow:'rgba(255,142,46,.19)',decor:['Barrels','Torch','Crate','Brazier']},
@@ -150,6 +167,57 @@
    }
    bg.putImageData(plane,0,0);g.drawImage(backdrop,0,0,W,H);
  }
+ function fixedArchColumn(arch,p,dx,dy){
+   if(Math.abs(dx)<1e-8)return null;
+   const depth=(arch.x-p.x)/dx;
+   if(depth<=.12||!Number.isFinite(depth))return null;
+   const width=arch.size*192/168;
+   const offset=(p.y+dy*depth-arch.y)/width+.5;
+   if(offset<0||offset>=1)return null;
+   return {depth,offset};
+ }
+ function drawFixedArches(g,props,p,fx,fy,rx,ry,scale,z){
+   const arches=props.filter(prop=>prop.kind==='CathedralArch');
+   const sprite=asset('CathedralArch');
+   if(!arches.length||!sprite||!archAlphaRuns)return null;
+   const W=g.canvas.width,H=g.canvas.height,occlusion=Array.from({length:Math.ceil(W/2)},()=>[]);
+   // Parallel vertical planes are sorted far-to-near per camera side. No
+   // rotation or camera-facing billboard can occur whilst crossing an arch.
+   for(const arch of arches.sort((a,b)=>Math.abs(b.x-p.x)-Math.abs(a.x-p.x))){
+     if(Math.abs(arch.x-p.x)<.12)continue;
+     for(let x=0;x<W;x+=2){
+       const camera=(x+.5-W/2)/scale,hit=fixedArchColumn(arch,p,fx+rx*camera,fy+ry*camera);
+       if(!hit||hit.depth>=z[x])continue;
+       const height=scale*arch.size/hit.depth,top=H/2-scale*(arch.size-.5)/hit.depth;
+       const u=Math.min(sprite.w-1,Math.floor(hit.offset*sprite.w));
+       for(const [first,last] of archAlphaRuns[u]){
+         const upper=Math.max(0,top+first/sprite.h*height),lower=Math.min(H,top+last/sprite.h*height);
+         if(lower<=upper)continue;
+         const sy=(upper-top)/height*sprite.h,sh=(lower-upper)/height*sprite.h;
+         g.drawImage(sprite.img,sprite.x+u,sprite.y+sy,1,sh,x,upper,2,lower-upper);
+         occlusion[x>>1].push({upper,lower,depth:hit.depth});
+       }
+     }
+   }
+   return occlusion;
+ }
+ function spriteStrip(g,sprite,u,sw,x,top,height,depth,occlusion){
+   if(!occlusion?.[x>>1]?.length){
+     g.drawImage(sprite.img,sprite.x+u,sprite.y,sw,sprite.h,x,top,2,height);return;
+   }
+   let spans=[[Math.max(0,top),Math.min(g.canvas.height,top+height)]];
+   for(const blocker of occlusion[x>>1]){
+     if(blocker.depth>=depth)continue;
+     spans=spans.flatMap(([start,end])=>blocker.lower<=start||blocker.upper>=end?[[start,end]]:[
+       ...(blocker.upper>start?[[start,blocker.upper]]:[]),
+       ...(blocker.lower<end?[[blocker.lower,end]]:[])
+     ]);
+   }
+   for(const [start,end] of spans){
+     if(end<=start)continue;
+     g.drawImage(sprite.img,sprite.x+u,sprite.y+(start-top)/height*sprite.h,sw,(end-start)/height*sprite.h,x,start,2,end-start);
+   }
+ }
  function draw(g,state,a,elapsed,flashType,inputMode="keyboard"){
    const W=g.canvas.width,H=g.canvas.height,p=state.me,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,scale=(W/2)/Math.tan(.525),z=new Float32Array(W);
    const region=regionFor(state);g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,region,W,H);
@@ -179,6 +247,7 @@
      glow.addColorStop(0,torch.kind==='Altar'?'rgba(70,185,220,.17)':region.glow);
      glow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=glow;g.fillRect(x-rad,y-rad,2*rad,2*rad);
    }
+   const archOcclusion=drawFixedArches(g,props,p,fx,fy,rx,ry,scale,z);
    const things=[
       ...state.enemies.map(e=>({...e,type:'enemy',size:e.kind==='Dragon'?2.25:e.kind==='Hydra'?2.3:e.kind==='Manticore'?1.9:e.kind==='Lich'?1.6:e.kind==='Hydra Head'?.75:e.kind==='Phylactery'?.72:e.kind==='Warden'?1.05:e.kind==='Mimic'?.62:.84})),
       ...state.others.filter(e=>e.hp>0).map(e=>({...e,kind:'ally',type:'ally',size:.85})),
@@ -186,7 +255,7 @@
       ...(state.traps||[]).filter(t=>t.state==='armed').map(t=>({...t,kind:'icon:'+t.rune,type:'trap',size:.30})),
       ...(state.hazards||[]).map(e=>({...e,kind:'RuneBurst',type:'trap',size:.8})),
       ...(state.boss_markers||[]).map(e=>({...e,type:'prop'})),
-      ...props.map(e=>({...e,type:'prop'}))
+      ...props.filter(e=>e.kind!=='CathedralArch').map(e=>({...e,type:'prop'}))
    ].map(e=>({...e,depth:(e.x-p.x)*fx+(e.y-p.y)*fy,lateral:(e.x-p.x)*rx+(e.y-p.y)*ry})).sort((a,b)=>b.depth-a.depth);
    for(const e of things){
      if(e.depth<=.09||Math.abs(e.lateral/e.depth)>1.5)continue;
@@ -232,7 +301,7 @@
        const u=Math.max(0,Math.min(sprite.w-1,Math.floor((x-left)/w*sprite.w)));
        if(e.type==='trap'){
          g.save();g.globalAlpha=.86;g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,base-h*.32,2,h*.32);g.restore()
-       }else g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,top,2,h);
+       }else spriteStrip(g,sprite,u,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),x,top,h,e.depth,archOcclusion);
      }
      const cx=Math.floor(center);if(e.type==='enemy'&&cx>=0&&cx<W&&e.depth<z[cx]){
        const barTop=Math.max(24,top-8);g.fillStyle='#281c20';g.fillRect(cx-17,barTop,34,4);
@@ -333,5 +402,5 @@
      const a=weaponAsset(id,gear);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,W,H);
    }
  }
- window.AetherRenderer={draw,drawAsset,loaded,makeProps,previewEquipment};
+ window.AetherRenderer={draw,drawAsset,loaded,makeProps,previewEquipment,fixedArchColumn};
 })();

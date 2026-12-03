@@ -6,6 +6,9 @@
    return Math.abs(value)<=deadzone?0:Math.sign(value)*(Math.abs(value)-deadzone)/(1-deadzone);
  };
  class Controller {
+   static canMouseGuard(fullscreen,userAgent,pointerLocked){
+     return !fullscreen&&!/OPR\/|Opera\//i.test(userAgent||'')&&pointerLocked;
+   }
    constructor(){this.previous=[];this.index=null;this.repeatAt=0;this.direction=0;this.deadzone=.20;this.yStarted=null;this.yLong=false}
    sample(now){
      let pads;
