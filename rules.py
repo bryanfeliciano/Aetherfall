@@ -78,3 +78,29 @@ def compile_spell(runes, form='Bolt', modifier='None'):
     return dict(damage=round(damage*scale*strength),cost=math.ceil(cost*energy*extra),
                 range=reach,targets=targets,angle=math.pi if form=='Nova' else .75 if form=='Cone' else .35,
                 form=form,modifier=modifier,element=runes[0],signature=':'.join([form,modifier,*runes]))
+
+# Recipes are shared by NPC stations and specialist work orders.
+RECIPES = {
+    'Steel': ('Smithing', {'ore': 2, 'coal': 1}, 3),
+    'Silver': ('Smithing', {'silver': 2, 'coal': 1}, 4),
+    'Obsidian': ('Smithing', {'obsidian': 3, 'coal': 1}, 6),
+    'Enchant': ('Enchanting', {'essence': 2, 'crystal': 1}, 3),
+    'Potion': ('Alchemy', {'herb': 2, 'essence': 1}, 2),
+    'Pack': ('Tailoring', {'hide': 3, 'fiber': 2}, 4),
+    'Bag': ('Tailoring', {'hide': 3, 'fiber': 2, 'essence': 3}, 8),
+    'Repair': ('Smithing', {'ore': 1}, 1),
+    'Greater Potion': ('Alchemy', {'herb': 3, 'essence': 2}, 5),
+    'Frost Ward': ('Enchanting', {'crystal': 2, 'essence': 2}, 5),
+    'Rune Research': ('Runecrafting', {'crystal': 2, 'essence': 1}, 4),
+}
+RESOURCE_NAMES=('ore','coal','silver','obsidian','essence','crystal','herb','hide','fiber')
+DISCOVERABLE_RUNES={'Void':(31,24),'Radiance':(23,16)}
+RUNES.update(DISCOVERABLE_RUNES)
+
+def recipe_cost(recipe, profession, skill):
+    specialty, ingredients, fallback=RECIPES[recipe]
+    cost=dict(ingredients)
+    if profession==specialty:
+        first=next(iter(cost));cost[first]=max(1,cost[first]-1-skill//15)
+        fallback=max(1,fallback-1)
+    return cost,fallback

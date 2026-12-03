@@ -89,4 +89,59 @@ class AdvancedCombat(unittest.TestCase):
         self.assertIn('Archer',[e['kind'] for e in r['enemies']])
         self.assertIn('Sentinel',[e['kind'] for e in r['enemies']])
 
+
+
+class CraftAndAttack(unittest.TestCase):
+    def test_attack_after_bash_and_buffer(self):
+        r=s.new_room();p=s.new_player({'cls':'Warrior'},'buffer-test');r['players']={'hero':p};r['safe']=False
+        r['enemies']=[dict(id=0,x=3.4,y=2.5,a=0,hp=150,maxhp=150,kind='Skeleton',windup=0,next=0,learn={})]
+        now=time.monotonic()
+        s.combat_action('power',p,r,now)
+        s.combat_action('attack',p,r,now+.05)
+        self.assertTrue(p['queued_attack'])
+        s.update(r,now+.3,.05)
+        self.assertEqual(r['enemies'][0]['hp'],126)
+        s.update(r,now+.6,.05)
+        self.assertFalse(p['queued_attack']);self.assertEqual(p['animation'],'attack')
+        s.update(r,now+.9,.05)
+        self.assertEqual(r['enemies'][0]['hp'],102)
+        self.assertEqual(p['weapon']['durability'],29)
+        self.assertIn('damage',p['attack_feedback'])
+    def test_specialist_order_and_recovery(self):
+        r=s.new_room();buyer=s.new_player({'cls':'Warrior'},'buyer');smith=s.new_player({'cls':'Wizard'},'smith')
+        r['players']={'buyer':buyer,'smith':smith}
+        buyer['resources'].update(ore=4,coal=2)
+        s.sanctuary('order',{'value':'Steel','slot':'armor'},'buyer',buyer,r)
+        self.assertEqual(buyer['resources']['ore'],3)
+        order=r['orders'][0]['id']
+        self.assertEqual(buyer['order_escrow'],{'ore':1,'coal':1})
+        with self.assertRaises(ValueError): s.sanctuary('fulfill_order',{'id':order},'buyer',buyer,r)
+        smith['profession']='Alchemy'
+        with self.assertRaises(ValueError): s.sanctuary('fulfill_order',{'id':order},'smith',smith,r)
+        smith['profession']='Smithing'
+        s.sanctuary('fulfill_order',{'id':order},'smith',smith,r)
+        self.assertEqual(buyer['armor']['material'],'Steel')
+        self.assertEqual(smith['profession_levels']['Smithing'],1)
+        self.assertEqual(buyer['order_escrow'],{})
+        with self.assertRaises(ValueError): s.sanctuary('fulfill_order',{'id':order},'smith',smith,r)
+        s.sanctuary('order',{'value':'Steel'},'buyer',buyer,r)
+        s.db.commit()
+        restored=s.new_player({},'buyer')
+        self.assertEqual(restored['resources']['ore'],3);self.assertEqual(restored['order_escrow'],{})
+        s.refund_orders(r,buyer);self.assertEqual(buyer['resources']['ore'],3)
+    def test_crafting_and_rune_research(self):
+        r=s.new_room();p=s.new_player({},'crafter');p['materials']=30
+        with self.assertRaises(ValueError):s.sanctuary('spellbook',{'runes':['Void']},'crafter',p,r)
+        p['profession']='Runecrafting'
+        s.sanctuary('craft',{'value':'Rune Research'},'crafter',p,r)
+        self.assertIn('Void',p['known_runes'])
+        s.sanctuary('spellbook',{'runes':['Void'],'form':'Bolt'},'crafter',p,r)
+        s.sanctuary('craft',{'value':'Potion'},'crafter',p,r)
+        s.sanctuary('craft',{'value':'Greater Potion'},'crafter',p,r)
+        self.assertEqual((p['potions'],p['greater_potions']),(1,1))
+        p['profession']='Smithing';p['resources'].update(ore=2,coal=1)
+        total=p['materials'];s.sanctuary('craft',{'value':'Steel'},'crafter',p,r)
+        self.assertEqual(p['resources']['ore'],1);self.assertEqual(p['materials'],total)
+        self.assertEqual(p['profession_levels']['Smithing'],1)
+
 if __name__=='__main__':unittest.main()

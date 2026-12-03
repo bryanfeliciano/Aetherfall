@@ -1,0 +1,9 @@
+92f800a Document Alpha 0.3 and verify upgraded network flow
+9acdce6 Expand enemy tactics, stance switching, ally rewards and combat tests
+d2240a1 Add class powers, bounded spell forms, weapon combat profiles and combat HUD
+12a1865 Document alpha release, verification and remaining systems
+99820f4 Exercise combat, exchange, death and boss logic; add echo opponents
+a8285f9 Optimize raycast and navigation, add launch scripts and regression tests
+c7dbb83 Playable Gothic client with sanctuary controls and directional pixel sprites
+6ff7809 Expand authoritative simulation and persistent sanctuary systems
+4401dcc baseline

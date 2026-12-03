@@ -26,7 +26,7 @@ def profile(t):
     row=db.execute('SELECT data FROM profiles WHERE token=?',(t,)).fetchone()
     return json.loads(row[0]) if row else {}
 def persist(t,p):
-    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions')
+    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire')
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
 def walk(r,x,y):
     return math.isfinite(x) and math.isfinite(y) and 0<=x<len(r['map'][0]) and 0<=y<len(r['map']) and r['map'][int(y)][int(x)]=='.'
@@ -40,19 +40,21 @@ def active(r):
     return [p for p in r['players'].values() if time.monotonic()-p['seen']<25 and p['hp']>0]
 def new_room():
     seed=rng.randrange(2**31)
-    return dict(seed=seed,map=dungeon(seed),wave=0,safe=True,enemies=[],players={},status='Gather your party',wipe=False)
+    return dict(seed=seed,map=dungeon(seed),wave=0,safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[])
 def new_player(q,t):
     cls=q.get('cls','Warrior')
     if cls not in CLASSES: raise ValueError('Unknown class')
     p=dict(cls=cls,secondary='',level=1,xp=0,items=[],weapon=item(cls),armor=item(cls,kind='Armor'),pack=0,
            profession='Smithing',skill=0,runes=['Flame'],stance='Balanced',technique='Slash',
-           ancestry=rng.choice(ANCESTRIES),generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0)
+           ancestry=rng.choice(ANCESTRIES),generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire={})
     p.update(profile(t))
+    for k,v in p['order_escrow'].items(): p['resources'][k]+=v
+    p['order_escrow']={}
     hp,mana,_,_=CLASSES[p['cls']]
     hp+=5*(p['level']-1);mana+=3*(p['level']-1)
     p.update(name=str(q.get('name','Adventurer'))[:20],x=2.5,y=2.5,a=0,hp=hp,mana=mana,stamina=100,
              seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,ready=False,
-             strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0)
+             strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8))
     return p
 def spawn(r):
     r['wave']+=1; r['safe']=False; r['wipe']=False
@@ -84,7 +86,12 @@ def distance_map(r, x,y):
                 dist[nx,ny]=dist[ax,ay]+1;queue.append((nx,ny))
     return dist
 def award(t,p,r,e):
-    p['gold']+=5+r['wave'];p['materials']+=1;p['xp']+=10;p['weapon']['ep']+=2
+    p['gold']+=5+r['wave'];p['materials']+=1;
+    drops=['ore','coal','herb','hide','fiber','essence','crystal']
+    if r['wave']>=2: drops.append('silver')
+    if r['wave']>=3: drops.append('obsidian')
+    for resource in rng.sample(drops,2): p['resources'][resource]+=1
+    p['xp']+=10;p['weapon']['ep']+=2
     if p['xp']>=p['level']*25:
         p['xp']-=p['level']*25;p['level']+=1;p['maxhp']+=5;p['maxmana']+=3;p['hp']=min(p['maxhp'],p['hp']+5);p['notice']='Level advanced!'
     if len(p['items'])<capacity(p):
@@ -101,6 +108,7 @@ def hit(r,t,p,now):
         dx=e['x']-p['x'];dy=e['y']-p['y'];d=math.hypot(dx,dy)
         angle=(math.atan2(dy,dx)-strike['aim']+math.pi)%(2*math.pi)-math.pi
         if d<strike['range'] and abs(angle)<strike.get('angle',.48) and sight(r,p['x'],p['y'],e['x'],e['y']): candidates.append((d,e))
+    if not candidates: p['attack_feedback']='Missed — move closer or aim at an enemy'
     for _,e in sorted(candidates,key=lambda pair:pair[0])[:strike.get('targets',1)]:
         signature=strike['signature']; repeats=e['learn'].get(signature,0)
         damage=strike['damage']*(max(.45,1-repeats*.15) if e['kind']=='Warden' else 1)
@@ -114,7 +122,7 @@ def hit(r,t,p,now):
         p['mastery'][signature]=min(100,p['mastery'].get(signature,0)+1)
         if len(p['mastery'])>100: p['mastery'].pop(next(iter(p['mastery'])))
         persist(t,p)
-        p['notice']=f'{e["kind"]}: {int(damage)} damage'
+        p['notice']=f'{e["kind"]}: {int(damage)} damage';p['attack_feedback']=p['notice']
         if e['hp']<=0:
             defeat(r,t,p,e)
 
@@ -141,6 +149,7 @@ def defeat(r,t,p,e):
         persist(ally_token,ally)
 
 def death(t,p,r):
+    refund_orders(r,p)
     snap=dict(name=p['name'],cls=p['cls'],weapon=p['weapon'],ancestry=p['ancestry'],wave=r['wave'],recovered=False)
     db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Echo',json.dumps(snap)))
     p['gold']=0;p['items']=[]
@@ -148,7 +157,7 @@ def death(t,p,r):
         p['relic']=dict(item=p['weapon'],awakened=False)
     p['weapon']=item(p['cls'])
     p['generation']+=1;p['ancestry']=rng.choice(ANCESTRIES)+' / '+rng.choice(ANCESTRIES)
-    p['level']=1;p['xp']=0;p['secondary']='';p['strike']=None;p['mastery']={};p['potions']=0;p['summon']=None;p['power_at']=0;p['secondary_at']=0;p['ward_until']=0;p['rage_until']=0;p['dodge_until']=0;p['maxhp'],p['maxmana'],_,_=CLASSES[p['cls']]
+    p['level']=1;p['xp']=0;p['secondary']='';p['strike']=None;p['mastery']={};p['potions']=0;p['greater_potions']=0;p['queued_attack']=False;p['summon']=None;p['power_at']=0;p['secondary_at']=0;p['ward_until']=0;p['rage_until']=0;p['dodge_until']=0;p['maxhp'],p['maxmana'],_,_=CLASSES[p['cls']]
     persist(t,p)
 def update(r,now,dt):
     party=active(r)
@@ -157,6 +166,10 @@ def update(r,now,dt):
             p['stamina']=min(100,p['stamina']+dt*14);p['mana']=min(p['maxmana'],p['mana']+dt*7)
             if not r['safe']:
                 hit(r,t,p,now)
+                if p['queued_attack'] and not p['strike'] and now>=p['last']:
+                    p['queued_attack']=False
+                    combat_action('attack',p,r,now)
+                    persist(t,p)
                 summon=p['summon']
                 if summon and now>summon['until']: p['summon']=None
                 elif summon and now>=summon['next']:
@@ -169,9 +182,11 @@ def update(r,now,dt):
     if r['safe']: return
     if not party:
         r['safe']=True;r['wipe']=True;r['enemies']=[];r['status']='Expedition ended. Restore and begin again.'
+        for p in r['players'].values(): p['queued_attack']=False;p['strike']=None
         return
     if not r['enemies']:
         r['safe']=True;r['status']='Sanctuary secured'
+        for p in r['players'].values(): p['queued_attack']=False;p['strike']=None
         for p in party: p['hp']=min(p['maxhp'],p['hp']+25)
         return
     maps=r.setdefault('navigation',{})
@@ -196,6 +211,8 @@ def update(r,now,dt):
                 damage=max(2,(20 if raging else 15 if e['kind']=='Warden' else 7 if e['kind']=='Archer' else 8)+r['wave']//2-MATERIALS[p['armor']['material']][0]*.35)
                 if p['dodge_until']>now: damage=0
                 if p['ward_until']>now: damage*=.35
+                if p['armor'].get('enchant')=='Frost Ward': damage*=.9
+                if p['armor'].get('enchant')=='Ember': damage*=.95
                 if p['stance']=='Defensive': damage*=.85
                 if p['guard'] and p['stamina']>=8:
                     p['stamina']-=8;damage=0 if parry else damage*.25
@@ -231,12 +248,48 @@ def tick():
                 update(r,now,.05)
                 if r['safe']:
                     for t,p in list(r['players'].items()):
-                        if now-p['seen']>120: persist(t,p);del r['players'][t]
+                        if now-p['seen']>120: refund_orders(r,p);persist(t,p);del r['players'][t]
                     if not r['players']: del rooms[code]
             db.commit()
 def number(v):
     if not isinstance(v,(int,float)) or not math.isfinite(v): raise ValueError('Invalid movement')
     return v
+def refund_orders(r,p):
+    for k,v in p['order_escrow'].items(): p['resources'][k]+=v
+    p['order_escrow']={}
+    r['orders']=[order for order in r['orders'] if order['requester']!=p['public_id']]
+
+def validate_recipe(p,recipe,slot):
+    if recipe not in RECIPES or slot not in ('weapon','armor'): raise ValueError('Unknown recipe or slot')
+    if recipe in ('Pack','Bag') and p['pack']>=(1 if recipe=='Pack' else 2): raise ValueError('Already upgraded')
+    if recipe=='Rune Research' and all(rune in p['known_runes'] for rune in DISCOVERABLE_RUNES): raise ValueError('All research runes discovered')
+
+def advance_profession(p):
+    specialty=p['profession'];p['skill']+=1
+    p['profession_levels'][specialty]=p['profession_levels'].get(specialty,0)+1
+
+def apply_recipe(p,recipe,slot):
+    gear=p[slot]
+    if recipe in MATERIALS:
+        gear['material']=recipe;gear['durability']=MATERIALS[recipe][1]
+    elif recipe=='Enchant': gear['enchant']='Ember'
+    elif recipe=='Frost Ward': gear['enchant']='Frost Ward'
+    elif recipe=='Potion': p['potions']+=1
+    elif recipe=='Greater Potion': p['greater_potions']+=1
+    elif recipe in ('Pack','Bag'): p['pack']=1 if recipe=='Pack' else 2
+    elif recipe=='Repair': gear['durability']=MATERIALS[gear['material']][1]
+    elif recipe=='Rune Research': p['known_runes'].append(next(r for r in DISCOVERABLE_RUNES if r not in p['known_runes']))
+    p['notice']=recipe+' crafted'
+
+def craft_recipe(p,recipe,slot):
+    validate_recipe(p,recipe,slot)
+    cost,fallback=recipe_cost(recipe,p['profession'],p['profession_levels'].get(p['profession'],0))
+    if all(p['resources'][k]>=v for k,v in cost.items()):
+        for k,v in cost.items(): p['resources'][k]-=v
+    elif p['materials']>=fallback: p['materials']-=fallback
+    else: raise ValueError('Insufficient ingredients or generic materials')
+    apply_recipe(p,recipe,slot);advance_profession(p)
+
 def sanctuary(action,q,t,p,r):
     if action=='start':
         if p['hp']<=0: raise ValueError('Restore first')
@@ -271,7 +324,12 @@ def sanctuary(action,q,t,p,r):
         if q.get('value') not in PROFESSIONS: raise ValueError('Unknown profession')
         p['profession']=q['value']
     elif action=='spellbook':
-        compile_spell(q.get('runes'),q.get('form','Bolt'),q.get('modifier','None'));p['runes']=q['runes'];p['spell_form']=q.get('form','Bolt');p['spell_modifier']=q.get('modifier','None')
+        compile_spell(q.get('runes'),q.get('form','Bolt'),q.get('modifier','None'));
+        if any(rune not in p['known_runes'] for rune in q['runes']): raise ValueError('Discover that rune through research first')
+        p['runes']=q['runes'];p['spell_form']=q.get('form','Bolt');p['spell_modifier']=q.get('modifier','None')
+        slot=q.get('slot')
+        if slot in ('1','2','3'):
+            p['grimoire'][slot]=dict(runes=list(p['runes']),form=p['spell_form'],modifier=p['spell_modifier'])
     elif action=='stance':
         if q.get('value') not in ('Balanced','Aggressive','Defensive') or q.get('technique') not in ('Slash','Lunge','Flurry'): raise ValueError('Unknown technique')
         p['stance']=q['value'];p['technique']=q['technique']
@@ -279,18 +337,36 @@ def sanctuary(action,q,t,p,r):
         if p['level']<3 or p['secondary'] or q.get('value') not in CLASSES or q['value']==p['cls']: raise ValueError('Requires level 3 and a new class')
         p['secondary']=q['value']
     elif action=='craft':
-        craft=q.get('value');cost={'Steel':3,'Silver':4,'Obsidian':6,'Enchant':3,'Potion':2,'Pack':4,'Bag':8,'Repair':1}.get(craft)
-        if cost is None: raise ValueError('Unknown recipe')
-        specialty='Smithing' if craft in MATERIALS or craft=='Repair' else 'Enchanting' if craft=='Enchant' else 'Alchemy' if craft=='Potion' else 'Tailoring'
-        if p['profession']==specialty: cost=max(1,cost-1)
-        if p['materials']<cost: raise ValueError('Insufficient materials')
-        if craft in ('Pack','Bag') and p['pack']>= (1 if craft=='Pack' else 2): raise ValueError('Already upgraded')
-        p['materials']-=cost;p['skill']+=1
-        if craft in MATERIALS: p['weapon']['material']=craft;p['weapon']['durability']=MATERIALS[craft][1]
-        elif craft=='Enchant': p['weapon']['enchant']='Ember'
-        elif craft=='Potion': p['potions']+=1
-        elif craft in ('Pack','Bag'): p['pack']=1 if craft=='Pack' else 2
-        else: p['weapon']['durability']=MATERIALS[p['weapon']['material']][1]
+        craft_recipe(p,q.get('value'),q.get('slot','weapon'))
+    elif action=='order':
+        recipe=q.get('value');slot=q.get('slot','weapon')
+        if recipe not in RECIPES: raise ValueError('Unknown recipe')
+        if len(r['orders'])>=12 or any(o['requester']==p['public_id'] for o in r['orders']): raise ValueError('One outstanding order per player')
+        validate_recipe(p,recipe,slot)
+        specialty=RECIPES[recipe][0]
+        cost,fallback=recipe_cost(recipe,specialty,0)
+        if not all(p['resources'][k]>=v for k,v in cost.items()): raise ValueError('Work orders require the listed raw materials')
+        for k,v in cost.items(): p['resources'][k]-=v
+        p['order_escrow']=dict(cost)
+        r['orders'].append(dict(id=secrets.token_hex(8),requester=p['public_id'],name=p['name'],recipe=recipe,slot=slot,cost=cost))
+        p['notice']='Work order posted'
+    elif action in ('fulfill_order','cancel_order'):
+        order=next((o for o in r['orders'] if o['id']==q.get('id')),None)
+        if not order: raise ValueError('Order no longer available')
+        owner=next(((token,hero) for token,hero in r['players'].items() if hero['public_id']==order['requester']),None)
+        if not owner: raise ValueError('Requester disconnected')
+        owner_token,hero=owner
+        if action=='cancel_order':
+            if hero is not p: raise ValueError('Only requester can cancel')
+            for k,v in order['cost'].items(): p['resources'][k]+=v
+        else:
+            if hero is p or RECIPES[order['recipe']][0]!=p['profession']: raise ValueError('Requires another player with the matching profession')
+            validate_recipe(hero,order['recipe'],order['slot'])
+            apply_recipe(hero,order['recipe'],order['slot'])
+            advance_profession(p);p['gold']+=2
+            persist(owner_token,hero)
+        hero['order_escrow']={};persist(owner_token,hero)
+        r['orders'].remove(order)
     elif action=='appearance':
         choices={'trim':['Bronze','Silver','Gold'],'palette':['Ash','Crimson','Azure'],'heraldry':['None','Sun','Raven'],'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished']}
         gear=p['armor'] if q.get('slot')=='armor' else p['weapon']
@@ -326,7 +402,9 @@ def combat_action(action,p,r,now):
             x=p['x']-math.cos(p['a'])*.12;y=p['y']-math.sin(p['a'])*.12
             if clear(r,x,y): p['x'],p['y']=x,y
         p['notice']='Evade';return
-    if p['strike'] or now<p['last']: return
+    if p['strike'] or now<p['last']:
+        if action=='attack': p['queued_attack']=True;p['attack_feedback']='Attack queued'
+        return
     if action in ('power','secondary_power'):
         cls=p['secondary'] if action=='secondary_power' else p['cls']
         if not cls: raise ValueError('Choose a secondary class first')
@@ -334,7 +412,7 @@ def combat_action(action,p,r,now):
         name,key,cost,cooldown,effect,damage=POWERS[cls]
         if now<p[clock] or p[key]<cost: return
         p[key]-=cost;p[clock]=now+cooldown;p['last']=now+.55
-        p['notice']=name;p['event']+=1
+        p['notice']=name;p['event']+=1;p['animation']='power'
         if effect=='heal':
             for ally in active(r):
                 if math.hypot(ally['x']-p['x'],ally['y']-p['y'])<5: ally['hp']=min(ally['maxhp'],ally['hp']+damage)
@@ -357,7 +435,7 @@ def combat_action(action,p,r,now):
         compiled=compile_spell(p['runes'],p['spell_form'],p['spell_modifier'])
         key='mana';cost=compiled['cost'];delay=.22;recovery=.75
         if p['cls'] in ('Wizard','Sorcerer','Warlock','Cleric','Druid','Necromancer','Summoner'): cost=max(5,cost-3)
-        effect={'Frost':'frost','Flame':'burn','Storm':'stun','Light':'drain'}[compiled['element']]
+        effect={'Frost':'frost','Flame':'burn','Storm':'stun','Light':'drain','Void':'burn','Radiance':'drain'}[compiled['element']]
         if p['spell_modifier']=='Lingering': effect='burn' if effect=='burn' else 'frost'
         strike=dict(compiled,effect=effect)
     else:
@@ -370,10 +448,10 @@ def combat_action(action,p,r,now):
         if p['technique']=='Lunge': reach+=.65;delay+=.08
         if p['weapon']['enchant']=='Ember': damage+=5
         if p['rage_until']>now: damage*=1.5
-        strike=dict(damage=damage,range=reach,signature=p['technique'],targets=1)
+        strike=dict(damage=damage,range=reach,signature=p['technique'],targets=1,effect='frost' if p['weapon']['enchant']=='Frost Ward' else None)
         key='stamina'
-    if p[key]<cost: return
-    p[key]-=cost;p['last']=now+recovery;p['event']+=1
+    if p[key]<cost: p['attack_feedback']='Insufficient '+key;return
+    p['attack_feedback']='Windup';p['animation']=action;p[key]-=cost;p['last']=now+recovery;p['event']+=1
     strike['damage']*=1+min(.2,p['mastery'].get(strike['signature'],0)*.005)
     p['strike']=dict(strike,at=now+delay,aim=p['a'])
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
@@ -381,7 +459,7 @@ def combat_action(action,p,r,now):
 def snapshot(r,t,p):
     return dict(map=r['map'],seed=r['seed'],wave=r['wave'],safe=r['safe'],status=r['status'],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','weapon','armor','ready')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
-                bank=bank(t),capacity=capacity(p),
+                bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],
                 archive=[dict(id=i,kind=kind,data=json.loads(data)) for i,kind,data in db.execute('SELECT id,kind,data FROM archive ORDER BY id DESC LIMIT 30')] if r['safe'] else [])
 class Handler(SimpleHTTPRequestHandler):
@@ -419,13 +497,23 @@ class Handler(SimpleHTTPRequestHandler):
                             nx=p['x']+dx/norm*dt*speed;ny=p['y']+dy/norm*dt*speed
                             if clear(r,nx,p['y']): p['x']=nx
                             if clear(r,p['x'],ny): p['y']=ny
-                    elif action in ('attack','spell','power','secondary_power','dodge','potion'):
-                        if action=='potion':
-                            if p['hp']<=0 or p['potions']<=0: raise ValueError('No healing potion available')
-                            p['potions']-=1;p['hp']=min(p['maxhp'],p['hp']+45);persist(t,p);db.commit()
+                    elif action in ('attack','spell','power','secondary_power','dodge','potion','greater_potion'):
+                        if action in ('potion','greater_potion'):
+                            key='potions' if action=='potion' else 'greater_potions'
+                            if p['hp']<=0 or p[key]<=0: raise ValueError('No healing potion available')
+                            p[key]-=1;p['hp']=min(p['maxhp'],p['hp']+(45 if action=='potion' else 85));persist(t,p);db.commit()
+                        elif action=='attack' and r['safe'] and p['hp']>0:
+                            if now>=p['last']: p['event']+=1;p['last']=now+.5;p['attack_feedback']='Practice swing';p['animation']='attack'
                         elif not r['safe'] and p['hp']>0:
                             combat_action(action,p,r,now)
                             persist(t,p);db.commit()
+                    elif action=='select_spell':
+                        slot=q.get('slot')
+                        if slot not in ('1','2','3') or slot not in p['grimoire']: raise ValueError('Inscribe that grimoire slot first')
+                        if p['strike']: raise ValueError('Wait for casting recovery')
+                        chosen=p['grimoire'][slot]
+                        p['runes']=list(chosen['runes']);p['spell_form']=chosen['form'];p['spell_modifier']=chosen['modifier']
+                        p['notice']='Grimoire slot '+slot+' equipped';persist(t,p);db.commit()
                     elif action=='switch_stance':
                         if p['hp']<=0 or p['strike'] or now<p['last']: raise ValueError('Wait for recovery')
                         stances=['Balanced','Aggressive','Defensive']
@@ -433,7 +521,7 @@ class Handler(SimpleHTTPRequestHandler):
                         p['last']=now+.3;persist(t,p);db.commit()
                     elif action=='leave':
                         if not r['safe']: raise ValueError('Sanctuary only')
-                        persist(t,p);db.commit();del r['players'][t]
+                        refund_orders(r,p);persist(t,p);db.commit();del r['players'][t]
                     elif action!='state':
                         if not r['safe']: raise ValueError('Sanctuary only')
                         sanctuary(action,q,t,p,r);db.commit()
