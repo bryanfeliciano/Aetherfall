@@ -1,4 +1,4 @@
-# Aetherfall — Alpha 0.8 development preview
+# Aetherfall — Alpha 0.8.1 development preview
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -12,7 +12,7 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 6. Choose a name, private room code, class and ancestry. Paloma, the rotund, decidedly unheroic pigeon-headed humanoid, is available alongside the other seven ancestries. Paloma is an opt-in meme ancestry with 35% lower maximum health, maximum mana, damage, movement speed and resource regeneration; no random new character receives it. Existing characters retain their saved ancestry; use a different browser profile to create another character. Join the room. You begin inside the cathedral sanctuary. Follow the nave to the glowing gate and face it, then press G (controller D-pad up) to ready your party. The Ready / enter next gate button is a convenient alternative.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
-## Upgrade from Alpha 0.2–0.7.1
+## Upgrade from Alpha 0.2–0.8
 
 Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields, including a class-appropriate sidearm and a favorites list. Keep the old folder and database backup until you have confirmed the upgrade. If the browser displays an older interface, refresh it with Ctrl+F5.
 
@@ -61,6 +61,20 @@ Connect an Xbox-compatible controller before or after joining, then press a butt
 
 Use the minimap to locate enemies. Each cleared dungeon unlocks the next region. Return to the cathedral using the entrance portal or Return to Cathedral button to reveal the next gate. The golden minimap marker shows the available gate; earlier doors stay visible as cleared. Up to seven recent gates are displayed. Treasure chests appear during combat; a chest may be a hidden mimic. Regular third-wave Wardens adapt to repeated techniques/spells; mythic floors use their own encounters instead. Archers appear from wave two, shielded Sentinels from wave four. Nearby party members receive shared progression and materials on enemy defeat.
 
+### Advanced spellcraft and martial training
+
+After clearing your first wave, open Spellbook & martial techniques. Name a spell, choose runes in unlocked rings, select a form and modifier, and connect consecutive rings. Direct links preserve the original stats. Amplify strengthens a spell at higher cost, Recycle lowers mana use with a damage tradeoff, Fork adds a target, and Resonance rewards matching adjacent runes. Fork and Resonance unlock at ring three. The preview shows estimated damage, mana cost, cast time, reach and target count. Save three named grimoire slots and select from the Spells menu.
+
+Use Draw a rune to trace one of six discovered fictional glyphs with the mouse. Select the destination ring and guide; drawing in either stroke direction is supported. A clear recognized shape selects a discovered rune. Dropdowns remain available for controller users.
+
+Custom martial styles now have a name, three saved profile slots, eight moves and optional move conditions. The sequence skips a condition that is not satisfied, such as After parry, After evade, Low stamina or Target staggered. When no condition matches, the default technique is used. The Styles quick menu equips saved profiles after recovery; switching body augmentations requires sanctuary access. Purchased augmentations can be re-equipped without paying again. Progression remains based on landed melee hits.
+
+### Advanced crafting
+
+At the cathedral, select an equipped item in the crafting target selector. The Alchemy laboratory uses two magical reagents and a mixing rhythm. Preview the result before brewing healing, mana, stamina or cleansing infusions. Tonics can be favorited and used during combat. Temper a weapon with a Keen, Enduring, Swift or Balanced profile for tradeoffs in damage, attack timing and maximum durability. Re-inscribing words of power provides weapon or armor effects; potency, efficiency and stability change the actual combat statistics. The existing profession levels advance with each completed activity.
+
+Equipment appearance now supports the active and backup weapons separately, armor head/cape/shoulder overlays, and a direction-selectable sprite preview. Individual overlay positions remain approximate and depend on the base sprite. Select an unwanted backpack item and choose Salvage at the sanctuary to reclaim ordinary crafting resources and some EP-dependent materials.
+
 ### Mythic expeditions and loot
 
 | Floor | Mythic encounter | Mechanic |
@@ -90,7 +104,7 @@ Between waves, use the sanctuary buttons and expandable panels. Restore health, 
 
 Linux/macOS: python3 server.py. Windows: py -3 server.py.
 Tests: python -m unittest -v test_game test_simulation
-Syntax: python -m py_compile server.py rules.py; node --check web/game.js; node --check web/input.js. Controller mapping verification: node tools/test_input.js. Optional browser smoke: python tools/test_browser.py (Playwright and Chromium required for development only; set AETHER_CHROMIUM to the executable path when using an existing Chromium install).
+Syntax: python -m py_compile server.py rules.py; node --check web/game.js; node --check web/input.js. Controller mapping verification: node tools/test_input.js; node tools/test_runes.js. Optional browser smoke: python tools/test_browser.py (Playwright and Chromium required for development only; set AETHER_CHROMIUM to the executable path when using an existing Chromium install).
 Configuration: --host, --port and AETHER_DB environment variable. Optional art rebuild: python tools/build_assets.py PATH_TO_ART_KIT_01 PATH_TO_ART_KIT_02 (requires Pillow, NumPy and SciPy only when regenerating the atlas). No additional game runtime libraries are needed.
 SQLite schema is initialized automatically at startup; no database or credentials are shipped.
 

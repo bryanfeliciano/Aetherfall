@@ -30,7 +30,7 @@ def profile(t):
 def persist(t,p):
     sync_relic(p)
     prune_favorites(p)
-    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot','mythic_materials')
+    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot','mythic_materials','spell_links','spell_name','style_conditions','styles','style_name','unlocked_augments','tonics')
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
 HUB_MAP=sanctuary_map()
 HUB_SPAWN=(2.5,9.5)
@@ -125,9 +125,13 @@ def new_player(q,t):
     if ancestry!='Random' and ancestry not in ANCESTRIES: raise ValueError('Unknown ancestry')
     p=dict(cls=cls,secondary='',level=1,xp=0,items=[],weapon=item(cls),armor=item(cls,kind='Armor'),pack=0,
            profession='Smithing',skill=0,runes=['Flame'],stance='Balanced',technique='Slash',
-           ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire=starter_grimoire(),lineage=[],talent='None',worthiness=0,circle_open=False,circle_rank=1,circle_uses=0,training_open=False,style_moves=[],augmentation='None',martial_hits=0,favorites=['potion','greater_potion'],mythic_materials={})
+           ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire=starter_grimoire(),lineage=[],talent='None',worthiness=0,circle_open=False,circle_rank=1,circle_uses=0,training_open=False,style_moves=[],augmentation='None',martial_hits=0,favorites=['potion','greater_potion'],mythic_materials={},spell_links=[],spell_name='',style_conditions=[],styles={},style_name='',unlocked_augments=[],tonics={'mana_tonic':0,'stamina_tonic':0,'cleansing_tonic':0})
     stored=profile(t)
     p.update(stored)
+    p['spell_links']=normalize_links(p['runes'],stored.get('spell_links'))
+    for entry in p['grimoire'].values():entry['links']=normalize_links(entry['runes'],entry.get('links'))
+    p['style_conditions']=normalize_style_conditions(p['style_moves'],stored.get('style_conditions'))
+    if p['augmentation']!='None' and p['augmentation'] not in p['unlocked_augments']:p['unlocked_augments'].append(p['augmentation'])
     if 'backup_weapon' not in p: p['backup_weapon']=item(p['cls'],kind=SIDEARMS[p['cls']])
     p.setdefault('active_weapon_slot','primary')
     if stored and 'training_open' not in stored:p['training_open']=True
@@ -205,7 +209,7 @@ def spawn(r):
     r['status']='Hunt '+encounter_label(r['floor']) if boss_kind else 'Survive the wave in '+r['theme']
     for p in party:
         p['ready']=False;p['stones']=3
-        for key in ('grab_until','slow_until','silence_until','venom_until','venom_next','void_until'):p.pop(key,None)
+        for key in ('grab_until','slow_until','silence_until','venom_until','venom_next','void_until','parry_until'):p.pop(key,None)
 def interact_chest(r,t,p):
     if in_hub(r) or r['wave']==0 or r['wipe'] or p['hp']<=0: raise ValueError('Explore the dungeon to open a chest')
     candidates=[]
@@ -343,7 +347,7 @@ def hit(r,t,p,now):
         if e['kind']=='Manticore' and strike.get('effect') in ('stun','frost'):
             for hero in r['players'].values():hero['grab_until']=0
         effect=strike.get('effect')
-        if effect in ('frost','stun'): e['slow_until']=now+(2 if effect=='frost' else 1);e['windup']=0;e['next']=now+1
+        if effect in ('frost','stun'): e['slow_until']=now+(2 if effect=='frost' else 1)*strike.get('effect_duration',1);e['windup']=0;e['next']=now+1
         if effect=='drain': p['hp']=min(p['maxhp'],p['hp']+damage*.35)
         if effect in ('burn','venom'): e['burn_until']=now+3;e['burn_next']=now+.8;e['burn_owner']=t
         p['mastery'][signature]=min(100,p['mastery'].get(signature,0)+1)
@@ -408,7 +412,7 @@ def death(t,p,r):
     snap=dict(name=p['name'],cls=p['cls'],weapon=p['weapon'],ancestry=p['ancestry'],wave=r['wave'],recovered=False)
     db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Echo',json.dumps(snap)))
     p['gold']=0;p['items']=[]
-    for key in ('grab_until','slow_until','silence_until','venom_until','venom_next','void_until'):p.pop(key,None)
+    for key in ('grab_until','slow_until','silence_until','venom_until','venom_next','void_until','parry_until'):p.pop(key,None)
     if p['relic'] is None:
         p['relic']=dict(item=copy.deepcopy(p['weapon']),awakened=False,equipped=False)
     elif p['relic'].get('equipped'):
@@ -428,8 +432,8 @@ def death(t,p,r):
     p['worthiness']=0
     p['level']=1;p['xp']=0;p['secondary']='';p['strike']=None;p['mastery']={};p['potions']=0;p['greater_potions']=0;p['queued_attack']=False;p['summon']=None;p['power_at']=0;p['secondary_at']=0;p['ward_until']=0;p['rage_until']=0;p['dodge_until']=0
     p['maxhp'],p['maxmana']=resource_limits(p)
-    p['training_open']=False;p['style_moves']=[];p['augmentation']='None';p['martial_hits']=0;p['style_index']=0;p['style_last']=0
-    p['circle_open']=False;p['circle_rank']=1;p['circle_uses']=0;p['grimoire']=starter_grimoire();p['runes']=['Flame'];p['spell_form']='Bolt';p['spell_modifier']='None'
+    p['training_open']=False;p['style_moves']=[];p['style_conditions']=[];p['styles']={};p['style_name']='';p['unlocked_augments']=[];p['augmentation']='None';p['martial_hits']=0;p['style_index']=0;p['style_last']=0
+    p['circle_open']=False;p['circle_rank']=1;p['circle_uses']=0;p['grimoire']=starter_grimoire();p['runes']=['Flame'];p['spell_form']='Bolt';p['spell_modifier']='None';p['spell_links']=[];p['spell_name']='';p['tonics']={key:0 for key in TONIC_NAMES}
     persist(t,p)
 def enemy_hit(r,p,now,amount,effect=''):
     damage=max(2,amount-MATERIALS[p['armor']['material']][0]*.35)
@@ -437,21 +441,25 @@ def enemy_hit(r,p,now,amount,effect=''):
     if p['ward_until']>now:damage*=.35
     if p['armor'].get('enchant')=='Frost Ward':damage*=.9
     if p['armor'].get('enchant')=='Ember':damage*=.95
+    if p['armor'].get('word_modifier')=='Stable':damage*=.95
+    if p['armor'].get('enchant')=='Ward':damage*=1-.12*word_power(p['armor'])
+    if p['armor'].get('enchant')=='Resolve' and p['guard']:damage*=1-.18*word_power(p['armor'])
     if p['armor'].get('affinity','').lower()==effect and effect:damage*=.65
     if p['stance']=='Defensive':damage*=.85
     if p['augmentation']=='Stonehide':damage*=.85
     damage*=component_factors(p['armor'],'armor')[0]
     if p['talent']=='Resolve' and p['guard']:damage*=.85
     parry=p['guard'] and now-p['guard_at']<.65
-    if p['guard'] and p['warding'] and p['mana']>=8:
-        p['mana']-=8;damage=0 if parry else damage*.25
+    guard_cost=6 if p['armor'].get('word_modifier')=='Efficient' else 8
+    if p['guard'] and p['warding'] and p['mana']>=guard_cost:
+        p['mana']-=guard_cost;damage=0 if parry else damage*.25
         p['notice']='Ward deflection!' if parry else 'Ward absorbed damage'
-    elif p['guard'] and not p['warding'] and p['stamina']>=8:
-        p['stamina']-=8;damage=0 if parry else damage*.25
+    elif p['guard'] and not p['warding'] and p['stamina']>=guard_cost:
+        p['stamina']-=guard_cost;damage=0 if parry else damage*.25
         if parry:p['notice']='Parry!'
     else:parry=False
     token=next(t for t,v in r['players'].items() if v is p)
-    if parry:p['worthiness']+=1;persist(token,p)
+    if parry:p['worthiness']+=1;p['parry_until']=now+1.3;persist(token,p)
     p['hp']=max(0,p['hp']-damage)
     if damage>0:
         if effect=='silence':p['silence_until']=now+1.5;p['notice']='Ink disrupts your spell circle'
@@ -490,7 +498,7 @@ def update(r,now,dt):
                 p['sprinting']=False
                 if p['warding']: p['warding']=False;p['guard']=False
             if not p['sprinting']:
-                p['stamina']=min(100,p['stamina']+dt*14*factor*(.9 if p['augmentation']=='Quickstep' else 1))
+                p['stamina']=min(100,p['stamina']+dt*14*factor*(.9 if p['augmentation']=='Quickstep' else 1)*(1+.2*word_power(p['armor']) if p['armor'].get('enchant')=='Flow' else 1))
             if p['warding']:
                 p['mana']=max(0,p['mana']-dt*10)
                 if p['mana']<8: p['warding']=False;p['guard']=False;p['ward_exhausted']=True;p['notice']='Ward depleted'
@@ -641,23 +649,27 @@ def validate_recipe(p,recipe,slot):
     if recipe=='Rune Research' and not p['circle_open']: raise ValueError('Complete your first wave before rune research')
     if recipe=='Rune Research' and all(rune in p['known_runes'] for rune in DISCOVERABLE_RUNES): raise ValueError('All research runes discovered')
 
-def advance_profession(p):
-    specialty=p['profession'];p['skill']+=1
+def advance_profession(p,specialty=None):
+    specialty=specialty or p['profession'];p['skill']+=1
     p['profession_levels'][specialty]=p['profession_levels'].get(specialty,0)+1
+
+def max_durability(gear):
+    profile=TEMPER_PROFILES.get(gear.get('temper','Balanced'),TEMPER_PROFILES['Balanced'])
+    return round(MATERIALS[gear['material']][1]*profile[1])
 
 def apply_recipe(p,recipe,slot):
     gear=p[slot]
     if recipe in ('Greatsword','Warhammer'): p['items'].append(item(p['cls'],'Steel',kind=recipe))
     elif recipe in MATERIALS:
-        gear['material']=recipe;gear['durability']=MATERIALS[recipe][1]
+        gear['material']=recipe;gear['durability']=max_durability(gear)
         if gear.get('mythic_source')=='ManticoreStinger' and gear.get('enchant')=='Venom':gear['enchant']='None'
         for key in ('affinity','mythic_source'):gear.pop(key,None)
-    elif recipe=='Enchant': gear['enchant']='Ember'
-    elif recipe=='Frost Ward': gear['enchant']='Frost Ward'
+    elif recipe=='Enchant': gear['enchant']='Ember';gear.pop('word_modifier',None)
+    elif recipe=='Frost Ward': gear['enchant']='Frost Ward';gear.pop('word_modifier',None)
     elif recipe=='Potion': p['potions']+=1
     elif recipe=='Greater Potion': p['greater_potions']+=1
     elif recipe in ('Pack','Bag'): p['pack']=1 if recipe=='Pack' else 2
-    elif recipe=='Repair': gear['durability']=MATERIALS[gear['material']][1]
+    elif recipe=='Repair': gear['durability']=max_durability(gear)
     elif recipe=='Rune Research': p['known_runes'].append(next(r for r in DISCOVERABLE_RUNES if r not in p['known_runes']))
     p['notice']=recipe+' crafted'
 
@@ -672,17 +684,27 @@ def craft_recipe(p,recipe,slot):
 
 FAVORITE_LIMIT=8
 POTION_HEAL={'potion':('potions',45),'greater_potion':('greater_potions',85)}
+TONIC_NAMES=('mana_tonic','stamina_tonic','cleansing_tonic')
 
 def favorite_candidates(p):
     owned=[p['weapon'],p['backup_weapon'],*p['items']]
     if p['relic'] and p['relic'].get('awakened'): owned.append(p['relic']['item'])
-    return set(POTION_HEAL)|{i['id'] for i in owned if i['kind'] in WEAPONS}
+    return set(POTION_HEAL)|set(TONIC_NAMES)|{i['id'] for i in owned if i['kind'] in WEAPONS}
 
 def prune_favorites(p):
     valid=favorite_candidates(p)
     p['favorites']=[key for key in dict.fromkeys(p.get('favorites',[])) if key in valid][:FAVORITE_LIMIT]
 
 def consume_potion(p,action):
+    if action in TONIC_NAMES:
+        if p['hp']<=0 or p['tonics'].get(action,0)<=0:raise ValueError('No tonic available')
+        p['tonics'][action]-=1
+        if action=='mana_tonic':p['mana']=min(p['maxmana'],p['mana']+55)
+        elif action=='stamina_tonic':p['stamina']=min(100,p['stamina']+55)
+        else:
+            for timer in ('venom_until','slow_until','silence_until','void_until','grab_until'):p[timer]=0
+        p['notice']=action.replace('_',' ').title()+' consumed'
+        return
     key,heal=POTION_HEAL[action]
     if p['hp']<=0 or p[key]<=0: raise ValueError('No healing potion available')
     p[key]-=1
@@ -767,7 +789,7 @@ def activate_favorite(p,key,now,safe):
     if key not in p['favorites'] or key not in favorite_candidates(p):
         raise ValueError('Favorite unavailable')
     if p['hp']<=0: raise ValueError('Restore first')
-    if key in POTION_HEAL:
+    if key in POTION_HEAL or key in TONIC_NAMES:
         consume_potion(p,key)
         return
     if p['weapon']['id']==key: return
@@ -815,9 +837,62 @@ def forge_mythic(p,key,slot):
     p['mythic_materials'][key]-=1
     if not p['mythic_materials'][key]:del p['mythic_materials'][key]
     p['materials']-=3
-    gear.update(material=name,durability=MATERIALS[name][1],affinity=element,mythic_source=key,creator=p['name'])
+    gear.update(material=name,affinity=element,mythic_source=key,creator=p['name']);gear['durability']=max_durability(gear)
     if material=='ManticoreStinger':gear['enchant']='Venom'
     advance_profession(p);p['notice']=name+' forged'
+
+def safe_name(value,default):
+    if not isinstance(value,str):raise ValueError('Invalid name')
+    return ''.join(c for c in value.strip() if c.isprintable())[:32] or default
+
+def apply_style(p,entry,safe):
+    augment=entry['augmentation']
+    if not safe and augment!=p['augmentation']:raise ValueError('Change body augmentation at the sanctuary')
+    p.update(style_moves=list(entry['moves']),style_conditions=list(entry['conditions']),augmentation=augment,style_name=entry['name'],style_index=0,style_last=0)
+
+def select_style(p,slot,now,safe):
+    if slot not in p['styles']:raise ValueError('Train that style first')
+    if p['hp']<=0 or p['strike'] or (not safe and now<p['last']):raise ValueError('Wait for recovery')
+    apply_style(p,p['styles'][slot],safe)
+    if not safe:p['last']=now+.35
+    p['notice']='Style equipped: '+p['style_name']
+
+def choose_style(p,r,now,reach):
+    moves=p['style_moves'];conditions=normalize_style_conditions(moves,p['style_conditions'])
+    index=p['style_index'] if now-p['style_last']<2.5 else 0
+    for offset in range(len(moves)):
+        candidate=(index+offset)%len(moves);condition=conditions[candidate]
+        valid=condition=='Always' or (condition=='After parry' and p.get('parry_until',0)>now) or (condition=='After evade' and p['dodge_until']+.65>now) or (condition=='Low stamina' and p['stamina']<45)
+        if condition=='Target staggered':
+            valid=any(e.get('slow_until',0)>now and abs((math.atan2(e['y']-p['y'],e['x']-p['x'])-p['a']+math.pi)%(2*math.pi)-math.pi)<.65 and math.hypot(e['x']-p['x'],e['y']-p['y'])<reach and sight(r,p['x'],p['y'],e['x'],e['y']) for e in r['enemies'])
+        if valid:return candidate,moves[candidate]
+    return None
+
+def experiment_brew(p,ingredients,method):
+    result,count=brew_result(ingredients,method)
+    cost=Counter(ingredients)
+    if any(p['resources'][resource]<qty for resource,qty in cost.items()):raise ValueError('Insufficient ingredients')
+    for resource,qty in cost.items():p['resources'][resource]-=qty
+    if result in TONIC_NAMES:p['tonics'][result]+=count
+    else:p[POTION_HEAL[result][0]]+=count
+    advance_profession(p,'Alchemy');p['notice']='Brewed '+str(count)+' '+result.replace('_',' ')
+
+def temper_item(p,slot,profile):
+    if slot not in ('weapon','backup_weapon') or profile not in TEMPER_PROFILES:raise ValueError('Choose a weapon and temper')
+    gear=p[slot]
+    if gear.get('temper','Balanced')==profile:raise ValueError('Already tempered that way')
+    if p['resources']['ore']<2 or p['resources']['coal']<1:raise ValueError('Requires two ore and one coal')
+    p['resources']['ore']-=2;p['resources']['coal']-=1
+    gear['temper']=profile;gear['durability']=min(gear['durability'],max_durability(gear))
+    advance_profession(p,'Smithing');p['notice']=profile+' temper applied'
+
+def inscribe_words(p,slot,word,modifier):
+    if slot not in ('weapon','backup_weapon','armor') or word not in (WORDS_ARMOR if slot=='armor' else WORDS_WEAPON) or modifier not in WORD_MODIFIERS:raise ValueError('Choose valid words for the equipment slot')
+    cost=3 if modifier=='Potent' else 2
+    if p['resources']['essence']<cost or p['resources']['crystal']<1:raise ValueError('Insufficient essence or crystal')
+    p['resources']['essence']-=cost;p['resources']['crystal']-=1
+    p[slot].update(enchant=word,word_modifier=modifier)
+    advance_profession(p,'Enchanting');p['notice']=word+' inscription applied'
 
 def sanctuary(action,q,t,p,r):
     if action=='enter_gate': enter_gate(r,p,q.get('floor'))
@@ -838,10 +913,16 @@ def sanctuary(action,q,t,p,r):
     elif action=='withdraw':
         if bank(t)<5: raise ValueError('Need 5 bank gold')
         save(t,bank(t)-5);p['gold']+=5
-    elif action in ('sell','equip','list','publish'):
+    elif action in ('sell','equip','list','publish','salvage'):
         i=next((i for i in p['items'] if i['id']==q.get('item')),None)
         if i is None: raise ValueError('Select an item')
         if action=='sell': p['gold']+=value(i);p['items'].remove(i)
+        elif action=='salvage':
+            p['items'].remove(i)
+            resource='hide' if i['kind']=='Armor' else 'silver' if i['material']=='Silver' else 'obsidian' if i['material']=='Obsidian' else 'ore'
+            p['resources'][resource]+=1
+            p['materials']+=1+min(3,i['ep']//10)
+            p['notice']='Salvaged '+i['material']+' '+i['kind']
         elif action=='equip': equip_item(p,i)
         elif action=='list':
             price=q.get('price')
@@ -858,22 +939,30 @@ def sanctuary(action,q,t,p,r):
         if q.get('value') not in PROFESSIONS: raise ValueError('Unknown profession')
         p['profession']=q['value']
     elif action=='spellbook':
-        validate_circle(p,q.get('runes'),q.get('form','Bolt'),q.get('modifier','None'))
-        p['runes']=q['runes'];p['spell_form']=q.get('form','Bolt');p['spell_modifier']=q.get('modifier','None')
+        runes=q.get('runes');form=q.get('form','Bolt');modifier=q.get('modifier','None');links=q.get('links')
+        compiled=validate_circle(p,runes,form,modifier,links)
+        name=safe_name(q.get('name',''),' '.join(runes)+' '+form)
+        p.update(runes=list(runes),spell_form=form,spell_modifier=modifier,spell_links=compiled['links'],spell_name=name)
         slot=q.get('slot')
         if slot in ('1','2','3'):
-            p['grimoire'][slot]=dict(runes=list(p['runes']),form=p['spell_form'],modifier=p['spell_modifier'])
+            p['grimoire'][slot]=dict(runes=list(runes),form=form,modifier=modifier,links=compiled['links'],name=name)
     elif action=='stance':
         if q.get('value') not in ('Balanced','Aggressive','Defensive') or q.get('technique') not in ('Slash','Lunge','Flurry'): raise ValueError('Unknown technique')
         p['stance']=q['value'];p['technique']=q['technique']
     elif action=='train_style':
-        moves=q.get('moves');augment=q.get('augmentation','None')
-        validate_style(p,moves,augment)
-        if augment!='None' and augment!=p['augmentation']:p['materials']-=4
-        p['style_moves']=list(moves);p['augmentation']=augment;p['style_index']=0;p['style_last']=0
-        p['notice']='Custom style trained'
+        moves=q.get('moves');augment=q.get('augmentation','None');conditions=q.get('conditions')
+        validate_style(p,moves,augment,conditions)
+        if augment!='None' and augment!=p['augmentation'] and augment not in p['unlocked_augments']:
+            p['materials']-=4;p['unlocked_augments'].append(augment)
+        entry=dict(moves=list(moves),conditions=normalize_style_conditions(moves,conditions),augmentation=augment,name=safe_name(q.get('name',''),'Custom style'))
+        slot=q.get('slot')
+        if slot in ('1','2','3'):p['styles'][slot]=entry
+        apply_style(p,entry,True);p['notice']='Custom style trained'
     elif action=='clear_style':
-        p['style_moves']=[];p['augmentation']='None';p['style_index']=0;p['style_last']=0;p['notice']='Default fighting style restored'
+        p['style_moves']=[];p['style_conditions']=[];p['style_name']='';p['augmentation']='None';p['style_index']=0;p['style_last']=0;p['notice']='Default fighting style restored'
+    elif action=='brew':experiment_brew(p,q.get('ingredients'),q.get('method'))
+    elif action=='temper':temper_item(p,q.get('slot'),q.get('profile'))
+    elif action=='inscribe_words':inscribe_words(p,q.get('slot'),q.get('word'),q.get('modifier'))
     elif action=='multiclass':
         if p['level']<3 or p['secondary'] or q.get('value') not in CLASSES or q['value']==p['cls']: raise ValueError('Requires level 3 and a new class')
         p['secondary']=q['value']
@@ -914,15 +1003,23 @@ def sanctuary(action,q,t,p,r):
         hero['order_escrow']={};persist(owner_token,hero)
         r['orders'].remove(order)
     elif action=='assemble_equipment':
-        slot=q.get('slot');chosen=q.get('components')
-        if slot not in COMPONENTS or not isinstance(chosen,dict) or set(chosen)!=set(COMPONENTS[slot]): raise ValueError('Choose every component on the selected equipment slot')
-        if any(value not in COMPONENTS[slot][key] for key,value in chosen.items()): raise ValueError('Unknown component')
-        gear=p[slot];old=equipment_components(gear,slot);cost=sum(old[k]!=v for k,v in chosen.items())
+        slot=q.get('slot');chosen=q.get('components');category='weapon' if slot=='backup_weapon' else slot
+        if category not in COMPONENTS or not isinstance(chosen,dict) or set(chosen)!=set(COMPONENTS[category]): raise ValueError('Choose every component on the selected equipment slot')
+        if any(value not in COMPONENTS[category][key] for key,value in chosen.items()): raise ValueError('Unknown component')
+        gear=p[slot];old=equipment_components(gear,category);cost=sum(old[k]!=v for k,v in chosen.items())
         if cost>p['materials']: raise ValueError('Insufficient materials for assembly')
         p['materials']-=cost;gear['components']=dict(chosen);p['notice']='Equipment components assembled'
     elif action=='appearance':
         choices={'trim':['Bronze','Silver','Gold'],'palette':list(PALETTES),'heraldry':['None','Sun','Raven','Cross','Star','Diamond'],'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished'],'style':['Plate','Cloth','Royal Plate']}
-        gear=p['armor'] if q.get('slot')=='armor' else p['weapon']
+        slot=q.get('slot','weapon')
+        if slot not in ('weapon','backup_weapon','armor'):raise ValueError('Unknown equipment slot')
+        gear=p[slot]
+        if slot=='armor':
+            visuals={'head':['Default','Helm','Sallet'],'cape':['Default','Cape'],'shoulders':['Default','Pauldrons']}
+            parts=gear.setdefault('visual_parts',{})
+            for key,values in visuals.items():
+                if q.get(key) in values:parts[key]=q[key]
+
         for k,values in choices.items():
             if q.get(k) in values: gear[k]=q[k]
         for channel in ('cloth_color','trim_color','metal_color'):
@@ -930,7 +1027,7 @@ def sanctuary(action,q,t,p,r):
             color=q.get(channel)
             if isinstance(color,str) and len(color)==7 and color[0]=='#' and all(c in '0123456789abcdefABCDEF' for c in color[1:]): gear[channel]=color.lower()
     elif action=='publish_spell':
-        db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Library',json.dumps(dict(name=p['name'],runes=p['runes'],form=p['spell_form'],modifier=p['spell_modifier'],stance=p['stance'],technique=p['technique']))))
+        db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Library',json.dumps(dict(name=p['name'],runes=p['runes'],form=p['spell_form'],modifier=p['spell_modifier'],links=p['spell_links'],spell_name=p['spell_name'],stance=p['stance'],technique=p['technique']))))
     elif action=='recover':
         row=db.execute("SELECT data FROM archive WHERE id=? AND kind='Echo'",(q.get('id'),)).fetchone()
         if not row or len(p['items'])>=capacity(p): raise ValueError('Unavailable')
@@ -946,7 +1043,7 @@ def sanctuary(action,q,t,p,r):
         p['materials']-=5
         gear=next((weapon for weapon in (p['weapon'],p['backup_weapon']) if weapon['id']==relic['item']['id']),relic['item'])
         gear['kind']=form
-        gear['durability']=MATERIALS[gear['material']][1]
+        gear['durability']=max_durability(gear)
         p['notice']='Relic reforged; ancestral identity preserved'
     elif action=='equip_relic': equip_ancestral_relic(p)
     else: raise ValueError('Unknown sanctuary action')
@@ -992,13 +1089,15 @@ def combat_action(action,p,r,now):
         return
     if action=='spell':
         if p.get('silence_until',0)>now:p['attack_feedback']='Spell circle disrupted';return
-        compiled=compile_spell(p['runes'],p['spell_form'],p['spell_modifier'])
+        compiled=compile_spell(p['runes'],p['spell_form'],p['spell_modifier'],p['spell_links'])
         key='mana';cost=compiled['cost'];delay=compiled['cast_time'];recovery=compiled['recovery']
         expertise=min(.2,p['mastery'].get(compiled['signature'],0)*.005)
         cost=max(1,math.ceil(cost*(1-expertise)));delay*=1-expertise
         if p['cls'] in ('Wizard','Sorcerer','Warlock','Cleric','Druid','Necromancer','Summoner'): cost=max(5,cost-3)
         if p['weapon']['kind'] in ('Staff','Scepter') and p['weapon']['material'] in ('Dragon Scale','Lich Shard'):
             cost=max(1,math.ceil(cost*(.8 if p['weapon']['material']=='Dragon Scale' else .88)));delay*=.85
+        if p['weapon'].get('enchant')=='Focus':cost=max(1,math.ceil(cost*(1-.16*word_power(p['weapon']))))
+        if p['weapon'].get('word_modifier')=='Efficient':cost=max(1,math.ceil(cost*.9))
         effect={'Frost':'frost','Flame':'burn','Storm':'stun','Light':'drain','Void':'burn','Radiance':'drain'}[compiled['element']]
         if p['spell_modifier']=='Lingering': effect='burn' if effect=='burn' else 'frost'
         strike=dict(compiled,effect=effect,is_spell=True)
@@ -1012,13 +1111,13 @@ def combat_action(action,p,r,now):
         if p['stance']=='Defensive': damage*=.8;cost-=3
         if p['technique']=='Flurry': damage*=1.15;cost+=5;recovery*=.75
         if p['technique']=='Lunge': reach+=.65;delay+=.08
-        if p['weapon']['enchant']=='Ember': damage+=5
+        if p['weapon']['enchant']=='Ember': damage+=5*word_power(p['weapon'])
+        if p['weapon'].get('word_modifier')=='Efficient':cost=max(1,math.ceil(cost*.9))
         if p['rage_until']>now: damage*=1.5
-        strike=dict(damage=damage,range=reach,signature=p['technique'],targets=1,effect='venom' if p['weapon']['enchant']=='Venom' else 'frost' if p['weapon']['enchant']=='Frost Ward' else 'stun' if p['weapon']['kind']=='Warhammer' else None,is_melee=p['weapon']['kind']!='Bow')
-        if p['style_moves'] and strike['is_melee']:
-            index=p['style_index'] if now-p['style_last']<2.5 else 0
-            index%=len(p['style_moves'])
-            move=p['style_moves'][index]
+        strike=dict(damage=damage,range=reach,signature=p['technique'],targets=1,effect='venom' if p['weapon']['enchant']=='Venom' else 'stun' if p['weapon']['enchant']=='Storm' else 'frost' if p['weapon']['enchant']=='Frost Ward' else 'stun' if p['weapon']['kind']=='Warhammer' else None,is_melee=p['weapon']['kind']!='Bow')
+        selected=choose_style(p,r,now,reach) if p['style_moves'] and strike['is_melee'] else None
+        if selected:
+            index,move=selected
             strength,energy,timing,extra_reach,targets,effect=MARTIAL_MOVES[move]
             strike.update(damage=damage*strength,range=reach+extra_reach,signature=move,targets=targets,effect=effect or strike['effect'])
             cost=math.ceil(cost*energy);delay*=timing;recovery*=timing
@@ -1026,6 +1125,8 @@ def combat_action(action,p,r,now):
                 strike['damage']*=1.15;strike['effect']=strike['effect'] or 'burn';cost+=4
             strike['style_next']=(index+1)%len(p['style_moves'])
         key='stamina'
+    if p['weapon'].get('word_modifier')=='Stable':recovery*=.92
+    if p['weapon'].get('enchant') in ('Storm','Frost Ward'):strike['effect_duration']=word_power(p['weapon'])
     if p[key]<cost: p['attack_feedback']='Insufficient '+key;return
     p['attack_feedback']='Windup';p['animation']=action;p['animation_windup']=delay;p['animation_duration']=max(delay+.14,recovery);p[key]-=cost;p['last']=now+recovery;p['event']+=1
     strike['damage']*=factor*(1+min(.2,p['mastery'].get(strike['signature'],0)*.005))
@@ -1098,8 +1199,8 @@ class Handler(SimpleHTTPRequestHandler):
                     r=rooms[code];p=r['players'][t];now=time.monotonic();p['seen']=now
                     if action=='move':
                         move_player(r,p,q,now)
-                    elif action in ('attack','spell','power','secondary_power','dodge','potion','greater_potion'):
-                        if action in ('potion','greater_potion'):
+                    elif action in ('attack','spell','power','secondary_power','dodge',*POTION_HEAL,*TONIC_NAMES):
+                        if action in POTION_HEAL or action in TONIC_NAMES:
                             consume_potion(p,action);persist(t,p)
                         elif action=='attack' and r['safe'] and p['hp']>0:
                             if now>=p['last']: p['event']+=1;p['last']=now+.5;p['attack_feedback']='Practice swing';p['animation']='attack';p.pop('animation_windup',None);p.pop('animation_duration',None)
@@ -1121,8 +1222,10 @@ class Handler(SimpleHTTPRequestHandler):
                         if slot not in ('1','2','3') or slot not in p['grimoire']: raise ValueError('Inscribe that grimoire slot first')
                         if p['strike']: raise ValueError('Wait for casting recovery')
                         chosen=p['grimoire'][slot]
-                        p['runes']=list(chosen['runes']);p['spell_form']=chosen['form'];p['spell_modifier']=chosen['modifier']
+                        p['runes']=list(chosen['runes']);p['spell_form']=chosen['form'];p['spell_modifier']=chosen['modifier'];p['spell_links']=normalize_links(p['runes'],chosen.get('links'));p['spell_name']=chosen.get('name','')
                         p['notice']='Grimoire slot '+slot+' equipped';persist(t,p)
+                    elif action=='select_style':
+                        select_style(p,q.get('slot'),now,r['safe']);persist(t,p)
                     elif action=='switch_stance':
                         if p['hp']<=0 or p['strike'] or now<p['last']: raise ValueError('Wait for recovery')
                         stances=['Balanced','Aggressive','Defensive']

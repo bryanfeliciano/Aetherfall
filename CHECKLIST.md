@@ -13,11 +13,11 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Mythic bosses and regional enemies | T | Four boss encounters, staged attacks, regional abilities, Hydra and Lich objectives tested; live playtest/balance pending |
 | Mythic materials and provenance | T | Finite loot, persistent stock, elemental gear and forging validation tested |
 | Classes, multidiscipline and progression | P | 14 class powers, stat sets, secondary power and class loot; deeper skill trees and feats pending |
-| Modular equipment and EP | P | Structured gear, appearance and material upgrades |
+| Modular equipment and EP | P | Structured gear, per-slot editing, material upgrades, sprite overlays, salvage; full direction-specific modular artwork pending |
 | Inventory, pack, bag | T | Capacity test |
-| Rune spellcraft | P | Bounded editor with form, modifier, research, mastery and three spell slots; freeform graph/drawing pending |
-| Martial customization | P | Combat stance cycling, techniques and mastery; freeform transitions pending |
-| Smithing/metallurgy/enchanting/alchemy | P | Named resources, profession levels, armor/weapon targets, potions and research; full experimentation pending |
+| Rune spellcraft | P | Four-ring linked compiler, forms/modifiers/mastery, named grimoire and six recognized glyphs; general arbitrary graph drawing pending |
+| Martial customization | P | Conditional moves, three saved profiles, eight moves, augmentation unlocks; richer pose sets pending |
+| Smithing/metallurgy/enchanting/alchemy | P | Named resources, proficiencies, mythic forge, alchemy infusions, tempering and words of power; deeper experimentation and shared experimental orders pending |
 | Cooperative professions | P | Specialist order escrow and fulfillment with matching profession; shared chest pending |
 | Sanctuary and merchants | T | Cathedral hub, connected layout, physical gates, progression, transactions |
 | Bank and profile persistence | T | Restart test |

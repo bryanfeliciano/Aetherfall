@@ -63,6 +63,12 @@
      else if(armor.heraldry==='Raven'){g.fillRect(x-4,y-2,8,2);g.fillRect(x-1,y,2,4)}
      else {g.fillRect(x-2,y-2,4,4);g.fillRect(x-4,y-1,8,2);g.fillRect(x-1,y-4,2,8)}
    }
+   const parts=armor.visual_parts||{},dir=Number(id.split(':').at(-1));
+   if(!id.startsWith('Paloma')){
+     if(parts.cape==='Cape'&&[3,4,5].includes(dir))drawAsset(g,'Cape',a.w*.21,a.h*.29,a.w*.58,a.h*.57);
+     if(parts.shoulders==='Pauldrons')drawAsset(g,'Pauldrons',a.w*.20,a.h*.23,a.w*.60,a.h*.20);
+     if(['Helm','Sallet'].includes(parts.head)&&[0,1,7].includes(dir))drawAsset(g,parts.head,a.w*.36,a.h*.04,a.w*.28,a.h*.21);
+   }
    const result={img:b,x:0,y:0,w:b.width,h:b.height};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
  }
  function weaponAsset(id,gear){
@@ -313,8 +319,19 @@
      g.fillStyle='#f4ddb2';g.font='10px Georgia';g.fillText(p.weapon.kind,x+32,y+13,68);
      g.fillStyle='#b6a990';g.fillText((inputMode==='controller'?'Y':'B')+' ⇄ '+p.backup_weapon.kind,x+32,y+26,68);
    }
-   const slots=[...['1','2','3'].map(n=>({key:n,icon:p.grimoire[n]?.runes[0],active:p.grimoire[n]?.runes.join(',')===p.runes.join(',')})),{key:inputMode==='controller'?'↓':'H',icon:'Potion',count:p.potions},{key:inputMode==='controller'?'X':'J',icon:'GreaterPotion',count:p.greater_potions}];
+   const slots=[...['1','2','3'].map(n=>({key:n,icon:p.grimoire[n]?.runes[0],active:p.grimoire[n]?.runes.join(',')===p.runes.join(',')&&p.grimoire[n]?.form===p.spell_form&&p.grimoire[n]?.modifier===p.spell_modifier&&JSON.stringify(p.grimoire[n]?.links||[])===JSON.stringify(p.spell_links||[])})),{key:inputMode==='controller'?'↓':'H',icon:'Potion',count:p.potions},{key:inputMode==='controller'?'X':'J',icon:'GreaterPotion',count:p.greater_potions}];
    const start=W/2-80;slots.forEach((slot,i)=>{let x=start+i*32,y=H-35;g.fillStyle='#211c20';g.fillRect(x,y,31,31);g.strokeStyle=slot.active?'#f3cd76':'#927447';g.strokeRect(x+.5,y+.5,30,30);if(slot.icon)drawAsset(g,'icon:'+slot.icon,x+2,y+2,27,27);g.fillStyle='#f4ddb2';g.fillText(slot.key,x+3,y+11);if(slot.count!==undefined)g.fillText(String(slot.count),x+19,y+28)});
  }
- window.AetherRenderer={draw,drawAsset,loaded,makeProps};
+ function previewEquipment(g,gear,slot,ancestry,dir=0){
+   const W=g.canvas.width,H=g.canvas.height;
+   if(slot==='armor'){
+     const paloma=ancestry?.split(' / ')[0]==='Paloma';
+     const id=(paloma?(gear.style==='Cloth'?'PalomaCloth':'PalomaPlate'):gear.style==='Royal Plate'?'RoyalPlate':gear.style==='Cloth'?'adventurer':'ally')+':'+dir;
+     const a=ally(id,gear);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,W,H);
+   }else{
+     const id=gear.kind==='Short Sword'?'ArmingSword':gear.kind==='Scepter'?'Staff':gear.kind;
+     const a=weaponAsset(id,gear);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,W,H);
+   }
+ }
+ window.AetherRenderer={draw,drawAsset,loaded,makeProps,previewEquipment};
 })();

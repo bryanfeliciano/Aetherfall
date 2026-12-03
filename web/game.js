@@ -89,7 +89,7 @@ setInterval(async()=>{
    const action=padState?.attack&&!keys.Space&&!mouseHeld&&focus&&!state.safe?'spell':'attack';
    if(!pending.some(x=>x.action===action))queue(action);
  }
- let act=pending.shift();if(act)state=await api(act.action,act.extra);if(state.seed!==previousSeed||state.hub!==previousHub||act?.action==='return_sanctuary')a=state.me.a;if(act?.action==='select_spell')loadEditor();
+ let act=pending.shift();if(act)state=await api(act.action,act.extra);if(state.seed!==previousSeed||state.hub!==previousHub||act?.action==='return_sanctuary')a=state.me.a;if(['select_spell','select_style'].includes(act?.action))loadEditor();if(['spellbook','train_style'].includes(act?.action)){$('spellName').value=state.me.spell_name||'';$('styleName').value=state.me.style_name||''}if(['swap_weapon','equip','assign_backup','activate_favorite','temper','inscribe_words','forge_mythic'].includes(act?.action))loadAppearance();
  updateUI();minimap();try{AetherAudio.tick(state,a,AetherRenderer.makeProps(state))}catch{};if(performance.now()>errorUntil){$('error').textContent='';$('gameError').textContent='';$('quickError').textContent=''}
  }catch(e){$('error').textContent=e.message;$('gameError').textContent=e.message;$('quickError').textContent=e.message;errorUntil=performance.now()+4500}
  finally{busy=false}
@@ -118,49 +118,108 @@ function queue(action,extra={}){
 function options(id,values){for(const value of values)$(id).add(new Option(value||'—',value))}
 options('cls',classes);options('multiclass',classes);options('ancestry',['Random','Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn','Paloma']);
 for(let i=1;i<=4;i++)options('rune'+i,[...(i===1?[]:['']),'Flame','Frost','Storm','Light']);
-const martialMoves={'Quick Strike':'Fast, lower damage and stamina','Power Strike':'Strong, slower and costly','Guard Break':'Brief stun','Sweep':'Up to three targets','Focus Strike':'Precise, extended reach'};
-for(let i=1;i<=4;i++)options('move'+i,[...(i===1?[]:['']),...Object.keys(martialMoves)]);
-$('trainStyle').onclick=()=>queue('train_style',{moves:[1,2,3,4].filter(i=>!$('move'+i).disabled).map(i=>$('move'+i).value).filter(Boolean),augmentation:$('augmentation').value});
-for(const id of ['move1','move2','move3','move4','augmentation'])$(id).onchange=previewStyle;
+const runeLinkFactors={Direct:[1,1,0,1],Amplify:[1.16,1.20,0,1.08],Recycle:[.92,.80,0,.96],Fork:[.85,1.12,1,1.06],Resonance:[1.12,.91,0,1]};
+for(let i=1;i<=3;i++)options('link'+i,Object.keys(runeLinkFactors));
+const martialMoves={'Quick Strike':'Fast, lower damage and stamina','Power Strike':'Strong, slower and costly','Guard Break':'Brief stun','Sweep':'Up to three targets','Focus Strike':'Precise, extended reach','Counter':'Strong follow-up','Flow Strike':'Low stamina cost','Arcane Palm':'Brief frost effect'};
+for(let i=1;i<=4;i++){options('move'+i,[...(i===1?[]:['']),...Object.keys(martialMoves)]);options('condition'+i,['Always','After parry','After evade','Low stamina','Target staggered'])}
+$('trainStyle').onclick=()=>{
+ const slots=[1,2,3,4].filter(i=>!$('move'+i).disabled&&$('move'+i).value);
+ queue('train_style',{moves:slots.map(i=>$('move'+i).value),conditions:slots.map(i=>$('condition'+i).value),augmentation:$('augmentation').value,name:$('styleName').value,slot:$('styleSlot').value});
+};
+$('styleSlot').onchange=()=>{$('loadStyle').disabled=!state?.me.styles?.[$('styleSlot').value]};
+$('loadStyle').onclick=()=>queue('select_style',{slot:$('styleSlot').value});
+for(const id of ['move1','move2','move3','move4','condition1','condition2','condition3','condition4','augmentation'])$(id).onchange=previewStyle;
 const cosmetics={trim:['Bronze','Silver','Gold'],palette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],heraldry:['None','Sun','Raven','Cross','Star','Diamond'],guard:['Cross','Ring','Wing'],grip:['Leather','Cloth'],finish:['Matte','Polished'],style:['Plate','Cloth','Royal Plate']};
 for(const [key,values] of Object.entries(cosmetics)){let el=document.createElement('select');el.id=key;el.title=key;$('cosmetics').append(el);options(key,values)}
 $('reforgeRelic').onclick=()=>queue('reforge',{form:$('relicForm').value});
 $('professionSave').onclick=()=>queue('profession',{value:$('profession').value});
 $('forgeMythic').onclick=()=>queue('forge_mythic',{material:$('mythicRecipe').value,slot:$('craftSlot').value});
+const brewReagents=['herb','essence','crystal','fiber'];
+options('brewA',brewReagents);options('brewB',brewReagents);$('brewB').value='essence';
+const brewPairs={'essence,herb':['potion','Calm'],'crystal,essence':['mana_tonic','Pulse'],'fiber,herb':['stamina_tonic','Bright'],'crystal,herb':['cleansing_tonic','Calm']};
+function previewBrew(){
+ const key=[$('brewA').value,$('brewB').value].sort().join(','),pair=brewPairs[key],method=$('brewMethod').value;
+ $('brew').disabled=!pair;
+ if(!pair){$('brewPreview').textContent='Unstable combination — choose another reagent.';return}
+ let result='potion',count=1;
+ if(pair){result=pair[0];if(method===pair[1]){if(result==='potion')result='greater_potion';else count=2}}
+ $('brewPreview').textContent='Predicted infusion: '+count+' '+result.replaceAll('_',' ')+' · uses one of each selected reagent';
+}
+for(const id of ['brewA','brewB','brewMethod'])$(id).onchange=previewBrew;previewBrew();
+$('brew').onclick=()=>queue('brew',{ingredients:[$('brewA').value,$('brewB').value],method:$('brewMethod').value});
+const temperDescriptions={Balanced:'Original balance',Keen:'112% damage · 97% maximum durability · 95% attack timing',Enduring:'94% damage · 118% maximum durability',Swift:'93% damage · 94% durability · 88% attack timing'};
+const wordDescriptions={Ember:'Extra damage','Frost Ward':'Slow enemies',Storm:'Brief stagger',Focus:'Lower spell mana cost',Ward:'Reduce incoming damage',Resolve:'Reduce damage while guarding',Flow:'Increase stamina regeneration'};
+const wordModifiers={Balanced:'Standard strength',Potent:'130% effect strength · 3 essence',Efficient:'85% effect strength · lower attack or guard cost',Stable:'Faster recovery or lower incoming damage'};
+let wordSlot='';
+function previewExperiments(){
+ const slot=$('craftSlot').value,mode=slot==='armor'?'armor':'weapon';
+ if(wordSlot!==mode){
+   wordSlot=mode;$('enchantWord').replaceChildren();options('enchantWord',mode==='armor'?['Ward','Resolve','Flow']:['Ember','Frost Ward','Storm','Focus']);
+ }
+ $('temperPreview').textContent=temperDescriptions[$('temperProfile').value];$('temper').disabled=mode==='armor';
+ $('wordPreview').textContent=wordDescriptions[$('enchantWord').value]+' · '+wordModifiers[$('wordModifier').value]+' · requires essence and one crystal';
+}
+for(const id of ['craftSlot','temperProfile','enchantWord','wordModifier'])$(id).onchange=previewExperiments;previewExperiments();
+$('temper').onclick=()=>queue('temper',{slot:$('craftSlot').value,profile:$('temperProfile').value});
+$('inscribeWords').onclick=()=>queue('inscribe_words',{slot:$('craftSlot').value,word:$('enchantWord').value,modifier:$('wordModifier').value});
 $('craft').onclick=()=>queue('craft',{value:$('recipe').value,slot:$('craftSlot').value});
 $('workOrder').onclick=()=>queue('order',{value:$('recipe').value,slot:$('craftSlot').value});$('recipe').onchange=previewRecipe;
-$('spellSave').onclick=()=>queue('spellbook',{runes:[1,2,3,4].filter(i=>!$('rune'+i).disabled).map(i=>$('rune'+i).value).filter(Boolean),form:$('spellForm').value,modifier:$('spellModifier').value,slot:$('spellSlot').value});
+function selectedRunes(){return [1,2,3,4].filter(i=>i<=(state?.me.circle_rank||1)).map(i=>$('rune'+i).value).filter(Boolean)}
+function selectedLinks(runes){return [1,2,3].slice(0,Math.max(0,runes.length-1)).map(i=>$('link'+i).value)}
+$('loadSpell').onclick=()=>queue('select_spell',{slot:$('spellSlot').value});
+$('spellSave').onclick=()=>{const runes=selectedRunes();queue('spellbook',{runes,links:selectedLinks(runes),form:$('spellForm').value,modifier:$('spellModifier').value,slot:$('spellSlot').value,name:$('spellName').value})};
 $('stanceSave').onclick=()=>queue('stance',{value:$('stance').value,technique:$('technique').value});
 $('multiSave').onclick=()=>queue('multiclass',{value:$('multiclass').value});
-function paintArmor(){const presets={Ash:0,Crimson:0,Verdant:1,Ivory:2,Azure:3,'Silver Ward':4,'Golden Court':5,'Black Iron':6,'Forest Watch':7};let canvas=$('armorPreview'),g=canvas.getContext('2d');g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,$('style').value==='Royal Plate'?'RoyalPlate:0':'armor:'+(presets[$('palette').value]??0),0,0,canvas.width,canvas.height)}
-$('palette').onchange=paintArmor;$('style').onchange=paintArmor;AetherRenderer.loaded.then(paintArmor);
-$('appearance').onclick=()=>queue('appearance',{slot:$('slot').value,...Object.fromEntries(Object.keys(cosmetics).map(k=>[k,$(k).value])),...($('customColors').checked?{cloth_color:$('clothColor').value,trim_color:$('trimColor').value,metal_color:$('metalColor').value}:{reset_colors:true})});
+function appearanceParts(){return {head:$('headPart').value,cape:$('capePart').value,shoulders:$('shoulderPart').value}}
+function paintArmor(){
+ const slot=$('slot').value,canvas=$('armorPreview'),g=canvas.getContext('2d');
+ $('armorParts').hidden=$('previewDirectionLabel').hidden=slot!=='armor';
+ const gear={...(state?.me?.[slot]||{kind:'Sword',material:'Iron'}),...Object.fromEntries(Object.keys(cosmetics).map(key=>[key,$(key).value]))};
+ for(const [channel,id] of [['cloth_color','clothColor'],['trim_color','trimColor'],['metal_color','metalColor']]){
+   if($('customColors').checked)gear[channel]=$(id).value;else delete gear[channel];
+ }
+ if(slot==='armor')gear.visual_parts=appearanceParts();
+ g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;
+ AetherRenderer.previewEquipment(g,gear,slot,state?.me?.ancestry||'Human',Number($('previewDirection').value));
+}
+for(const key of [...Object.keys(cosmetics),'headPart','capePart','shoulderPart','previewDirection','customColors','clothColor','trimColor','metalColor'])$(key).onchange=paintArmor;AetherRenderer.loaded.then(paintArmor);
+$('appearance').onclick=()=>queue('appearance',{slot:$('slot').value,...appearanceParts(),...Object.fromEntries(Object.keys(cosmetics).map(k=>[k,$(k).value])),...($('customColors').checked?{cloth_color:$('clothColor').value,trim_color:$('trimColor').value,metal_color:$('metalColor').value}:{reset_colors:true})});
 const componentChoices={
  weapon:{profile:{Balanced:[1,1,1],Light:[.9,.85,.85],Heavy:[1.15,1.2,1.15]},balance:{Neutral:[1,1,1],Quick:[.95,1,.92],Guarded:[1,.95,1.05]},pommel:{Plain:[1,1,1],Weighted:[1.06,1.06,1.04],Decorated:[1,1,1]}},
  armor:{chest:{Balanced:[1,1],Light:[1.1,1.06],Reinforced:[.88,.94]},pauldrons:{Balanced:[1,1],Light:[1.04,1.02],Reinforced:[.95,.98]},greaves:{Balanced:[1,1],Light:[1.04,1.04],Reinforced:[.95,.97]}}
 };
+function componentCategory(slot){return slot==='armor'?'armor':'weapon'}
 let componentKey='';
 function refreshComponents(){
  if(!state)return;const slot=$('slot').value,gear=state.me[slot],current=gear.components||{};
  const key=slot+':'+gear.id+':'+JSON.stringify(current);if(componentKey===key)return;componentKey=key;
  $('componentChoices').replaceChildren();
- for(const [name,choices] of Object.entries(componentChoices[slot])){
+ for(const [name,choices] of Object.entries(componentChoices[componentCategory(slot)])){
    const label=document.createElement('label'),select=document.createElement('select');label.textContent=name+' ';select.id='component-'+name;label.append(select);$('componentChoices').append(label);
    options(select.id,Object.keys(choices));select.value=current[name]||Object.keys(choices)[0];select.onchange=previewComponents;
  }
  previewComponents();
 }
-function selectedComponents(){return Object.fromEntries(Object.keys(componentChoices[$('slot').value]).map(key=>[key,$('component-'+key).value]))}
+function selectedComponents(){return Object.fromEntries(Object.keys(componentChoices[componentCategory($('slot').value)]).map(key=>[key,$('component-'+key).value]))}
 function previewComponents(){
- const slot=$('slot').value,chosen=selectedComponents(),current=state.me[slot].components||{},factors=slot==='weapon'?[1,1,1]:[1,1];let cost=0;
+ const slot=$('slot').value,chosen=selectedComponents(),current=state.me[slot].components||{},factors=slot!=='armor'?[1,1,1]:[1,1];let cost=0;
  for(const [name,value] of Object.entries(chosen)){
-   const options=componentChoices[slot][name];if((current[name]||Object.keys(options)[0])!==value)cost++;
+   const options=componentChoices[componentCategory(slot)][name];if((current[name]||Object.keys(options)[0])!==value)cost++;
    options[value].forEach((v,i)=>factors[i]*=v);
  }
- const labels=slot==='weapon'?['Damage','Stamina cost','Attack timing']:['Incoming damage','Movement speed'];
+ const labels=slot!=='armor'?['Damage','Stamina cost','Attack timing']:['Incoming damage','Movement speed'];
  $('componentStats').textContent=labels.map((n,i)=>n+' '+Math.round(factors[i]*100)+'%').join(' · ')+' · '+cost+' materials';
 }
-$('slot').onchange=refreshComponents;
+function loadAppearance(){
+ if(!state)return;
+ const gear=state.me[$('slot').value];
+ for(const [key,values] of Object.entries(cosmetics))$(key).value=values.includes(gear[key])?gear[key]:values[0];
+ for(const [key,id] of [['head','headPart'],['cape','capePart'],['shoulders','shoulderPart']])$(id).value=gear.visual_parts?.[key]||'Default';
+ $('customColors').checked=Boolean(gear.cloth_color||gear.trim_color||gear.metal_color);
+ for(const [key,id,fallback] of [['cloth_color','clothColor','#98282d'],['trim_color','trimColor','#d1a74e'],['metal_color','metalColor','#a7adb4']])$(id).value=gear[key]||fallback;
+ paintArmor();refreshComponents();
+}
+$('slot').onchange=loadAppearance;
 $('assembleEquipment').onclick=()=>queue('assemble_equipment',{slot:$('slot').value,components:selectedComponents()});
 $('interactButton').onclick=()=>queue('interact');
 async function toggleFullscreen(){
@@ -196,16 +255,28 @@ $('cls').onchange=paintClass;$('ancestry').onchange=paintClass;AetherRenderer.lo
 
 $('listing').onclick=()=>queue('list',{item:selected,price:Number($('price').value)});
 const powers={Warrior:'Shield Bash',Berserker:'Blood Fury',Paladin:'Radiant Oath',Rogue:'Shadowstep',Ranger:'Piercing Arrow',Wizard:'Glacial Sigil',Sorcerer:'Wildfire',Warlock:'Life Siphon',Cleric:'Restoration',Necromancer:'Grave Touch',Summoner:'Astral Familiar',Druid:'Thornbind',Monk:'Iron Palm',Spellsword:'Arcane Edge'};
-function loadEditor(){let p=state.me;syncRunes();for(let i=1;i<=4;i++)$('rune'+i).value=p.runes[i-1]||'';$('spellForm').value=p.spell_form;$('spellModifier').value=p.spell_modifier;$('stance').value=p.stance;$('technique').value=p.technique;$('profession').value=p.profession;for(let i=1;i<=4;i++)$('move'+i).value=p.style_moves[i-1]||(i===1?'Quick Strike':'');$('augmentation').value=p.augmentation;previewStyle();previewSpell()}
+function loadEditor(){let p=state.me;syncRunes();loadAppearance();$('spellName').value=p.spell_name||'';for(let i=1;i<=3;i++)$('link'+i).value=p.spell_links?.[i-1]||'Direct';$('styleName').value=p.style_name||'';for(let i=1;i<=4;i++)$('rune'+i).value=p.runes[i-1]||'';$('spellForm').value=p.spell_form;$('spellModifier').value=p.spell_modifier;$('stance').value=p.stance;$('technique').value=p.technique;$('profession').value=p.profession;for(let i=1;i<=4;i++){$('move'+i).value=p.style_moves[i-1]||(i===1?'Quick Strike':'');$('condition'+i).value=p.style_conditions?.[i-1]||'Always'}$('augmentation').value=p.augmentation;previewStyle();previewSpell()}
 const runeStats={Flame:[24,15],Frost:[19,12],Storm:[28,20],Light:[16,10],Void:[31,24],Radiance:[23,16]};
 const runeColors={Flame:'#f48150',Frost:'#85caff',Storm:'#b987f0',Light:'#f7d06c',Void:'#ad60df',Radiance:'#f4edd0'};
 function previewSpell(){
  const forms={Bolt:[1,1,7,1],Cone:[.65,1.25,3.5,3],Nova:[.55,1.5,2.6,5]},mods={None:[1,1],Focus:[1.3,1.3],Lingering:[.85,1.25],Efficient:[.85,.72],Quickening:[.90,1.15]};
- const chosen=[1,2,3,4].map(i=>$('rune'+i).value).filter(Boolean),selected=chosen.map(r=>runeStats[r]),form=$('spellForm').value,modifier=$('spellModifier').value;
- const [scale,energy,reach,targets]=forms[form],[strength,extra]=mods[modifier];
- const mastery=state?.me.mastery[[form,modifier,...chosen].join(':')]||0,expertise=Math.min(.2,mastery*.005);
- const cost=Math.ceil(Math.ceil(selected.reduce((n,r)=>n+r[1],0)*energy*extra)*(1-expertise)),cast=(modifier==='Quickening'?.12:.22+.04*(selected.length-1))*(1-expertise);
- $('spellPreview').textContent=Math.round(selected.reduce((n,r)=>n+r[0],0)*scale*strength)+' base damage · '+cost+' base mana · '+Math.round(cast*1000)+' ms cast · '+reach+' reach · '+targets+' target(s)';
+ const chosen=selectedRunes(),selected=chosen.map(r=>runeStats[r]),form=$('spellForm').value,modifier=$('spellModifier').value,rank=state?.me.circle_rank||1;
+ for(let i=1;i<=3;i++){
+   const el=$('link'+i);el.disabled=i>=chosen.length||!state?.me.circle_open;
+   for(const option of el.options)option.disabled=(['Fork','Resonance'].includes(option.value)&&rank<3)||(option.value==='Resonance'&&chosen[i-1]!==chosen[i]);
+   if(el.selectedOptions[0]?.disabled)el.value='Direct';
+ }
+ const links=selectedLinks(chosen),[scale,energy,reach,baseTargets]=forms[form];let [strength,extra]=mods[modifier],timing=1,targets=baseTargets;
+ for(const link of links){const [power,cost,more,time]=runeLinkFactors[link];strength*=power;extra*=cost;targets=Math.min(6,targets+more);timing*=time}
+ const signature=[form,modifier,...chosen].join(':')+(links.some(l=>l!=='Direct')?':'+links.join(','):'');
+ const mastery=state?.me.mastery[signature]||0,expertise=Math.min(.2,mastery*.005);
+ let cost=Math.ceil(Math.ceil(selected.reduce((n,r)=>n+r[1],0)*energy*extra)*(1-expertise)),cast=(modifier==='Quickening'?.12:.22+.04*(selected.length-1))*timing*(1-expertise);
+ const p=state?.me;
+ if(p&&['Wizard','Sorcerer','Warlock','Cleric','Druid','Necromancer','Summoner'].includes(p.cls))cost=Math.max(5,cost-3);
+ if(p&&['Staff','Scepter'].includes(p.weapon.kind)&&['Dragon Scale','Lich Shard'].includes(p.weapon.material)){cost=Math.ceil(cost*(p.weapon.material==='Dragon Scale'?.8:.88));cast*=.85}
+ if(p?.weapon.enchant==='Focus')cost=Math.ceil(cost*(1-.16*(p.weapon.word_modifier==='Potent'?1.3:p.weapon.word_modifier==='Efficient'?.85:1)));
+ if(p?.weapon.word_modifier==='Efficient')cost=Math.ceil(cost*.9);
+ $('spellPreview').textContent=Math.round(selected.reduce((n,r)=>n+r[0],0)*scale*strength)+' base damage · '+cost+' mana · '+Math.round(cast*1000)+' ms cast · '+reach+' reach · '+targets+' target(s)';
  paintCircle();
 }
 function paintCircle(){
@@ -218,9 +289,14 @@ function paintCircle(){
    if(active){for(let j=0;j<4;j++){let a=j*Math.PI/2+Math.PI/4;g.fillStyle=g.strokeStyle;g.fillRect(c+Math.cos(a)*r-2,c+Math.sin(a)*r-2,4,4)}}
    if(rune&&active){const a=-Math.PI/2+(i-1)*Math.PI*.5;AetherRenderer.drawAsset(g,'icon:'+rune,c+Math.cos(a)*r-12,c+Math.sin(a)*r-12,24,24)}
  }
+ const selected=selectedRunes(),links=selectedLinks(selected),colors={Direct:'#9f8a64',Amplify:'#ef9e62',Recycle:'#8bc8a4',Fork:'#af89e1',Resonance:'#f5d77f'};
+ for(let i=0;i<links.length;i++){
+   const a=-Math.PI/2+i*Math.PI*.5,b=a+Math.PI*.5;
+   g.strokeStyle=colors[links[i]];g.lineWidth=2;g.beginPath();g.moveTo(c+Math.cos(a)*(i+1)*24,c+Math.sin(a)*(i+1)*24);g.lineTo(c+Math.cos(b)*(i+2)*24,c+Math.sin(b)*(i+2)*24);g.stroke();
+ }
  g.strokeStyle='#d3b77a';g.beginPath();g.moveTo(c,c-7);g.lineTo(c+7,c);g.lineTo(c,c+7);g.lineTo(c-7,c);g.closePath();g.stroke();
 }
-for(const id of ['rune1','rune2','rune3','rune4','spellForm','spellModifier'])$(id).onchange=previewSpell;
+for(const id of ['rune1','rune2','rune3','rune4','link1','link2','link3','spellForm','spellModifier'])$(id).onchange=previewSpell;
 let runeKey='';
 function syncRunes(){
  const p=state.me,known=p.known_runes,key=known.join(',')+':'+p.circle_rank+':'+p.circle_open;
@@ -237,26 +313,34 @@ function syncRunes(){
  if($('spellForm').selectedOptions[0]?.disabled)$('spellForm').value='Bolt';
  if($('spellModifier').selectedOptions[0]?.disabled)$('spellModifier').value='None';
  $('spellSave').disabled=!p.circle_open;
- $('knownRunes').textContent='Discovered: '+known.join(', ');previewSpell();
+ const guide=$('glyphGuide'),oldGuide=guide.value;guide.replaceChildren();options('glyphGuide',known);if(known.includes(oldGuide))guide.value=oldGuide;
+ for(const option of $('drawRing').options)option.disabled=Number(option.value)>p.circle_rank;
+ if(Number($('drawRing').value)>p.circle_rank)$('drawRing').value='1';
+ $('knownRunes').textContent='Discovered: '+known.join(', ');previewSpell();paintRunePad();
+
 }
 function previewStyle(){
- const moves=[1,2,3,4].map(i=>$('move'+i).value).filter(Boolean);
+ const choices=[1,2,3,4].filter(i=>$('move'+i).value);
  const aug=$('augmentation').value,descriptions={None:'No augmentation',Stonehide:'15% less incoming damage, 10% slower movement',Quickstep:'12% faster movement, 10% slower stamina regeneration',Emberheart:'15% more style damage and burning, +4 stamina per strike'};
- $('stylePreview').textContent=moves.map(move=>move+' ('+martialMoves[move]+')').join(' → ')+' · '+descriptions[aug];
+ $('stylePreview').textContent=choices.map(i=>$('move'+i).value+' ['+$('condition'+i).value+'] ('+martialMoves[$('move'+i).value]+')').join(' → ')+' · '+descriptions[aug];
 }
 function syncStyle(){
  const p=state.me,slots=2+(p.martial_hits>=6?1:0)+(p.martial_hits>=15?1:0);
- $('styleProgress').textContent=p.training_open?'Slots '+slots+' / 4 · '+p.martial_hits+' landed melee attacks · Active: '+(p.style_moves.join(' → ')||'Default stance'):'Complete your first wave to unlock custom style training.';
- for(let i=1;i<=4;i++)$('move'+i).disabled=!p.training_open||i>slots;
+ $('styleProgress').textContent=p.training_open?'Slots '+slots+' / 4 · '+p.martial_hits+' landed melee attacks · Active: '+(p.style_name||p.style_moves.join(' → ')||'Default stance'):'Complete your first wave to unlock custom style training.';
+ for(let i=1;i<=4;i++)$('condition'+i).disabled=$('move'+i).disabled=!p.training_open||i>slots;
  $('augmentation').disabled=!p.training_open||p.level<3;$('trainStyle').disabled=!p.training_open;
  $('augmentation').title='New augmentation requires level 3 and four materials';
+ for(const option of $('styleSlot').options)option.textContent='Style '+option.value+(p.styles?.[option.value]?' · '+p.styles[option.value].name:'');
+ for(const option of $('spellSlot').options)option.textContent='Slot '+option.value+(p.grimoire?.[option.value]?.name?' · '+p.grimoire[option.value].name:'');
+ $('loadStyle').disabled=!p.styles?.[$('styleSlot').value];
+
 }
 function previewRecipe(){
  const p=state?.me,recipe=state?.recipes?.[$('recipe').value];if(!p||!recipe)return;
  let [specialty,ingredients,fallback]=recipe,cost={...ingredients};
  if(p.profession===specialty){let first=Object.keys(cost)[0];cost[first]=Math.max(1,cost[first]-1-Math.floor((p.profession_levels[specialty]||0)/15));fallback=Math.max(1,fallback-1)}
  $('ingredients').textContent=specialty+' · '+Object.entries(cost).map(([k,v])=>v+' '+k).join(', ')+' or '+fallback+' generic materials';
- $('resourceStock').textContent='Stock: '+Object.entries(p.resources).map(([k,v])=>k+' '+v).join(' · ');
+ $('resourceStock').textContent='Stock: '+Object.entries(p.resources).map(([k,v])=>k+' '+v).join(' · ')+' · '+Object.entries(p.tonics||{}).map(([k,v])=>k.replaceAll('_',' ')+' '+v).join(' · ');
 }
 function weaponIcon(kind){return kind==='Short Sword'?'ArmingSword':kind==='Scepter'?'Staff':kind}
 function itemName(i){return i.material+' '+i.kind+(i.affinity?' ('+i.affinity+')':'')+' · EP '+i.ep}
@@ -286,7 +370,7 @@ function updateUI(){
  let p=state.me;
  const currentPortrait=p.ancestry.split(' / ')[0];if(currentPortrait!==portraitKey){portraitKey=currentPortrait;const paint=()=>{let g=$('portrait').getContext('2d');g.clearRect(0,0,96,108);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,currentPortrait+':0',0,0,96,108)};AetherRenderer.loaded.then(paint)}
  if(p.event!==lastEvent){lastEvent=p.event;flashType=p.animation;flash=performance.now()}
- syncRunes();syncStyle();previewRecipe();refreshComponents();refreshMythic();$('grimoire').textContent=Object.entries(p.grimoire).map(([slot,spell])=>slot+' · '+spell.runes.join('+')+' '+spell.form).join(' | ')||'No saved spell slots';$('attackFeedback').textContent=p.attack_feedback||'';
+ syncRunes();syncStyle();previewRecipe();refreshComponents();refreshMythic();$('grimoire').textContent=Object.entries(p.grimoire).map(([slot,spell])=>slot+' · '+(spell.name?spell.name+' · ':'')+spell.runes.join('+')+' '+spell.form).join(' | ')||'No saved spell slots';$('attackFeedback').textContent=p.attack_feedback||'';
  const cooldown=(at)=>Math.max(0,Math.ceil(at-p.seen));
  $('powerStatus').textContent='Q '+powers[p.cls]+(cooldown(p.power_at)?' ('+cooldown(p.power_at)+'s)':' · Ready')+(p.secondary?' | E '+powers[p.secondary]+(cooldown(p.secondary_at)?' ('+cooldown(p.secondary_at)+'s)':' · Ready'):'')+' | H Potions '+p.potions+' | J Greater '+p.greater_potions+' | X Pebbles '+p.stones;
  $('themeDescription').textContent=state.hub?'Cathedral sanctuary · '+((state.gateways||[]).find(g=>g.available)?.encounter||'golden gate markers indicate the next expedition')+' '+((state.gateways||[]).find(g=>g.available)?.hint||''):(state.theme_description||'')+(state.encounter?' · Mythic hunt: '+state.encounter:'');
@@ -352,7 +436,7 @@ function draw(now=performance.now()){
 }
 
 /* Quick-access menu. The network keeps running while a private overlay is open. */
-const quickTabs=['favorites','inventory','spells','expedition','controls'];
+const quickTabs=['favorites','inventory','spells','styles','expedition','controls'];
 let quickTab='favorites',quickIndex=0,quickRows=[],quickKey='';
 const controls=[
  ['Move','W A S D','Left stick'],['Look / turn','Mouse / ← →','Right stick'],
@@ -404,7 +488,7 @@ function quickAction(action,extra={}){
 function renderQuick(){
  if(!state||$('quickMenu').hidden)return;
  const p=state.me,favorites=p.favorites||[];
- const key=JSON.stringify([quickTab,p.weapon,p.backup_weapon,p.active_weapon_slot,p.items,p.relic,p.potions,p.greater_potions,favorites,p.grimoire,p.runes,p.spell_form,p.spell_modifier,state.safe,p.ready,p.hp<=0,quickTab==='controls'?[padState?.id,inputPreferences]:null]);
+ const key=JSON.stringify([quickTab,p.weapon,p.backup_weapon,p.active_weapon_slot,p.items,p.relic,p.potions,p.greater_potions,p.tonics,favorites,p.styles,p.style_name,p.grimoire,p.runes,p.spell_form,p.spell_modifier,state.safe,p.ready,p.hp<=0,quickTab==='controls'?[padState?.id,inputPreferences]:null]);
  if(key===quickKey)return;
  quickKey=key;
  const rows=$('quickRows');rows.replaceChildren();quickRows=[];
@@ -429,15 +513,21 @@ function renderQuick(){
  }
  if(quickTab==='spells'){
    for(const [slot,spell] of Object.entries(p.grimoire)){
-     const active=spell.runes.join(',')===p.runes.join(',')&&spell.form===p.spell_form&&spell.modifier===p.spell_modifier;
-     addQuickRow('Slot '+slot+' · '+spell.runes.join(' + ')+' '+spell.form+(active?' · Active':''),()=>quickAction('select_spell',{slot}),null,false,'icon:'+spell.runes[0]);
+     const active=spell.runes.join(',')===p.runes.join(',')&&spell.form===p.spell_form&&spell.modifier===p.spell_modifier&&JSON.stringify(spell.links||[])===JSON.stringify(p.spell_links||[]);
+     addQuickRow('Slot '+slot+' · '+(spell.name?spell.name+' · ':'')+spell.runes.join(' + ')+' '+spell.form+(active?' · Active':''),()=>quickAction('select_spell',{slot}),null,false,'icon:'+spell.runes[0]);
    }
    quickIndex=Math.max(0,Math.min(quickIndex,quickRows.length-1));markQuick();
    return;
  }
+ if(quickTab==='styles'){
+   for(const [slot,style] of Object.entries(p.styles||{}))addQuickRow(slot+' · '+style.name+' · '+style.moves.join(' → '),()=>quickAction('select_style',{slot}),null,false,'Gauntlets');
+   if(!quickRows.length)rows.textContent='Train a style at the sanctuary.';
+   quickIndex=Math.max(0,Math.min(quickIndex,quickRows.length-1));markQuick();return;
+ }
  const potionRows=[
    {id:'potion',label:'Healing potion · '+p.potions,icon:'icon:Potion',available:p.potions>0},
-   {id:'greater_potion',label:'Greater potion · '+p.greater_potions,icon:'icon:GreaterPotion',available:p.greater_potions>0}
+   {id:'greater_potion',label:'Greater potion · '+p.greater_potions,icon:'icon:GreaterPotion',available:p.greater_potions>0},
+   ...Object.entries(p.tonics||{}).map(([id,count])=>({id,label:id.replaceAll('_',' ')+' · '+count,icon:'icon:Potion',available:count>0}))
  ];
  const relic=p.relic?.awakened&&!p.relic.equipped&&p.backup_weapon.id!==p.relic.item.id?p.relic.item:null;
  const weapons=[p.weapon,p.backup_weapon,...p.items.filter(i=>i.kind!=='Armor'),...(relic?[relic]:[])].map(i=>({
@@ -573,3 +663,40 @@ function activatePanel(){
  const el=document.activeElement;
  if(el?.matches('aside button,aside summary,aside .item,aside input[type=checkbox]'))el.click();
 }
+
+/* Optional pointer-drawn glyphs; dropdowns remain available to controller users. */
+let runePadPoints=[],runePadDrawing=false;
+function paintRunePad(){
+ const canvas=$('runePad'),g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ g.clearRect(0,0,w,h);g.fillStyle='#15131d';g.fillRect(0,0,w,h);
+ const guide=AetherRunes.glyphs[$('glyphGuide').value];
+ function path(points,color,width){
+   if(!points?.length)return;g.strokeStyle=color;g.lineWidth=width;g.lineJoin='round';g.lineCap='round';
+   g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x*w,y*h):g.moveTo(x*w,y*h));g.stroke();
+ }
+ if(guide)path(guide.map(([x,y])=>[.15+x*.70,.10+y*.80]),'#51465c',3);
+ path(runePadPoints,'#d5b986',4);
+}
+$('glyphGuide').onchange=()=>{runePadPoints=[];paintRunePad()};
+function runePointer(e){
+ const rect=$('runePad').getBoundingClientRect();
+ return [Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)),Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))];
+}
+$('runePad').onpointerdown=e=>{
+ if(!state?.me.circle_open)return;
+ runePadDrawing=true;runePadPoints=[runePointer(e)];$('runePad').setPointerCapture(e.pointerId);paintRunePad();
+};
+$('runePad').onpointermove=e=>{
+ if(!runePadDrawing||runePadPoints.length>=256)return;
+ runePadPoints.push(runePointer(e));paintRunePad();
+};
+$('runePad').onpointerup=e=>{
+ if(!runePadDrawing)return;runePadDrawing=false;
+ runePadPoints.push(runePointer(e));
+ const recognized=AetherRunes.recognize(runePadPoints,state.me.known_runes),ring=Number($('drawRing').value);
+ if(recognized&&ring<=state.me.circle_rank){
+   $('rune'+ring).value=recognized.rune;$('drawFeedback').textContent=recognized.rune+' inscribed on ring '+ring;previewSpell();
+ }else $('drawFeedback').textContent='Glyph unclear. Trace the guide or choose a discovered rune from the ring selector.';
+ paintRunePad();
+};
+$('runePad').onpointercancel=()=>{runePadDrawing=false;paintRunePad()};

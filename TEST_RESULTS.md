@@ -1,9 +1,10 @@
-# Alpha 0.8 development preview verification
+# Alpha 0.8.1 development preview verification
 
-- 40 Python gameplay and HTTP integration tests pass, including all four mythic boss spawn paths, five head targets, phylactery protection, destroyed head checkpoint, bounded Lich summons, finite dragon stock, forge validation and migration, and regional counterplay.
-- Node synthetic Gamepad mapping test passes.
-- Python and JavaScript syntax checks pass.
-- Four native Canvas2D boss fixture previews render using the actual runtime sprites. Development-machine frame averages over five frames: Manticore 11.03 ms, Hydra 9.91 ms, Lich 8.30 ms and Dragon 8.40 ms.
-- Live browser, Windows and physical Xbox hardware playtesting remain pending. The prior environment's Chromium launcher lacked its executable. Player confirmed the preceding Alpha 0.7.1 on Windows.
+- 45 Python gameplay and HTTP integration test methods pass, including linked compilation and validation, named spell persistence, conditional move selection and profile switching, augmentation purchase, tonic brewing and consumption, temper/repair, enchanting, backup components, visual part persistence and salvage ownership.
+- Node recognized all six glyph guide templates in both stroke directions; degenerate and locked inputs rejected.
+- Synthetic Gamepad mapping and JS/Python syntax tests pass.
+- Synthetic DOM startup/editor state smoke passed with actual HTML IDs and a server snapshot, including equipment slot changes and spell-link preview. This is a simulated DOM test, not real browser gameplay.
+- Native Canvas2D modular armor fixture rendered with actual sprites and overlays at roughly 12 ms per frame over five frames in the development environment.
+- Windows browser and physical controller verification remain pending; the local Chromium executable is unavailable.
 
-Tests: python -m unittest -v test_game test_simulation; node tools/test_input.js. No user save data was changed.
+Reproduce: python -m unittest -v test_game test_simulation; node tools/test_runes.js; node tools/test_input.js. No user save data was modified.

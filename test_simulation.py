@@ -701,4 +701,95 @@ class MythicEncounterTests(unittest.TestCase):
         self.assertTrue(r['enemies'])
         self.assertTrue(all(e.get('echo_fragment') for e in r['enemies']))
 
+class AdvancedWorkshopTests(unittest.TestCase):
+    def test_linked_spell_compilation_and_persistence(self):
+        r=s.new_room();p=s.new_player({'cls':'Wizard','ancestry':'Human'},'linked-spell')
+        r['players']={'linked-spell':p}
+        p.update(circle_open=True,circle_rank=3,circle_uses=12)
+        original=s.compile_spell(['Flame','Frost'],'Bolt','None')
+        linked=s.compile_spell(['Flame','Frost'],'Bolt','None',['Recycle'])
+        self.assertLess(linked['cost'],original['cost'])
+        self.assertNotEqual(linked['signature'],original['signature'])
+        fork=s.compile_spell(['Flame','Frost','Storm'],'Bolt','None',['Fork','Fork'])
+        self.assertEqual(fork['targets'],3)
+        self.assertRaises(ValueError,s.compile_spell,['Flame','Frost'],'Bolt','None',['Resonance'])
+        self.assertRaises(ValueError,s.compile_spell,['Flame','Frost'],'Bolt','None',['Recycle','Fork'])
+        p['circle_rank']=2
+        self.assertRaises(ValueError,s.validate_circle,p,['Flame','Frost'],'Bolt','None',['Fork'])
+        p['circle_rank']=3
+        s.sanctuary('spellbook',{'name':'Winter Coil','slot':'2','runes':['Flame','Frost'],'links':['Recycle'],'form':'Bolt','modifier':'None'},'linked-spell',p,r)
+        self.assertEqual(p['spell_name'],'Winter Coil')
+        self.assertEqual(p['grimoire']['2']['links'],['Recycle'])
+        restored=s.new_player({},'linked-spell')
+        self.assertEqual(restored['spell_links'],['Recycle'])
+        s.combat_action('spell',restored,r,time.monotonic())
+        self.assertEqual(restored['strike']['signature'],linked['signature'])
+        self.assertEqual(restored['strike']['targets'],linked['targets'])
+
+    def test_conditional_styles_and_saved_profiles(self):
+        r=s.new_room();p=s.new_player({'cls':'Warrior','ancestry':'Human'},'style-profile')
+        p.update(training_open=True,level=3,materials=9)
+        r['players']={'style-profile':p}
+        args={'name':'Riposte','slot':'1','moves':['Counter','Flow Strike'],'conditions':['After parry','Always'],'augmentation':'Stonehide'}
+        s.sanctuary('train_style',args,'style-profile',p,r)
+        self.assertEqual(p['materials'],5)
+        now=time.monotonic()
+        s.combat_action('attack',p,r,now)
+        self.assertEqual(p['strike']['signature'],'Flow Strike')
+        p.update(strike=None,last=0,style_index=0,parry_until=now+5)
+        s.combat_action('attack',p,r,now+1)
+        self.assertEqual(p['strike']['signature'],'Counter')
+        p.update(strike=None,last=0)
+        s.sanctuary('train_style',dict(args,slot='2',name='Flow',moves=['Flow Strike'],conditions=['Always']),'style-profile',p,r)
+        self.assertEqual(p['materials'],5)
+        s.select_style(p,'1',now+2,False)
+        self.assertEqual(p['style_name'],'Riposte')
+        s.persist('style-profile',p)
+        restored=s.new_player({},'style-profile')
+        self.assertEqual(restored['styles']['1']['conditions'],['After parry','Always'])
+
+    def test_alchemy_tonics_and_no_double_spend(self):
+        p=s.new_player({'cls':'Wizard','ancestry':'Human'},'brew-test')
+        p['resources'].update(crystal=1,essence=1)
+        s.experiment_brew(p,['crystal','essence'],'Pulse')
+        self.assertEqual(p['tonics']['mana_tonic'],2)
+        self.assertEqual(p['resources']['crystal'],0)
+        self.assertRaises(ValueError,s.experiment_brew,p,['crystal','essence'],'Pulse')
+        p['mana']=0
+        s.toggle_favorite(p,'mana_tonic');s.activate_favorite(p,'mana_tonic',1,False)
+        self.assertEqual(p['mana'],55);self.assertEqual(p['tonics']['mana_tonic'],1)
+        p['tonics']['cleansing_tonic']=1;p['venom_until']=10;p['grab_until']=10
+        s.consume_potion(p,'cleansing_tonic');self.assertEqual(p['venom_until'],0);self.assertEqual(p['grab_until'],0)
+
+    def test_temper_words_and_backup_visuals(self):
+        r=s.new_room();p=s.new_player({'cls':'Wizard','ancestry':'Human'},'workshop-test')
+        p['resources'].update(ore=4,coal=2,essence=5,crystal=2)
+        p['weapon']['durability']=20
+        s.temper_item(p,'weapon','Enduring')
+        self.assertEqual(p['weapon']['durability'],20)
+        self.assertGreater(s.max_durability(p['weapon']),30)
+        s.craft_recipe(p,'Repair','weapon')
+        self.assertEqual(p['weapon']['durability'],s.max_durability(p['weapon']))
+        s.inscribe_words(p,'weapon','Focus','Efficient')
+        now=time.monotonic();mana=p['mana']
+        s.combat_action('spell',p,r,now)
+        self.assertLess(mana-p['mana'],12)
+        p['materials']=3
+        s.sanctuary('assemble_equipment',{'slot':'backup_weapon','components':{'profile':'Light','balance':'Neutral','pommel':'Plain'}},'workshop-test',p,r)
+        self.assertEqual(p['backup_weapon']['components']['profile'],'Light')
+        s.sanctuary('appearance',{'slot':'armor','head':'Sallet','cape':'Cape','shoulders':'Pauldrons'},'workshop-test',p,r)
+        self.assertEqual(p['armor']['visual_parts']['head'],'Sallet')
+        self.assertRaises(ValueError,s.inscribe_words,p,'armor','Focus','Balanced')
+
+    def test_inventory_salvage_prunes_favorites(self):
+        p=s.new_player({'cls':'Warrior'},'salvage-test');r=s.new_room()
+        weapon=s.item('Warrior','Silver',kind='Dagger');weapon['ep']=20
+        p['items'].append(weapon);s.toggle_favorite(p,weapon['id'])
+        s.sanctuary('salvage',{'item':weapon['id']},'salvage-test',p,r)
+        self.assertEqual(p['items'],[])
+        self.assertNotIn(weapon['id'],p['favorites'])
+        self.assertEqual(p['resources']['silver'],1)
+        self.assertEqual(p['materials'],3)
+        self.assertRaises(ValueError,s.sanctuary,'salvage',{'item':weapon['id']},'salvage-test',p,r)
+
 if __name__=='__main__':unittest.main()

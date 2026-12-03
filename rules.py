@@ -213,17 +213,39 @@ WEAPONS = {
     'Bow':(22,8,15,.32,.9),'Staff':(19,2.2,11,.22,.65),
     'Scepter':(18,1.7,10,.17,.55),'Gauntlets':(20,1.4,9,.12,.42),
 }
-def compile_spell(runes, form='Bolt', modifier='None'):
+RUNE_LINKS={
+    'Direct':(1,1,0,1),
+    'Amplify':(1.16,1.20,0,1.08),
+    'Recycle':(.92,.80,0,.96),
+    'Fork':(.85,1.12,1,1.06),
+    'Resonance':(1.12,.91,0,1),
+}
+
+def normalize_links(runes,links=None):
+    if links is None or links==[]:return ['Direct']*(len(runes)-1)
+    if not isinstance(links,list) or len(links)!=len(runes)-1 or any(link not in RUNE_LINKS for link in links):
+        raise ValueError('Connect each adjacent ring with one valid link')
+    for i,link in enumerate(links):
+        if link=='Resonance' and runes[i]!=runes[i+1]:raise ValueError('Resonance requires matching adjacent runes')
+    return list(links)
+
+def compile_spell(runes, form='Bolt', modifier='None', links=None):
     damage,cost=spell(runes)
     if form not in FORMS or modifier not in MODIFIERS:
         raise ValueError('Unknown spell form or modifier')
     scale,energy,reach,targets=FORMS[form]
     strength,extra=MODIFIERS[modifier]
+    links=normalize_links(runes,links);timing=1
+    for link in links:
+        power,energy_factor,extra_targets,cast_factor=RUNE_LINKS[link]
+        strength*=power;extra*=energy_factor;targets=min(6,targets+extra_targets);timing*=cast_factor
+    signature=':'.join([form,modifier,*runes])
+    if any(link!='Direct' for link in links):signature+=':'+','.join(links)
     return dict(damage=round(damage*scale*strength),cost=math.ceil(cost*energy*extra),
                 range=reach,targets=targets,angle=math.pi if form=='Nova' else .75 if form=='Cone' else .35,
-                cast_time=.12 if modifier=='Quickening' else .22+.04*(len(runes)-1),
-                recovery=.54 if modifier=='Quickening' else .75+.07*(len(runes)-1),
-                form=form,modifier=modifier,element=runes[0],signature=':'.join([form,modifier,*runes]))
+                cast_time=(.12 if modifier=='Quickening' else .22+.04*(len(runes)-1))*timing,
+                recovery=(.54 if modifier=='Quickening' else .75+.07*(len(runes)-1))*timing,
+                form=form,modifier=modifier,element=runes[0],signature=signature,links=links)
 
 # Recipes are shared by NPC stations and specialist work orders.
 RECIPES = {
@@ -271,12 +293,13 @@ def starter_grimoire():
 def circle_rank(uses):
     return sum(uses>=threshold for threshold in CIRCLE_THRESHOLDS)
 
-def validate_circle(p,runes,form,modifier):
-    compiled=compile_spell(runes,form,modifier)
+def validate_circle(p,runes,form,modifier,links=None):
+    compiled=compile_spell(runes,form,modifier,links)
     if not p['circle_open']: raise ValueError('Complete your first wave to unlock the spell circle')
     if len(runes)>p['circle_rank']: raise ValueError('Unlock another ring through successful casts')
     if FORM_RANK[form]>p['circle_rank']: raise ValueError('This form needs more rings')
     if modifier!='None' and p['circle_rank']<2: raise ValueError('Modifiers require the second ring')
+    if any(link in ('Fork','Resonance') for link in compiled['links']) and p['circle_rank']<3:raise ValueError('Advanced links require the third ring')
     if any(rune not in p['known_runes'] for rune in runes): raise ValueError('Discover that rune through research first')
     return compiled
 
@@ -293,18 +316,29 @@ MARTIAL_MOVES={
     'Guard Break':(.95,1.2,1.0,.1,1,'stun'),
     'Sweep':(.72,1.40,1.10,.2,3,None),
     'Focus Strike':(1.12,.95,1.15,.3,1,None),
+    'Counter':(1.35,1.10,.85,.1,1,None),
+    'Flow Strike':(.80,.55,.8,.1,1,None),
+    'Arcane Palm':(1.08,1.05,.95,.25,1,'frost'),
 }
 AUGMENTS=('None','Stonehide','Quickstep','Emberheart')
+STYLE_CONDITIONS=('Always','After parry','After evade','Low stamina','Target staggered')
+
+def normalize_style_conditions(moves,conditions=None):
+    if conditions is None or conditions==[]:return ['Always']*len(moves)
+    if not isinstance(conditions,list) or len(conditions)!=len(moves) or any(c not in STYLE_CONDITIONS for c in conditions):
+        raise ValueError('Choose one trained condition for each move')
+    return list(conditions)
 
 def martial_slots(hits):
     return 2+(hits>=6)+(hits>=15)
 
-def validate_style(player,moves,augment):
+def validate_style(player,moves,augment,conditions=None):
     if not player['training_open']: raise ValueError('Complete your first wave to unlock style training')
     if not isinstance(moves,list) or not 1<=len(moves)<=martial_slots(player['martial_hits']) or any(move not in MARTIAL_MOVES for move in moves):
         raise ValueError('Choose trained moves within your style slot limit')
+    normalize_style_conditions(moves,conditions)
     if augment not in AUGMENTS: raise ValueError('Unknown augmentation')
-    if augment!='None' and augment!=player['augmentation']:
+    if augment!='None' and augment!=player['augmentation'] and augment not in player.get('unlocked_augments',[]):
         if player['level']<3 or player['materials']<4: raise ValueError('Augmentation requires level 3 and four materials')
 
 # Game-defined modular equipment choices. Defaults preserve earlier balance.
@@ -329,4 +363,31 @@ def component_factors(gear,slot):
     for name,value in equipment_components(gear,slot).items():
         factors=COMPONENTS[slot][name][value]
         result=[a*b for a,b in zip(result,factors)]
+    if slot=='weapon':
+        power,_,timing=TEMPER_PROFILES.get(gear.get('temper','Balanced'),TEMPER_PROFILES['Balanced'])
+        result[0]*=power;result[2]*=timing
     return result
+
+# Bounded fantasy crafting choices.
+TEMPER_PROFILES={'Balanced':(1,1,1),'Keen':(1.12,.97,.95),'Enduring':(.94,1.18,1),'Swift':(.93,.94,.88)}
+BREW_PAIRS={
+    ('essence','herb'):('potion','Calm'),
+    ('crystal','essence'):('mana_tonic','Pulse'),
+    ('fiber','herb'):('stamina_tonic','Bright'),
+    ('crystal','herb'):('cleansing_tonic','Calm'),
+}
+BREW_METHODS=('Calm','Pulse','Bright')
+WORDS_WEAPON=('Ember','Frost Ward','Storm','Focus')
+WORDS_ARMOR=('Ward','Resolve','Flow')
+WORD_MODIFIERS=('Balanced','Potent','Efficient','Stable')
+
+def brew_result(ingredients,method):
+    if not isinstance(ingredients,list) or len(ingredients)!=2 or any(x not in RESOURCE_NAMES for x in ingredients) or method not in BREW_METHODS:
+        raise ValueError('Choose two magical ingredients and a mixing rhythm')
+    pair=BREW_PAIRS.get(tuple(sorted(ingredients)))
+    if pair is None:raise ValueError('These glyph reagents do not form a stable infusion')
+    tonic,ideal=pair
+    return ('greater_potion',1) if tonic=='potion' and method==ideal else (tonic,2 if method==ideal and tonic!='potion' else 1)
+
+def word_power(gear):
+    return 1.3 if gear.get('word_modifier')=='Potent' else .85 if gear.get('word_modifier')=='Efficient' else 1

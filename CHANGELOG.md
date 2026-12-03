@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.1 development preview — The workshops
+- Named, linked spell circles with four link profiles in addition to Direct, actual compiler effects and freehand selection of discovered glyphs.
+- Eight martial moves, conditional sequence entries, three named style profiles and re-equippable unlocked augmentations.
+- Alchemy experiments, mana/stamina/cleansing tonics, weapon tempering and words-of-power enchantments.
+- Active/backup equipment editing, direction-selectable sprite preview and modular helmet/cape/shoulder overlays.
+- Inventory salvage; favorite cleanup, resource and ownership validation.
+- 45 gameplay tests, six-glyph recognition tests and synthetic controller tests pass.
+
 ## 0.8 development preview — Mythic encounters
 - Four mythic boss families with dedicated sprites, larger chambers and distinct attack cycles; elemental dragon variants and cathedral gateway clues.
 - Hydra head and Lich phylactery objectives, with per-part checkpoint state and protection across all damage paths.
