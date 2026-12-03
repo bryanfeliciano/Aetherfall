@@ -66,6 +66,8 @@ def dungeon(seed,version=2,theme=None):
     """Connected room-and-corridor map; version one preserves older saves."""
     if version==1:
         return legacy_dungeon(seed)
+    if version in (7,8):
+        return cave_dungeon(seed,theme,mythic=version==8)
     if version in (5,6):
         return organic_dungeon(seed,theme,mythic=version==6)
     if version in (3,4):
@@ -256,6 +258,145 @@ def organic_dungeon(seed,theme,mythic=False):
                 if grid[y][x]=='#' and sum(grid[y+dy][x+dx]=='.' for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))==1]
     rng.shuffle(candidates)
     for x,y in candidates[:min(18,len(candidates))]:carve(x,y)
+    return [''.join(row) for row in grid]
+
+def cave_dungeon(seed,theme,mythic=False):
+    """Original 2D noise caves with winding channels, ruins and reachable pockets."""
+    rng=random.Random(seed)
+    width,height=45,33
+    grid=[['#']*width for _ in range(height)]
+    directions=((1,0),(-1,0),(0,1),(0,-1))
+
+    def value_noise(scale):
+        # Smoothed random lattice sampled continuously across the tile grid.
+        cols,rows=width//scale+3,height//scale+3
+        lattice=[[rng.uniform(-1,1) for _ in range(cols)] for _ in range(rows)]
+        def sample(x,y):
+            x=max(0,min(width,x))/scale
+            y=max(0,min(height,y))/scale
+            ix,iy=int(x),int(y)
+            tx,ty=x-ix,y-iy
+            tx=tx*tx*(3-2*tx);ty=ty*ty*(3-2*ty)
+            top=lattice[iy][ix]*(1-tx)+lattice[iy][ix+1]*tx
+            bottom=lattice[iy+1][ix]*(1-tx)+lattice[iy+1][ix+1]*tx
+            return top*(1-ty)+bottom*ty
+        return sample
+
+    cavern,boulder,detail,warp_x,warp_y,ridge=value_noise(9),value_noise(5),value_noise(3),value_noise(8),value_noise(8),value_noise(7)
+    broad=theme in ('Serpent Cistern','Obsidian Halls','Glacial Catacombs')
+    field=[]
+    for y in range(1,height-1):
+        for x in range(1,width-1):
+            px,py=x+3*warp_x(x,y),y+3*warp_y(x,y)
+            density=.65*cavern(px,py)+.25*boulder(px,py)+.10*detail(x,y)
+            channel=abs(ridge(px,py))
+            # Noise contours create long sinuous tunnels between larger cavities.
+            field.append((density,x,y))
+            if channel<(.085 if broad else .07):grid[y][x]='.'
+    # Quantile target bounds the area even when a particular seed has unusual noise.
+    field.sort(reverse=True)
+    fraction=.31 if broad else .27
+    for _,x,y in field[:round(len(field)*fraction)]:grid[y][x]='.'
+
+    def carve(x,y):
+        if 0<x<width-1 and 0<y<height-1:grid[y][x]='.'
+    # The expedition begins inside a built entrance; caves open beyond it.
+    for y in range(1,6):
+        for x in range(1,7):carve(x,y)
+    # Built crypt halls are embedded in the cave system, with regional density.
+    ruin_count=3 if theme in ('Scholastic Undercroft','Veiled Archive','Silver Ossuary','Crypt of Embers') else 1
+    for index in range(ruin_count):
+        w,h=rng.randint(5,9),rng.randint(4,6)
+        x,y=rng.randint(8,width-w-2),rng.randint(3,height-h-2)
+        for yy in range(y,y+h):
+            for xx in range(x,x+w):carve(xx,yy)
+    if mythic:
+        # Reserve a large cavern with softened corners and a clear central arena.
+        for y in range(19,31):
+            for x in range(30,43):
+                if ((x in (30,42)) and (y in (19,30))):continue
+                carve(x,y)
+
+    def components():
+        unseen={(x,y) for y in range(1,height-1) for x in range(1,width-1) if grid[y][x]=='.'}
+        groups=[]
+        while unseen:
+            start=min(unseen);unseen.remove(start);group={start};stack=[start]
+            while stack:
+                x,y=stack.pop()
+                for dx,dy in directions:
+                    point=x+dx,y+dy
+                    if point in unseen:
+                        unseen.remove(point);group.add(point);stack.append(point)
+            groups.append(group)
+        return groups
+
+    groups=components()
+    # Tiny isolated specks are solid rock; meaningful pockets become explorable.
+    for group in groups:
+        if len(group)<9 and (2,2) not in group:
+            for x,y in group:grid[y][x]='#'
+    groups=components()
+    connected=next(group for group in groups if (2,2) in group)
+    remaining=[group for group in groups if group is not connected]
+    # Closest wall crossings keep travel organic and guarantee every cave is reachable.
+    while remaining:
+        boundary=lambda group: sorted((x,y) for x,y in group
+                                      if any(grid[y+dy][x+dx]=='#' for dx,dy in directions))
+        left=boundary(connected)
+        best=None
+        for index,group in enumerate(remaining):
+            right=boundary(group)
+            for ax,ay in left:
+                for bx,by in right:
+                    distance=abs(ax-bx)+abs(ay-by)
+                    candidate=(distance,index,ax,ay,bx,by)
+                    if best is None or candidate<best:best=candidate
+        _,index,x,y,tx,ty=best
+        # Alternate axes while approaching the destination, creating stepped bends.
+        while (x,y)!=(tx,ty):
+            if x!=tx and (y==ty or rng.random()<.5):x+=1 if tx>x else -1
+            else:y+=1 if ty>y else -1
+            carve(x,y)
+            connected.add((x,y))
+        connected.update(remaining.pop(index))
+    # Wandering tunnel walkers create curved side branches and variable-width
+    # passages. Every walker starts on the connected floor and rasterizes each step.
+    for index in range(4):
+        x,y=rng.choice(sorted(connected));px,py=float(x),float(y)
+        heading=rng.uniform(0,math.tau)
+        for step in range(rng.randint(12,24)):
+            heading+=rng.uniform(-.55,.55)
+            nx,ny=px+math.cos(heading),py+math.sin(heading)
+            if not (2<=nx<width-2 and 2<=ny<height-2):
+                heading+=math.pi*.75
+                continue
+            tx,ty=round(nx),round(ny)
+            carve(tx,y);carve(tx,ty)
+            connected.update(((tx,y),(tx,ty)))
+            if step%5==0 and rng.random()<.65:
+                for dx,dy in directions:carve(tx+dx,ty+dy)
+            px,py=nx,ny;x,y=tx,ty
+    # Open a small number of rock bridges to create alternative traversal routes.
+    # Each bridge connects two existing cave cells across a short wall segment.
+    shortcuts=[]
+    for y in range(2,height-2):
+        for x in range(2,width-2):
+            if grid[y][x]!='.':continue
+            for dx,dy in ((1,0),(0,1)):
+                for length in range(1,8):
+                    xx,yy=x+dx*length,y+dy*length
+                    if not (1<=xx<width-1 and 1<=yy<height-1):break
+                    if grid[yy][xx]=='.':
+                        if length>=4:shortcuts.append((x,y,dx,dy,length))
+                        break
+    rng.shuffle(shortcuts)
+    opened=0
+    for x,y,dx,dy,length in shortcuts:
+        if any(grid[y+dy*n][x+dx*n]!='#' for n in range(1,length)):continue
+        for n in range(1,length):carve(x+dx*n,y+dy*n)
+        opened+=1
+        if opened==3:break
     return [''.join(row) for row in grid]
 
 def item(cls, material='Iron', kind=None):

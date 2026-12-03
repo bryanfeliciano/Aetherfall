@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11 development preview — Noise caverns
+- Original multi-scale noise cave generation with warped contours, winding tunnel walkers, rock bridges, large cave pockets and embedded regional ruins.
+- 45 × 33 bounded maps, proven connectivity and reserved mythic arenas; versions 1–6 preserved.
+- 57 automated tests, including 280 cave layout checks and 20 new mythic spawn cases.
+
 ## 0.10 development preview — Expedition interface and organic dungeons
 - Consolidated readable gameplay HUD, location header, larger map, primary/backup loadout and clickable spell/potion slots.
 - Full-screen tabbed station, backpack and cooperative workspace with equipment cards, inventory inspection, larger controls and visible transaction errors.

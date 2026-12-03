@@ -6,7 +6,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 |---|---|---|
 | Original prototype extraction and execution | T | Syntax and two-client smoke |
 | Hidden chest mimics | T | Reveal, loot once, checkpoint persistence |
-| Procedural connected dungeon | T | Version 5/6 irregular layouts, 960 connected seeded maps checked, legacy compatibility; broad mythic arenas |
+| Procedural connected dungeon | T | Version 7/8 noise cave layouts, 280 seeded cave tests, previous generator compatibility; broad mythic arenas |
 | Solo/co-op readiness, movement, wave progression | T | HTTP tests; live UI pending |
 | Timed attacks, parry, wipe | T | Simulation and attack-after-power regression tests |
 | Adaptive Warden boss | T | Repeated-signature resistance and rage phase |

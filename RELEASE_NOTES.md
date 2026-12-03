@@ -1,4 +1,6 @@
-# Aetherfall Alpha 0.10 development preview
+# Aetherfall Alpha 0.11 development preview
+
+Alpha 0.11 adds 45 × 33 noise-based caverns, branching curved tunnels, embedded ruins and open mythic arenas. Existing saved floors keep their original generator.
 
 Alpha 0.10 replaces the cramped gameplay sidebar with a full-width HUD and large tabbed workspace, and adds irregular seeded 39 × 29 dungeon layouts. Existing saved expeditions retain their old layout until the next floor.
 

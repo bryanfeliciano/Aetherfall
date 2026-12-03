@@ -1,4 +1,4 @@
-# Aetherfall — Alpha 0.10 development preview
+# Aetherfall — Alpha 0.11 development preview
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -12,7 +12,7 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 6. Choose a name, private room code, class and ancestry. Paloma, the rotund, decidedly unheroic pigeon-headed humanoid, is available alongside the other seven ancestries. Paloma is an opt-in meme ancestry with 35% lower maximum health, maximum mana, damage, movement speed and resource regeneration; no random new character receives it. Existing characters retain their saved ancestry; use a different browser profile to create another character. Join the room. You begin inside the cathedral sanctuary. Follow the nave to the glowing gate and face it, then press G (controller D-pad up) to ready your party. The Ready / enter next gate button is a convenient alternative.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
-## Upgrade from Alpha 0.2–0.9
+## Upgrade from Alpha 0.2–0.10
 
 Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields, including a class-appropriate sidearm and a favorites list. Keep the old folder and database backup until you have confirmed the upgrade. If the browser displays an older interface, refresh it with Ctrl+F5.
 
@@ -23,11 +23,11 @@ Stop the old server with Ctrl+C. Back up your current folder and save.db. Extrac
 - All active living players must ready up together. Join during a sanctuary. The room supports four players. Departing players become inactive after 25 seconds and are removed after a sanctuary timeout. Rejoin using the same browser and room code to resume while the server is running.
 - On restart, personal progress, gear, bank, map seed, wave, enemy HP and last checkpointed character position/resources survive. Resume using the same room code and browser token. Active expeditions are checkpointed approximately once per second and immediately when persistent combat rewards or transactions change. A disconnected living party pauses if nobody is active. Combat timers restart on load. A different room code begins a separate expedition when the prior room is no longer occupied.
 
-## Alpha 0.10 interface and dungeon layout
+## Alpha 0.11 interface and dungeon layout
 
 The expedition view now uses a separate location and menu header, larger explored map, and a full-width combat HUD. HP, mana, stamina, both weapon slots, spells, potions and interaction actions are visible in the HUD. Click Character to open the full-screen workspace. The Backpack page shows equipped items, inventory capacity and the selected item's details. At a sanctuary station, Station, Backpack and Cooperative workshop tabs switch between services without leaving the station. Esc or controller B returns to gameplay; D-pad navigation uses the existing panel controls.
 
-New expeditions begin in a 39 × 29 seeded dungeon with irregularly placed halls, L-shaped and cross-shaped rooms, rounded corners, corridors of mixed widths, alternate paths and treasure niches. Mythic floors reserve a large open arena. Existing saved floors keep their original generator version and layout. The next newly generated floor uses the new generator, so no existing active expedition is relocated.
+New expeditions begin in a 45 × 33 seeded cave system. Layered coherent noise forms broad caverns and contour tunnels, wandering tunnel paths add curves and side branches, and rock bridges create alternate paths. Built crypt halls are embedded in the caves according to region. Mythic floors reserve a large open arena. Existing saved floors keep their original generator version and layout. The next newly generated floor uses the new generator, so no existing active expedition is relocated.
 
 ## Controls and systems
 

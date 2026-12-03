@@ -81,7 +81,7 @@ s.persist('browser-test',p);s.db.commit()"""],cwd=root,env=env,check=True)
             expect(page.locator('#quickTitle')).to_have_text('Expedition')
             press(0)
             page.wait_for_function("state.wave===1 && !state.safe")
-            assert page.evaluate("state.generator_version===5 && state.map.length===29 && state.map[0].length===39")
+            assert page.evaluate("state.generator_version===7 && state.map.length===33 && state.map[0].length===45")
             # Synthetic controller axes through the real client/server movement pipeline.
             old=page.evaluate("({x:state.me.x,y:state.me.y,a})")
             page.evaluate("mockPad.axes[1]=-1;mockPad.axes[2]=.75")

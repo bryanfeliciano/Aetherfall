@@ -260,7 +260,7 @@ class ExplorationTests(unittest.TestCase):
         s.db.execute('UPDATE expeditions SET data=? WHERE code=?',(s.json.dumps(payload),'OLDGEN'));s.db.commit()
         old=s.new_room('OLDGEN')
         self.assertEqual(old['map'],r['map']);self.assertEqual(old['generator_version'],1)
-        s.advance_floor(old);self.assertEqual(old['generator_version'],5)
+        s.advance_floor(old);self.assertEqual(old['generator_version'],7)
     def test_organic_dungeon_seed_variation_and_connectivity(self):
         for version in (5,6):
             for theme in s.THEMES:
@@ -283,6 +283,38 @@ class ExplorationTests(unittest.TestCase):
                 r=s.new_room();p=s.new_player({},'organic-boss')
                 r.update(floor=floor,wave=floor-1,cleared=floor-2,theme=s.theme_for_floor(floor),generator_version=6)
                 r['map']=s.dungeon(seed,6,r['theme']);r['players']={'organic-boss':p}
+                s.spawn(r)
+                boss=next(e for e in r['enemies'] if e.get('boss'))
+                self.assertEqual(boss['kind'],kind)
+                self.assertTrue(all(s.walk(r,boss['x']+dx,boss['y']+dy) for dx in range(-3,4) for dy in range(-3,4)))
+                if kind=='Hydra':self.assertEqual(sum(e['kind']=='Hydra Head' for e in r['enemies']),5)
+                if kind=='Lich':self.assertEqual(sum(e['kind']=='Phylactery' for e in r['enemies']),1)
+
+    def test_noise_caves_connectivity_and_seed_variation(self):
+        for version in (7,8):
+            for theme in s.THEMES:
+                layouts=set()
+                for seed in range(20):
+                    grid=s.dungeon(seed,version,theme)
+                    self.assertEqual((len(grid[0]),len(grid)),(45,33))
+                    self.assertEqual(grid,s.dungeon(seed,version,theme))
+                    self.assertTrue(all(c=='#' for c in grid[0]+grid[-1]))
+                    self.assertTrue(all(row[0]==row[-1]=='#' for row in grid))
+                    walkable=sum(row.count('.') for row in grid)
+                    self.assertGreater(walkable,300)
+                    self.assertLess(walkable,1000)
+                    self.assertEqual(len(s.distance_map({'map':grid},2.5,2.5)),walkable)
+                    self.assertTrue(all(grid[y][x]=='.' for y in range(1,6) for x in range(1,7)))
+                    if version==8:self.assertTrue(all(grid[y][x]=='.' for y in range(21,29) for x in range(32,41)))
+                    layouts.add(tuple(grid))
+                self.assertEqual(len(layouts),20)
+
+    def test_noise_cave_boss_spawns(self):
+        for floor,kind in ((3,'Manticore'),(5,'Hydra'),(7,'Lich'),(9,'Dragon')):
+            for seed in range(5):
+                r=s.new_room();p=s.new_player({},'cave-boss')
+                r.update(floor=floor,wave=floor-1,cleared=floor-2,theme=s.theme_for_floor(floor),generator_version=8)
+                r['map']=s.dungeon(seed,8,r['theme']);r['players']={'cave-boss':p}
                 s.spawn(r)
                 boss=next(e for e in r['enemies'] if e.get('boss'))
                 self.assertEqual(boss['kind'],kind)
