@@ -22,6 +22,15 @@ window.addEventListener('keydown',e=>{
  if(!state)return;
  inputMode='keyboard';
  if(!$('quickMenu').hidden){
+   if(e.code==='Tab'){
+     const buttons=[...$('quickCard').querySelectorAll('button:not(:disabled)')];
+     const index=buttons.indexOf(document.activeElement);
+     if(buttons.length&&(index<0||(e.shiftKey&&index===0)||(!e.shiftKey&&index===buttons.length-1))){
+       e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus();
+     }
+     return;
+   }
+   if(e.code==='Enter'&&e.target.matches('button'))return;
    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','KeyZ','KeyI','KeyC','KeyF'].includes(e.code))e.preventDefault();
    if(!e.repeat){
      if(['Escape','KeyZ','KeyI','KeyC'].includes(e.code))closeQuick();
@@ -344,7 +353,7 @@ function cycleQuickTab(direction){
 function navigateQuick(direction){
  if(!quickRows.length){$('quickCard').scrollBy(0,direction*48);return}
  quickIndex=(quickIndex+direction+quickRows.length)%quickRows.length;
- markQuick(true);
+ $('quickCard').focus({preventScroll:true});markQuick(true);
 }
 function markQuick(scroll=false){
  const rows=$('quickRows').querySelectorAll('.quickRow');
