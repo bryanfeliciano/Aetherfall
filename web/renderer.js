@@ -109,9 +109,9 @@
  function makeProps(state){
    let key=state.seed+':'+state.hub+':'+state.safe+':'+state.floor+':'+state.cleared+':'+state.theme;if(key===worldKey)return worldProps;worldKey=key;worldProps=[];
    if(state.hub){
-     for(const [kind,x,y,size,station] of [['Forge',3,4,.9,'Crafting station'],['Anvil',4,4,.6,'Crafting station'],['AlchemyBench',3,14,.9,'Crafting station'],['Altar',20.5,9.5,2.5,'Sanctuary'],['RuneLectern',5,15,.95,'Spellbook'],['MerchantTable',8,16,.9,'Aether Exchange'],['Bookcase',18,16,1.5,'Spellbook'],['Bookcase',20,16,1.5,'Spellbook'],['Brazier',8,8,.85],['Brazier',8,11,.85],['Brazier',16,8,.85],['Brazier',16,11,.85]]){
-       worldProps.push({kind,x,y,size,station});
-     }
+     for(const station of state.stations||[])worldProps.push({...station,station:station.id});
+     for(const [x,y] of [[8,8],[8,11],[16,8],[16,11]])worldProps.push({kind:'Brazier',x,y,size:.85});
+     worldProps.push({kind:'Anvil',x:4.6,y:4.5,size:.7});
      for(const x of [7,12,17])worldProps.push({kind:'CathedralArch',x,y:9.5,size:2.65});
      for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+(gate.encounter?' · '+gate.encounter:'')+(gate.available?' · OPEN':' · CLEARED'),gate:true});
      return worldProps;
@@ -368,8 +368,10 @@
      g.font='12px Georgia';g.textAlign='center';g.fillStyle='#f8ddb0';
      g.fillText((boss.element?boss.element+' ':'')+boss.kind+(protectedBy?' · '+protectedBy:''),W/2,31);g.restore();
    }
-   const gate=props.find(e=>(e.gate&&e.available||e.returnGate)&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.9);
-   if(gate){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#f2d094';g.fillText((inputMode==='controller'?'↑':'G')+' · '+(gate.returnGate?'Return to Cathedral':'Enter '+gate.theme),W/2,H*.72);g.textAlign='start'}
+   const gate=props.filter(e=>(e.gate&&e.available||e.returnGate)&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.9).sort((u,v)=>Math.hypot(u.x-p.x,u.y-p.y)-Math.hypot(v.x-p.x,v.y-p.y))[0];
+   const station=props.filter(e=>e.station&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.95).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
+   if(station&&(!gate||Math.hypot(station.x-p.x,station.y-p.y)<Math.hypot(gate.x-p.x,gate.y-p.y))){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#a9dce5';g.fillText((inputMode==='controller'?'↑':'G')+' · '+station.title,W/2,H*.72);g.textAlign='start'}
+   if(gate&&(!station||Math.hypot(gate.x-p.x,gate.y-p.y)<=Math.hypot(station.x-p.x,station.y-p.y))){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#f2d094';g.fillText((inputMode==='controller'?'↑':'G')+' · '+(gate.returnGate?'Return to Cathedral':'Enter '+gate.theme),W/2,H*.72);g.textAlign='start'}
    const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);
    const rune=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<5&&Math.abs(angle(Math.atan2(t.y-p.y,t.x-p.x)-a))<.65);
    if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText(inputMode==='controller'?'Rune hazard · ↑ disarm/dispel · LS throw pebble':'Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}

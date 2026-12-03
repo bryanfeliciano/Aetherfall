@@ -1,4 +1,6 @@
-# Aetherfall Alpha 0.8.2 development preview
+# Aetherfall Alpha 0.8.3 development preview
+
+The cathedral now has twelve physical service stations. Face a nearby named prop and press G / D-pad up. Menus open only for that station, and the server validates proximity and service permissions for every action. Blue minimap markers identify stations; close with Escape / B. The ancestral altar is accessible to defeated characters. Personal quick inventory and saved combat loadouts remain accessible.
 
 This hotfix retains the workshop additions of 0.8.1. Cathedral archways now use fixed geometry and near clipping. Fullscreen guard uses C or Right Shift, or LT on an Xbox controller. K opens Controls. The right mouse button is disabled as a guard action in fullscreen and Opera. Actual Windows browser reproduction remains pending.
 

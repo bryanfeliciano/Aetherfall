@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.3 development preview — Physical sanctuary services
+- Twelve visible cathedral stations with authoritative facing/range checks and service-specific menus.
+- Station-specific recipe, market, library and guild data; no remote banking, crafting, training or trading shortcuts.
+- Blue minimap station markers, named world props and interact prompts, independent per-player station sessions.
+- Defeated players spawn at the ancestral altar on safe return, preserving recovery access.
+- 47 gameplay tests pass.
+
 ## 0.8.2 development preview — Cathedral and fullscreen hotfix
 - Cathedral arches render as fixed world-space vertical planes with near clipping, source-alpha runs and per-column sprite occlusion.
 - C / right Shift guard in fullscreen; K opens controls; LT unchanged. Right-mouse guard is permitted only in windowed pointer-lock play outside Opera.

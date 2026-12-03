@@ -31,8 +31,13 @@ class Game(unittest.TestCase):
                 a=call('join',cls='Warrior')['token'];b=call('join',cls='Wizard',ancestry='Paloma')['token']
                 self.assertEqual(len(call('state',a)['others']),1)
                 self.assertEqual(call('state',a)['others'][0]['ancestry'],'Paloma')
+                with self.assertRaises(urllib.error.HTTPError):call('deposit',a)
+                with self.assertRaises(urllib.error.HTTPError):call('enter_station',a,station='forge')
+                call('enter_station',a,station='bank')
+                with self.assertRaises(urllib.error.HTTPError):call('craft',a,value='Steel',slot='weapon')
                 self.assertEqual(call('deposit',a)['bank'],8)
                 self.assertEqual(call('withdraw',a)['bank'],3)
+                call('exit_station',a)
                 self.assertEqual(call('state',a)['me']['grimoire']['1']['runes'],['Flame'])
                 loadout=call('state',a)['me']
                 sword=loadout['weapon']['id']

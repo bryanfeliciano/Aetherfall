@@ -34,6 +34,54 @@ def persist(t,p):
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
 HUB_MAP=sanctuary_map()
 HUB_SPAWN=(2.5,9.5)
+ALTAR_SPAWN=(18.8,9.5)
+# One authoritative station layout, used for interaction checks and client props.
+STATIONS={
+    'forge':dict(title='Forge & Anvil',kind='Forge',x=3.5,y=4.5,size=1.1),
+    'alchemy':dict(title='Alchemy laboratory',kind='AlchemyBench',x=3.5,y=14.5,size=1.05),
+    'enchant':dict(title='Enchanting altar',kind='OrbPedestal',x=9.5,y=4.5,size=1.15),
+    'rune':dict(title='Rune lectern',kind='RuneLectern',x=5.5,y=15.5,size=1.05),
+    'martial':dict(title='Martial training',kind='GuardianStatue',x=13.5,y=4.5,size=1.25),
+    'tailoring':dict(title='Tailoring workbench',kind='MerchantTable',x=9.5,y=15.5,size=1),
+    'armory':dict(title='Equipment armory',kind='AbandonedGear',x=13.5,y=15.5,size=1),
+    'bank':dict(title='Account bank',kind='RichChest',x=4,y=10.5,size=.9),
+    'exchange':dict(title='Aether Exchange',kind='MerchantTable',x=18.5,y=4.5,size=1),
+    'library':dict(title='Community library',kind='Bookcase',x=19.5,y=15.5,size=1.45),
+    'guild':dict(title='Profession guild',kind='StudyDesk',x=3.5,y=7.5,size=1.05),
+    'altar':dict(title='Ancestral altar',kind='Altar',x=20.5,y=9.5,size=2.5),
+}
+PROFESSION_STATIONS={'Smithing':'forge','Alchemy':'alchemy','Enchanting':'enchant','Tailoring':'tailoring','Runecrafting':'rune'}
+STATION_ACTIONS={
+    'forge_mythic':'forge','temper':'forge','salvage':'forge','brew':'alchemy','inscribe_words':'enchant',
+    'spellbook':'rune','train_style':'martial','clear_style':'martial','stance':'martial','multiclass':'martial',
+    'assemble_equipment':'armory','appearance':'armory','profession':'guild','fulfill_order':'guild','cancel_order':'guild',
+    'deposit':'bank','withdraw':'bank','sell':'exchange','list':'exchange','buy':'exchange',
+    'publish':'library','publish_spell':'library','recover':'library','heal':'altar','reforge':'altar','equip_relic':'altar'
+}
+def station_for_action(action,q):
+    if action in ('craft','order'):
+        recipe=RECIPES.get(q.get('value'))
+        if not recipe:raise ValueError('Unknown recipe')
+        return PROFESSION_STATIONS[recipe[0]]
+    return STATION_ACTIONS.get(action)
+
+def station_near(r,p,key,facing=False):
+    info=STATIONS.get(key)
+    if not in_hub(r) or info is None:return False
+    dx,dy=info['x']-p['x'],info['y']-p['y']
+    return math.hypot(dx,dy)<=2.2 and sight(r,p['x'],p['y'],info['x'],info['y']) and (not facing or abs((math.atan2(dy,dx)-p['a']+math.pi)%(2*math.pi)-math.pi)<=.95)
+
+def enter_station(r,p,key):
+    if not station_near(r,p,key,True) or (p['hp']<=0 and key!='altar'):
+        raise ValueError('Face the nearby sanctuary station')
+    p['station']=key;p['ready']=False;p['guard']=False;p['warding']=False
+    p['notice']='At '+STATIONS[key]['title']
+
+def require_station(r,p,action,q):
+    key=station_for_action(action,q)
+    if key and (p.get('station')!=key or not station_near(r,p,key)):
+        raise ValueError('Visit '+STATIONS[key]['title']+' in the cathedral')
+
 def in_hub(r): return r.get('safe',False) and r.get('hub',False)
 def world_map(r): return HUB_MAP if in_hub(r) else r['map']
 def walk(r,x,y):
@@ -105,6 +153,8 @@ def restore_player(r,t,p):
         p['stamina']=max(0,min(100,p['stamina']))
         p['notice']='Expedition resumed'
     elif in_hub(r): p['x'],p['y']=HUB_SPAWN
+    if in_hub(r) and p['hp']<=0:p['x'],p['y']=ALTAR_SPAWN;p['a']=0
+    p['station']=None
     return p
 
 def theme_for_floor(floor):
@@ -145,12 +195,12 @@ def new_player(q,t):
     hp,mana=resource_limits(p)
     p.update(name=str(q.get('name','Adventurer'))[:20],x=2.5,y=2.5,a=0,hp=hp,mana=mana,stamina=100,
              seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,warding=False,ward_exhausted=False,sprinting=False,sprint_exhausted=False,ready=False,
-             strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8),stones=3,style_index=0,style_last=0)
+             strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8),stones=3,style_index=0,style_last=0,station=None)
     return p
 def spawn(r):
     if r['wave'] and r['cleared']>=r['wave']: advance_floor(r)
     r['hub']=False;r['hazards']=[];r['boss_markers']=[]
-    for p in r['players'].values():p.update(x=2.5,y=2.5,a=0)
+    for p in r['players'].values():p.update(x=2.5,y=2.5,a=0,station=None)
     r['wave']+=1; r['safe']=False; r['wipe']=False
     party=active(r)
     origin=distance_map(r,2.5,2.5)
@@ -525,7 +575,8 @@ def update(r,now,dt):
             r['status']='Expedition paused — waiting for adventurers'
             return
         r['safe']=True;r['hub']=True;r['wipe']=True;r['enemies']=[];r['status']='Expedition ended. Restore and begin again.'
-        for p in r['players'].values():p.update(x=HUB_SPAWN[0],y=HUB_SPAWN[1],a=0)
+        for p in r['players'].values():
+            x,y=ALTAR_SPAWN if p['hp']<=0 else HUB_SPAWN;p.update(x=x,y=y,a=0,station=None)
         for p in r['players'].values(): p['queued_attack']=False;p['strike']=None
         return
     if not r['enemies']:
@@ -817,7 +868,7 @@ def enter_gate(r,p,floor):
     dx,dy=gate['x']-p['x'],gate['y']-p['y']
     if math.hypot(dx,dy)>2.2 or abs((math.atan2(dy,dx)-p['a']+math.pi)%(2*math.pi)-math.pi)>.9:
         raise ValueError('Face the unlocked gateway')
-    p['ready']=True
+    p['ready']=True;p['station']=None
     p['notice']='Ready at '+gate['theme']
     if all(hero['ready'] for hero in active(r)):spawn(r)
 
@@ -902,12 +953,13 @@ def sanctuary(action,q,t,p,r):
         if all(v['ready'] for v in active(r)): spawn(r)
     elif action=='return_sanctuary':
         r['hub']=True
-        for hero in r['players'].values():hero.update(x=HUB_SPAWN[0],y=HUB_SPAWN[1],a=0,ready=False,notice='Returned to the cathedral')
+        for hero in r['players'].values():
+            x,y=ALTAR_SPAWN if hero['hp']<=0 else HUB_SPAWN;hero.update(x=x,y=y,a=0,ready=False,station=None,notice='Returned to the cathedral')
         r['status']='Cathedral sanctuary — next gate revealed'
     elif action=='heal':
         if p['hp']>0 and p['gold']<5: raise ValueError('Need 5 gold')
         if p['hp']>0: p['gold']-=5
-        x,y=HUB_SPAWN if in_hub(r) else (2.5,2.5)
+        x,y=(p['x'],p['y']) if in_hub(r) else (2.5,2.5)
         p.update(hp=p['maxhp'],mana=p['maxmana'],stamina=100,x=x,y=y)
     elif action=='deposit': save(t,bank(t)+p['gold']);p['gold']=0
     elif action=='withdraw':
@@ -1137,11 +1189,11 @@ def combat_action(action,p,r,now):
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
 def snapshot(r,t,p):
-    return dict(map=world_map(r),hub=in_hub(r),gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
-                bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
-                market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],
-                archive=[dict(id=i,kind=kind,data=json.loads(data)) for i,kind,data in db.execute('SELECT id,kind,data FROM archive ORDER BY id DESC LIMIT 30')] if r['safe'] else [])
+                bank=bank(t),capacity=capacity(p),orders=r['orders'] if p.get('station')=='guild' and in_hub(r) else [],recipes={name:recipe for name,recipe in RECIPES.items() if PROFESSION_STATIONS[recipe[0]]==p.get('station')} if in_hub(r) else {},
+                market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if in_hub(r) and p.get('station')=='exchange' else [],
+                archive=[dict(id=i,kind=kind,data=json.loads(data)) for i,kind,data in db.execute('SELECT id,kind,data FROM archive ORDER BY id DESC LIMIT 30')] if in_hub(r) and p.get('station')=='library' else [])
 def move_player(r,p,q,now):
     dt=min(.15,max(0,now-p['move']));p['move']=now
     p['a']=number(q['a'])%(2*math.pi)
@@ -1166,6 +1218,7 @@ def move_player(r,p,q,now):
     nx=x+dx/norm*dt*speed;ny=y+dy/norm*dt*speed
     if clear(r,nx,p['y']): p['x']=nx
     if clear(r,p['x'],ny): p['y']=ny
+    if p.get('station') and not station_near(r,p,p['station']):p['station']=None
     if sprint:
         distance=math.hypot(p['x']-x,p['y']-y)
         if distance>0:
@@ -1207,6 +1260,10 @@ class Handler(SimpleHTTPRequestHandler):
                         elif not r['safe'] and p['hp']>0:
                             combat_action(action,p,r,now)
                             persist(t,p)
+                    elif action=='enter_station':
+                        enter_station(r,p,q.get('station'))
+                    elif action=='exit_station':
+                        p['station']=None
                     elif action=='interact':
                         interact_chest(r,t,p)
                     elif action in ('disarm_trap','throw_pebble'):
@@ -1225,6 +1282,9 @@ class Handler(SimpleHTTPRequestHandler):
                         p['runes']=list(chosen['runes']);p['spell_form']=chosen['form'];p['spell_modifier']=chosen['modifier'];p['spell_links']=normalize_links(p['runes'],chosen.get('links'));p['spell_name']=chosen.get('name','')
                         p['notice']='Grimoire slot '+slot+' equipped';persist(t,p)
                     elif action=='select_style':
+                        choice=p['styles'].get(q.get('slot'))
+                        if choice and choice['augmentation']!=p['augmentation']:
+                            require_station(r,p,'train_style',q)
                         select_style(p,q.get('slot'),now,r['safe']);persist(t,p)
                     elif action=='switch_stance':
                         if p['hp']<=0 or p['strike'] or now<p['last']: raise ValueError('Wait for recovery')
@@ -1236,6 +1296,7 @@ class Handler(SimpleHTTPRequestHandler):
                         refund_orders(r,p);persist(t,p);r['resume_slots'].pop(t,None);del r['players'][t]
                     elif action!='state':
                         if not r['safe']: raise ValueError('Sanctuary only')
+                        require_station(r,p,action,q)
                         sanctuary(action,q,t,p,r)
                     if db.in_transaction or action in ('start','leave','potion','greater_potion','interact','disarm_trap','throw_pebble'):
                         checkpoint(code,r);db.commit()

@@ -792,4 +792,36 @@ class AdvancedWorkshopTests(unittest.TestCase):
         self.assertEqual(p['materials'],3)
         self.assertRaises(ValueError,s.sanctuary,'salvage',{'item':weapon['id']},'salvage-test',p,r)
 
+class SanctuaryStationTests(unittest.TestCase):
+    def test_station_reach_permissions_and_independent_panels(self):
+        r=s.new_room();p=s.new_player({'cls':'Warrior','ancestry':'Human'},'station-a');q=s.new_player({},'station-b')
+        r['players']={'station-a':p,'station-b':q}
+        for key,info in s.STATIONS.items():self.assertTrue(s.walk(r,info['x'],info['y']),key)
+        p.update(x=2.5,y=9.5,a=0)
+        self.assertRaises(ValueError,s.require_station,r,p,'deposit',{})
+        self.assertRaises(ValueError,s.enter_station,r,p,'forge')
+        s.enter_station(r,p,'bank')
+        s.require_station(r,p,'deposit',{})
+        self.assertRaises(ValueError,s.require_station,r,p,'craft',{'value':'Steel'})
+        self.assertIsNone(q['station'])
+        p.update(x=2.5,y=4.5,a=0)
+        s.enter_station(r,p,'forge')
+        self.assertIn('Steel',s.snapshot(r,'station-a',p)['recipes'])
+        self.assertNotIn('Potion',s.snapshot(r,'station-a',p)['recipes'])
+        s.require_station(r,p,'craft',{'value':'Steel'})
+        self.assertRaises(ValueError,s.require_station,r,p,'craft',{'value':'Potion'})
+        p.update(x=8.5,y=9.5)
+        self.assertRaises(ValueError,s.require_station,r,p,'temper',{})
+        r['hub']=False
+        self.assertRaises(ValueError,s.enter_station,r,p,'forge')
+
+    def test_defeated_player_can_access_altar(self):
+        r=s.new_room();p=s.new_player({},'altar-test');p['hp']=0
+        r['resume_slots']['altar-test']={'name':p['name'],'x':2.5,'y':9.5,'a':0,'hp':0,'mana':0,'stamina':0,'stones':3}
+        p=s.restore_player(r,'altar-test',p)
+        self.assertEqual((p['x'],p['y']),s.ALTAR_SPAWN)
+        s.enter_station(r,p,'altar');s.require_station(r,p,'heal',{})
+        s.sanctuary('heal',{},'altar-test',p,r)
+        self.assertEqual(p['hp'],p['maxhp'])
+
 if __name__=='__main__':unittest.main()

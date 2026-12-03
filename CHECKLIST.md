@@ -19,7 +19,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Martial customization | P | Conditional moves, three saved profiles, eight moves, augmentation unlocks; richer pose sets pending |
 | Smithing/metallurgy/enchanting/alchemy | P | Named resources, proficiencies, mythic forge, alchemy infusions, tempering and words of power; deeper experimentation and shared experimental orders pending |
 | Cooperative professions | P | Specialist order escrow and fulfillment with matching profession; shared chest pending |
-| Sanctuary and merchants | T | Cathedral hub, connected layout, physical gates, progression, transactions |
+| Sanctuary and merchants | T | Cathedral hub, physical gates, twelve range-validated service stations and service-specific panels; live browser test pending |
 | Bank and profile persistence | T | Restart test |
 | Aether Exchange | T | Escrow purchase and repeat rejection |
 | Community Armory/Library | I | Publish and browse |
