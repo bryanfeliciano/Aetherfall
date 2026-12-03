@@ -183,7 +183,9 @@ def recipe_cost(recipe, profession, skill):
 
 # Original oversized fantasy greatsword, a rare heavy equipment archetype.
 WEAPONS['Greatsword']=(45,2.5,28,.48,1.2)
+WEAPONS['Warhammer']=(43,2.1,30,.50,1.35)
 RECIPES['Greatsword']=('Smithing',{'ore':4,'coal':2,'obsidian':1},10)
+RECIPES['Warhammer']=('Smithing',{'ore':4,'coal':2,'silver':1},10)
 PALETTES={
     'Ash':('#8a857e','#9e8054'),'Crimson':('#98282d','#ddbd72'),'Azure':('#243d82','#d1a74e'),
     'Verdant':('#365c35','#bc9452'),'Ivory':('#eee3c8','#555b66'),'Silver Ward':('#69252a','#c9ced6'),

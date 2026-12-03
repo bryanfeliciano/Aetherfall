@@ -67,6 +67,9 @@ atlas('props',list(zip(props,cells(K2/'sanctuary_props.png',4,3))),(112,112),4)
 weapons=['Sword','ArmingSword','Dagger','Axe','Mace','Bow','Staff','Greatsword']
 atlas('weapons',list(zip(weapons,cells(K1/'weapon_shapes.png',8,1))),(80,160))
 atlas('view_sword',[(f'SwordPose:{i}',img) for i,img in enumerate(cells(K1/'first_person_sword.png',4,1))],(208,240),4,False)
+hammer=list(cells(ROOT/'art_sources'/'warhammer'/'warhammer.png',4,2))
+atlas('warhammer',[(name,img) for name,img in zip(['Warhammer','Warhammer:Right','Warhammer:Rear','Warhammer:Left'],hammer[:4])],(112,160),4)
+atlas('view_warhammer',[(f'WarhammerPose:{i}',img) for i,img in enumerate(hammer[4:])],(208,240),4,False)
 atlas('view_magic',[(f'MagicPose:{i}',img) for i,img in enumerate(cells(K2/'first_person_magic.png',4,2))],(220,220),4,False)
 classes=['Warrior','Berserker','Paladin','Rogue','Ranger','Wizard','Sorcerer','Warlock','Cleric','Necromancer','Summoner','Druid','Monk','Spellsword']
 atlas('classes',list(zip(classes,cells(K2/'class_silhouettes.png',7,2))),(88,112),7)

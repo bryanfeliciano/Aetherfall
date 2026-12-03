@@ -85,3 +85,6 @@ Dragon-scale crafting requirement recorded: rare elemental boss loot for excepti
 
 ## Regional art and controller requirement checkpoint
 Preserved 11 additional source sheets under art_sources/expansion: regional enemy roster and four cardinal rotations for each of eight enemies, interactive doors/gates/rune trap states, skeleton walk/attack animation poses, and first-person weapon/shield viewmodels. User explicitly requested future Xbox controller support; documented analog movement/look, remapping, combat/menu navigation and alternate spell/style editor input in DESIGN.md. No new game build generated.
+
+## Unreleased Warhammer addition
+Added an original royal-inspired heavy Warhammer as a craftable and reforgable equipment archetype, with a short stun effect, distinct combat timings and dedicated first-person pose sprites. Source art and optimized atlas are committed; native renderer fixture and the new craft/attack test pass. No release generated.

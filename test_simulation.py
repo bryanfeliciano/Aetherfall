@@ -354,4 +354,14 @@ class ComponentAndMigrationTests(unittest.TestCase):
         self.assertEqual(restored['runes'],['Flame','Frost','Storm'])
         s.validate_circle(restored,restored['runes'],restored['spell_form'],restored['spell_modifier'])
 
+class WarhammerTests(unittest.TestCase):
+    def test_craft_and_attack(self):
+        r=s.new_room();p=s.new_player({'ancestry':'Human'},'hammer');p['materials']=20
+        s.sanctuary('craft',{'value':'Warhammer'},'hammer',p,r)
+        gear=p['items'][0];self.assertEqual(gear['kind'],'Warhammer')
+        s.sanctuary('equip',{'item':gear['id']},'hammer',p,r)
+        s.combat_action('attack',p,r,time.monotonic())
+        self.assertEqual(p['strike']['effect'],'stun')
+        self.assertEqual(p['strike']['range'],2.1)
+        self.assertEqual(p['stamina'],70)
 if __name__=='__main__':unittest.main()

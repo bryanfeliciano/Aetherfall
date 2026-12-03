@@ -167,9 +167,12 @@
        if(e.windup){g.fillStyle='#f6ce7c';g.fillText('!',cx-3,top-11)}
      }
    }
-   const gear=p.weapon,attack=flashType==='attack'&&elapsed<420,cast=flashType==='spell'&&elapsed<450;
+   const gear=p.weapon,attack=flashType==='attack'&&elapsed<(gear.kind==='Warhammer'?800:420),cast=flashType==='spell'&&elapsed<450;
    if(cast){
      const frame=elapsed<95?1:elapsed<220?2:3;drawAsset(g,'MagicPose:'+frame,W*.13,H*.13,W*.74,H*.87);
+   }else if(gear.kind==='Warhammer'){
+     const frame=!attack?0:elapsed<500?1:elapsed<650?2:3;
+     drawWeapon(g,'WarhammerPose:'+frame,gear,W*.22,H*.06,W*.78,H*.94);
    }else if(gear.kind==='Sword'){
      const frame=!attack?0:elapsed<120?1:elapsed<260?2:3;
      drawWeapon(g,'SwordPose:'+frame,gear,W*.48,H*.15,W*.52,H*.85);

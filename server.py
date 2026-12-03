@@ -469,7 +469,7 @@ def refund_orders(r,p):
 
 def validate_recipe(p,recipe,slot):
     if recipe not in RECIPES or slot not in ('weapon','armor'): raise ValueError('Unknown recipe or slot')
-    if recipe=='Greatsword' and len(p['items'])>=capacity(p): raise ValueError('Free an inventory slot')
+    if recipe in ('Greatsword','Warhammer') and len(p['items'])>=capacity(p): raise ValueError('Free an inventory slot')
     if recipe in ('Pack','Bag') and p['pack']>=(1 if recipe=='Pack' else 2): raise ValueError('Already upgraded')
     if recipe=='Rune Research' and not p['circle_open']: raise ValueError('Complete your first wave before rune research')
     if recipe=='Rune Research' and all(rune in p['known_runes'] for rune in DISCOVERABLE_RUNES): raise ValueError('All research runes discovered')
@@ -480,7 +480,7 @@ def advance_profession(p):
 
 def apply_recipe(p,recipe,slot):
     gear=p[slot]
-    if recipe=='Greatsword': p['items'].append(item(p['cls'],'Steel',kind='Greatsword'))
+    if recipe in ('Greatsword','Warhammer'): p['items'].append(item(p['cls'],'Steel',kind=recipe))
     elif recipe in MATERIALS:
         gear['material']=recipe;gear['durability']=MATERIALS[recipe][1]
     elif recipe=='Enchant': gear['enchant']='Ember'
@@ -695,7 +695,7 @@ def combat_action(action,p,r,now):
         if p['technique']=='Lunge': reach+=.65;delay+=.08
         if p['weapon']['enchant']=='Ember': damage+=5
         if p['rage_until']>now: damage*=1.5
-        strike=dict(damage=damage,range=reach,signature=p['technique'],targets=1,effect='frost' if p['weapon']['enchant']=='Frost Ward' else None,is_melee=p['weapon']['kind']!='Bow')
+        strike=dict(damage=damage,range=reach,signature=p['technique'],targets=1,effect='frost' if p['weapon']['enchant']=='Frost Ward' else 'stun' if p['weapon']['kind']=='Warhammer' else None,is_melee=p['weapon']['kind']!='Bow')
         if p['style_moves'] and strike['is_melee']:
             index=p['style_index'] if now-p['style_last']<2.5 else 0
             index%=len(p['style_moves'])
