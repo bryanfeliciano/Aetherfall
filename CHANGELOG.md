@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 alpha
+- Selecting Paloma displays a clear meme-ancestry warning.
+- Paloma receives a 35% penalty to maximum HP/mana, damage, movement speed and resource regeneration, with no compensating racial bonuses. Random new characters exclude Paloma.
+- All 18 automated gameplay tests passed, including Paloma disadvantage and progression checks.
+
 ## 0.6.2 alpha
 - Paloma redesigned with a squat spherical silhouette, vacant expression and ill-fitting gear in all sixteen directions. Character creation describes its complete lack of aura.
 - All 17 automated gameplay tests and updated renderer smoke test passed.

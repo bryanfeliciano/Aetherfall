@@ -1,3 +1,4 @@
+14ad63f Redesign Paloma as rotund comic ancestry
 1b46b6e Add selectable Paloma ancestry, directional sprites and portraits
 dbb2b53 Integrate textured raycaster, pixel art atlases, palette customization and mimic encounters
 7d2498a Document Alpha 0.5 checkpoints and known limitations

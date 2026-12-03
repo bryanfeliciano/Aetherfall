@@ -94,12 +94,11 @@ def new_player(q,t):
     if ancestry!='Random' and ancestry not in ANCESTRIES: raise ValueError('Unknown ancestry')
     p=dict(cls=cls,secondary='',level=1,xp=0,items=[],weapon=item(cls),armor=item(cls,kind='Armor'),pack=0,
            profession='Smithing',skill=0,runes=['Flame'],stance='Balanced',technique='Slash',
-           ancestry=rng.choice(ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire={},lineage=[],talent='None',worthiness=0)
+           ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire={},lineage=[],talent='None',worthiness=0)
     p.update(profile(t))
     for k,v in p['order_escrow'].items(): p['resources'][k]+=v
     p['order_escrow']={}
-    hp,mana,_,_=CLASSES[p['cls']]
-    hp+=5*(p['level']-1)+(10 if p['talent']=='Vitality' else 0);mana+=3*(p['level']-1)+(10 if p['talent']=='Attunement' else 0)
+    hp,mana=resource_limits(p)
     p.update(name=str(q.get('name','Adventurer'))[:20],x=2.5,y=2.5,a=0,hp=hp,mana=mana,stamina=100,
              seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,ready=False,
              strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8))
@@ -175,7 +174,7 @@ def award(t,p,r,e):
     for resource in rng.sample(drops,2): p['resources'][resource]+=1
     p['xp']+=10;p['weapon']['ep']+=2
     if p['xp']>=p['level']*25:
-        p['xp']-=p['level']*25;p['level']+=1;p['maxhp']+=5;p['maxmana']+=3;p['hp']=min(p['maxhp'],p['hp']+5);p['notice']='Level advanced!'
+        p['xp']-=p['level']*25;level_up(p,heal=True)
     if len(p['items'])<capacity(p):
         p['items'].append(item(p['cls'],rng.choice(['Iron','Steel','Silver']) if r['wave']>1 else 'Iron',kind=rng.choice([CLASSES[p['cls']][3], 'Armor'])))
     if e['kind']=='Warden': p['worthiness']+=3
@@ -234,8 +233,7 @@ def defeat(r,t,p,e):
         if e['kind']=='Warden': ally['worthiness']+=2
         if ally['relic'] and ally['level']>=3 and ally['worthiness']>=5: ally['relic']['awakened']=True
         if ally['xp']>=ally['level']*25:
-            ally['xp']-=ally['level']*25;ally['level']+=1;ally['maxhp']+=5;ally['maxmana']+=3
-            ally['notice']='Level advanced!'
+            ally['xp']-=ally['level']*25;level_up(ally)
         persist(ally_token,ally)
 
 def death(t,p,r):
@@ -253,20 +251,19 @@ def death(t,p,r):
     p['generation']+=1
     # Use one parent's existing lineage and a randomized second parent's ancestry.
     parent=rng.choice(p['ancestry'].split(' / '))
-    second=rng.choice(ANCESTRIES)
+    second=rng.choice(STANDARD_ANCESTRIES)
     p['ancestry']=parent if parent==second else parent+' / '+second
     p['talent']=rng.choice(['Vitality','Attunement','Resolve'])
     p['worthiness']=0
     p['level']=1;p['xp']=0;p['secondary']='';p['strike']=None;p['mastery']={};p['potions']=0;p['greater_potions']=0;p['queued_attack']=False;p['summon']=None;p['power_at']=0;p['secondary_at']=0;p['ward_until']=0;p['rage_until']=0;p['dodge_until']=0
-    p['maxhp'],p['maxmana'],_,_=CLASSES[p['cls']]
-    if p['talent']=='Vitality': p['maxhp']+=10
-    if p['talent']=='Attunement': p['maxmana']+=10
+    p['maxhp'],p['maxmana']=resource_limits(p)
     persist(t,p)
 def update(r,now,dt):
     party=active(r)
     for t,p in r['players'].items():
         if p['hp']>0 and now-p['seen']<25:
-            p['stamina']=min(100,p['stamina']+dt*14);p['mana']=min(p['maxmana'],p['mana']+dt*7)
+            factor=ancestry_multiplier(p)
+            p['stamina']=min(100,p['stamina']+dt*14*factor);p['mana']=min(p['maxmana'],p['mana']+dt*7*factor)
             if not r['safe']:
                 hit(r,t,p,now)
                 if p['queued_attack'] and not p['strike'] and now>=p['last']:
@@ -300,7 +297,7 @@ def update(r,now,dt):
     if len(maps)>32: maps.clear()
     for e in list(r['enemies']):
         if e.get('burn_until',0)>now and e.get('burn_next',0)<=now:
-            e['burn_next']=now+1;e['hp']-=5
+            e['burn_next']=now+1;e['hp']-=5*ancestry_multiplier(r['players'][e['burn_owner']]) if e.get('burn_owner') in r['players'] else 5
             if e['hp']<=0:
                 owner=e.get('burn_owner')
                 if owner in r['players'] and r['players'][owner]['hp']>0: defeat(r,owner,r['players'][owner],e)
@@ -524,11 +521,12 @@ def sanctuary(action,q,t,p,r):
     else: raise ValueError('Unknown sanctuary action')
     persist(t,p)
 def combat_action(action,p,r,now):
+    factor=ancestry_multiplier(p)
     if action=='dodge':
         if p['stamina']<22 or now<p['dodge_until']+.5: return
         p['stamina']-=22;p['dodge_until']=now+.35
         for _ in range(8):
-            x=p['x']-math.cos(p['a'])*.12;y=p['y']-math.sin(p['a'])*.12
+            x=p['x']-math.cos(p['a'])*.12*factor;y=p['y']-math.sin(p['a'])*.12*factor
             if clear(r,x,y): p['x'],p['y']=x,y
         p['notice']='Evade';return
     if p['strike'] or now<p['last']:
@@ -539,6 +537,7 @@ def combat_action(action,p,r,now):
         if not cls: raise ValueError('Choose a secondary class first')
         clock='secondary_at' if action=='secondary_power' else 'power_at'
         name,key,cost,cooldown,effect,damage=POWERS[cls]
+        damage*=factor
         if now<p[clock] or p[key]<cost: return
         p[key]-=cost;p[clock]=now+cooldown;p['last']=now+.55
         p['notice']=name;p['event']+=1;p['animation']='power'
@@ -548,13 +547,13 @@ def combat_action(action,p,r,now):
             return
         if effect=='ward':
             for ally in active(r):
-                if math.hypot(ally['x']-p['x'],ally['y']-p['y'])<5: ally['ward_until']=now+5
+                if math.hypot(ally['x']-p['x'],ally['y']-p['y'])<5: ally['ward_until']=now+5*factor
             return
-        if effect=='rage': p['rage_until']=now+5;return
-        if effect=='summon': p['summon']=dict(until=now+9,next=now,damage=damage);return
+        if effect=='rage': p['rage_until']=now+5*factor;return
+        if effect=='summon': p['summon']=dict(until=now+9*factor,next=now,damage=damage);return
         if effect=='dash':
             for _ in range(8):
-                x=p['x']+math.cos(p['a'])*.12;y=p['y']+math.sin(p['a'])*.12
+                x=p['x']+math.cos(p['a'])*.12*factor;y=p['y']+math.sin(p['a'])*.12*factor
                 if clear(r,x,y): p['x'],p['y']=x,y
         reach=7 if effect in ('pierce','frost','burst','drain') else 2.4
         p['strike']=dict(at=now+.15,aim=p['a'],damage=damage,range=reach,signature=name,
@@ -581,7 +580,7 @@ def combat_action(action,p,r,now):
         key='stamina'
     if p[key]<cost: p['attack_feedback']='Insufficient '+key;return
     p['attack_feedback']='Windup';p['animation']=action;p[key]-=cost;p['last']=now+recovery;p['event']+=1
-    strike['damage']*=1+min(.2,p['mastery'].get(strike['signature'],0)*.005)
+    strike['damage']*=factor*(1+min(.2,p['mastery'].get(strike['signature'],0)*.005))
     p['strike']=dict(strike,at=now+delay,aim=p['a'])
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
@@ -624,7 +623,7 @@ class Handler(SimpleHTTPRequestHandler):
                         p['guard']=guard
                         dx=max(-1,min(1,number(q['dx'])));dy=max(-1,min(1,number(q['dy'])));norm=max(1,math.hypot(dx,dy))
                         if p['hp']>0:
-                            speed=1.7 if guard else 3
+                            speed=(1.7 if guard else 3)*ancestry_multiplier(p)
                             nx=p['x']+dx/norm*dt*speed;ny=p['y']+dy/norm*dt*speed
                             if clear(r,nx,p['y']): p['x']=nx
                             if clear(r,p['x'],ny): p['y']=ny

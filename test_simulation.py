@@ -219,4 +219,22 @@ class AncestryTests(unittest.TestCase):
         s.persist('pigeon',p)
         self.assertEqual(s.new_player({'ancestry':'Human'},'pigeon')['ancestry'],'Paloma')
         with self.assertRaises(ValueError):s.new_player({'ancestry':'Duck'},'invalid')
+    def test_paloma_challenge_disadvantages(self):
+        human=s.new_player({'ancestry':'Human','cls':'Warrior'},'regular')
+        bird=s.new_player({'ancestry':'Paloma','cls':'Warrior'},'meme')
+        self.assertEqual(bird['maxhp'],round(human['maxhp']*.65))
+        self.assertEqual(bird['maxmana'],round(human['maxmana']*.65))
+        room=s.new_room()
+        now=time.monotonic()
+        s.combat_action('attack',human,room,now)
+        s.combat_action('attack',bird,room,now)
+        self.assertAlmostEqual(bird['strike']['damage'],human['strike']['damage']*.65)
+        human['stamina']=bird['stamina']=50
+        room['players']={'regular':human,'meme':bird}
+        s.update(room,now,.05)
+        self.assertAlmostEqual(bird['stamina']-50,(human['stamina']-50)*.65)
+        s.level_up(bird)
+        self.assertEqual(bird['maxhp'],round(135*.65))
+        self.assertNotIn('Paloma',s.STANDARD_ANCESTRIES)
+
 if __name__=='__main__':unittest.main()

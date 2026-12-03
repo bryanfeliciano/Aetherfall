@@ -13,6 +13,26 @@ RUNES={'Flame':(24,15),'Frost':(19,12),'Storm':(28,20),'Light':(16,10)}
 MATERIALS={'Iron':(0,30),'Steel':(6,50),'Silver':(3,42),'Obsidian':(10,35)}
 PROFESSIONS=['Smithing','Enchanting','Alchemy','Runecrafting','Tailoring']
 ANCESTRIES=['Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn','Paloma']
+STANDARD_ANCESTRIES=[name for name in ANCESTRIES if name!='Paloma']
+
+def ancestry_multiplier(player):
+    # A deliberate challenge ancestry: no compensation or special bonuses.
+    return .65 if player['ancestry'].split(' / ')[0]=='Paloma' else 1.0
+
+def resource_limits(player):
+    hp,mana,_,_=CLASSES[player['cls']]
+    hp+=5*(player['level']-1)+(10 if player['talent']=='Vitality' else 0)
+    mana+=3*(player['level']-1)+(10 if player['talent']=='Attunement' else 0)
+    factor=ancestry_multiplier(player)
+    return round(hp*factor),round(mana*factor)
+
+def level_up(player,heal=False):
+    old_hp=player['maxhp']
+    player['level']+=1
+    player['maxhp'],player['maxmana']=resource_limits(player)
+    if heal: player['hp']=min(player['maxhp'],player['hp']+player['maxhp']-old_hp)
+    player['notice']='Level advanced!'
+
 
 def dungeon(seed):
     rng=random.Random(seed)

@@ -62,3 +62,6 @@ User confirmed Alpha 0.6 works on Windows. Added Paloma at user request, with se
 
 ## Alpha 0.6.2 Paloma redesign
 Replaced Paloma source portraits and directional art with the rotund comedic design requested by the user. Character creation flavor text reflects the joke. Existing class stats and saved identities are preserved. All 17 tests passed, and the new appearance rendered in a native Canvas2D test fixture. The live browser release remains to be verified.
+
+## Alpha 0.6.3 Paloma meme warning
+Paloma is an explicitly selectable challenge ancestry, with a visible warning and an ancestry multiplier of 0.65 for HP, mana, damage, movement and regeneration. New random characters and randomly chosen second parents exclude Paloma; existing Paloma lineages can pass on the ancestry. The first ancestry determines the phenotype and multiplier. Existing classes remain usable. All 18 tests passed. Live Windows confirmation pending.
