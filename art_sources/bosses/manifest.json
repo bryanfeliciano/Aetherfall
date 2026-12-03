@@ -1,0 +1,150 @@
+{
+  "status": "source art, not yet integrated",
+  "sheets": [
+    {
+      "file": "boss_lineup.png",
+      "columns": 4,
+      "rows": 1,
+      "cells": [
+        "Manticore",
+        "Hydra",
+        "Lich",
+        "Dragon"
+      ]
+    },
+    {
+      "file": "manticore_directions.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "Front",
+        "Right",
+        "Rear",
+        "Left",
+        "Roar",
+        "Windup",
+        "Pounce",
+        "Defeated"
+      ]
+    },
+    {
+      "file": "hydra_directions.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "Front",
+        "Right",
+        "Rear",
+        "Left",
+        "Roar",
+        "Windup",
+        "Attack",
+        "Defeated"
+      ]
+    },
+    {
+      "file": "lich_directions.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "Front",
+        "Right",
+        "Rear",
+        "Left",
+        "Levitate",
+        "Channel",
+        "Release",
+        "Defeated"
+      ]
+    },
+    {
+      "file": "dragon_directions.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "Front",
+        "Right",
+        "Rear",
+        "Left",
+        "Sleep",
+        "Wake",
+        "Windup",
+        "Breath"
+      ]
+    },
+    {
+      "file": "dragon_hoard_props.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "GoldMound",
+        "SmallHoard",
+        "RichChest",
+        "Crown",
+        "AbandonedGear",
+        "RelicPedestal",
+        "Vessels",
+        "LargeBrazier"
+      ]
+    },
+    {
+      "file": "manticore_attacks.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "Ready",
+        "LiftOff",
+        "Flyby",
+        "Brake",
+        "StingerWindup",
+        "StingerStrike",
+        "BiteGrab",
+        "ClawStrike"
+      ]
+    },
+    {
+      "file": "hydra_components.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "Body",
+        "LeftHead",
+        "CenterHead",
+        "RightHead",
+        "LeftBreath",
+        "CenterBreath",
+        "RightBreath",
+        "DisabledSocket"
+      ]
+    },
+    {
+      "file": "lich_throne_phylactery.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "Throne",
+        "IntactGem",
+        "CrackedGem",
+        "DestroyedGem",
+        "GuardianStatue",
+        "Reliquary",
+        "SummonCircle",
+        "GrimoireStand"
+      ]
+    },
+    {
+      "file": "dragon_elements.png",
+      "columns": 3,
+      "rows": 2,
+      "cells": [
+        "Flame",
+        "Frost",
+        "Storm",
+        "Venom",
+        "Radiance",
+        "Void"
+      ]
+    }
+  ],
+  "concept_preview": "dragon_hoard_preview.png"
+}
