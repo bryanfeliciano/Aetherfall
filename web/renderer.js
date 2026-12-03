@@ -19,7 +19,10 @@
    'Serpent Cistern':{height:2.1,wall:9,floor:13,ceil:9,glow:'rgba(58,216,169,.22)',decor:['SerpentStatue','SerpentTorch','CisternFountain','SerpentUrn']},
    'Veiled Archive':{height:2.2,wall:10,floor:14,ceil:10,glow:'rgba(125,108,238,.22)',decor:['ArcaneDoor','Orrery','OrbPedestal','CrystalArchive','Torch']}
  };
- const regionFor=state=>REGIONS[state.hub?'Cathedral':state.theme]||REGIONS['Crypt of Embers'];
+ const regionFor=state=>{
+   const region=REGIONS[state.hub?'Cathedral':state.theme]||REGIONS['Crypt of Embers'];
+   return !state.hub&&state.encounter?.includes('Dragon')?{...region,height:3.1}:!state.hub&&state.encounter==='Hydra'?{...region,height:2.7}:region;
+ };
  const PALETTES={Ash:['#8a857e','#9e8054'],Crimson:['#98282d','#ddbd72'],Azure:['#243d82','#d1a74e'],Verdant:['#365c35','#bc9452'],Ivory:['#eee3c8','#555b66'],'Silver Ward':['#69252a','#c9ced6'],'Golden Court':['#76262c','#d7b05a'],'Black Iron':['#35343b','#777780'],'Forest Watch':['#344c2e','#ab8652']};
  function asset(id){const rect=atlas[id];if(!rect||!images[rect[0]]?.naturalWidth)return null;return {img:images[rect[0]],x:rect[1],y:rect[2],w:rect[3],h:rect[4]}}
  function drawAsset(g,id,x,y,w,h){const a=asset(id);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h);return !!a}
@@ -64,7 +67,8 @@
  }
  function weaponAsset(id,gear){
    const a=asset(id);if(!a)return null;
-   const tint=gear.metal_color||(gear.material==='Obsidian'?'#54445f':gear.material==='Silver'?'#d0d6dc':gear.material==='Steel'?'#b8bfc9':null);
+   const affinity={Flame:'#c47c4d',Frost:'#a9d8e5',Storm:'#a8a0e4',Venom:'#85bb7d',Radiance:'#e4cf8a',Void:'#8e76a9'}[gear.affinity];
+   const tint=gear.metal_color||affinity||(gear.material==='Obsidian'?'#54445f':gear.material==='Silver'?'#d0d6dc':gear.material==='Steel'?'#b8bfc9':null);
    if(!tint&&gear.finish!=='Polished')return a;
    const key='weapon:'+id+':'+tint+':'+gear.finish;if(cache.has(key))return cache.get(key);
    const canvas=document.createElement('canvas');canvas.width=a.w;canvas.height=a.h;
@@ -86,10 +90,18 @@
        worldProps.push({kind,x,y,size,station});
      }
      for(const x of [7,12,17])worldProps.push({kind:'CathedralArch',x,y:9.5,size:2.65});
-     for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+(gate.available?' · OPEN':' · CLEARED'),gate:true});
+     for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+(gate.encounter?' · '+gate.encounter:'')+(gate.available?' · OPEN':' · CLEARED'),gate:true});
      return worldProps;
    }
    if(state.safe&&state.wave>0)worldProps.push({kind:'ArcaneDoorOpen',x:2.5,y:2.5,size:1.5,title:'Return to Cathedral',returnGate:true});
+   const boss=state.enemies.find(e=>e.boss);
+   if(boss&&['Dragon','Lich'].includes(boss.kind)){
+     const decor=boss.kind==='Dragon'?['GoldMound','SmallHoard','RichChest','AbandonedGear','RelicPedestal','Vessels']:['Throne','GuardianStatue','Reliquary','GrimoireStand'];
+     for(let i=0;i<decor.length;i++){
+       const x=boss.x+Math.cos(i*1.12)*2.4,y=boss.y+Math.sin(i*1.12)*2.4;
+       if(state.map[Math.floor(y)]?.[Math.floor(x)]==='.')worldProps.push({kind:decor[i],x,y,size:decor[i]==='Throne'?1.65:.85});
+     }
+   }
    const entranceProps={
      'Crypt of Embers':['Brazier','Barrels'],
      'Glacial Catacombs':['CrystalArchive','OrbPedestal'],
@@ -162,10 +174,12 @@
      glow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=glow;g.fillRect(x-rad,y-rad,2*rad,2*rad);
    }
    const things=[
-      ...state.enemies.map(e=>({...e,type:'enemy',size:e.kind==='Warden'?1.05:e.kind==='Mimic'?.62:.84})),
+      ...state.enemies.map(e=>({...e,type:'enemy',size:e.kind==='Dragon'?2.25:e.kind==='Hydra'?2.3:e.kind==='Manticore'?1.9:e.kind==='Lich'?1.6:e.kind==='Hydra Head'?.75:e.kind==='Phylactery'?.72:e.kind==='Warden'?1.05:e.kind==='Mimic'?.62:.84})),
       ...state.others.filter(e=>e.hp>0).map(e=>({...e,kind:'ally',type:'ally',size:.85})),
       ...(state.chests||[]).filter(e=>e.state!=='revealed').map(e=>({...e,kind:e.state==='defeated'?'Mimic:7':e.state==='opened'?'OpenChest':'Mimic:0',type:'prop',size:.42})),
       ...(state.traps||[]).filter(t=>t.state==='armed').map(t=>({...t,kind:'icon:'+t.rune,type:'trap',size:.30})),
+      ...(state.hazards||[]).map(e=>({...e,kind:'RuneBurst',type:'trap',size:.8})),
+      ...(state.boss_markers||[]).map(e=>({...e,type:'prop'})),
       ...props.map(e=>({...e,type:'prop'}))
    ].map(e=>({...e,depth:(e.x-p.x)*fx+(e.y-p.y)*fy,lateral:(e.x-p.x)*rx+(e.y-p.y)*ry})).sort((a,b)=>b.depth-a.depth);
    for(const e of things){
@@ -173,6 +187,23 @@
      let sprite,motion=e.animation||'idle',progress=Math.max(0,Math.min(1,(p.seen-(e.animation_at||p.seen))/Math.max(.01,(e.animation_until||p.seen)-(e.animation_at||p.seen))));
      if(e.type==='enemy'&&e.windup)motion='windup';
      if(e.type==='prop'||e.type==='trap')sprite=asset(e.kind);
+     else if(e.kind==='Phylactery')sprite=asset(e.hp/e.maxhp>.5?'IntactGem':'CrackedGem');
+     else if(e.kind==='Hydra Head'){
+       const side=e.head%3===0?'Left':e.head%3===1?'Center':'Right';
+       sprite=asset('Hydra'+side+(motion==='strike'?'Breath':'Head'));
+     }else if(e.kind==='Hydra')sprite=asset('HydraBody');
+     else if(e.boss){
+       const toward=Math.atan2(p.y-e.y,p.x-e.x),dir=((Math.round(angle(e.a-toward)/(Math.PI/2))%4)+4)%4;
+       let pose=motion==='windup'?5:motion==='strike'?6:dir;
+       if(e.kind==='Dragon'){
+         if(motion==='windup')pose=6;else if(motion==='strike')pose=7;
+         sprite=asset(motion==='idle'||motion==='walk'?'Dragon'+e.element:'Dragon:pose:'+pose)||asset('Dragon:pose:'+dir);
+       }else if(e.kind==='Manticore'){
+         const attack=e.attack_name||'Ready';
+         const name=motion==='windup'?(attack==='Flyby'?'LiftOff':attack==='Stinger'?'StingerWindup':'Ready'):motion==='strike'?(attack==='Stinger'?'StingerStrike':attack):motion==='recovery'&&attack==='Flyby'?'Brake':null;
+         sprite=(name&&asset('ManticoreAttack:'+name))||asset('Manticore:pose:'+pose);
+       }else sprite=asset(e.kind+':pose:'+pose);
+     }
      else if(e.kind==='Mimic')sprite=asset('Mimic:'+(e.reveal_until>p.seen?3:motion==='strike'?6:motion==='windup'?5:4));
      else{
        const toward=Math.atan2(p.y-e.y,p.x-e.x),dir=((Math.round(angle(e.a-toward)/(Math.PI/4))%8)+8)%8;
@@ -188,7 +219,7 @@
      const swing=e.type==='enemy'?(motion==='strike'?Math.sin(progress*Math.PI)*.20+.12:motion==='windup'?-.10*Math.sin(progress*Math.PI*.5):0):0;
      const bob=e.type==='enemy'&&motion==='walk'?Math.sin(p.seen*15)*.035:0;
      const h=Math.min(H*3,scale*e.size/e.depth)*(1+swing+bob),w=h*sprite.w/sprite.h,center=W/2+e.lateral/e.depth*scale+(motion==='windup'?-h*.07:motion==='strike'?h*.11:0);
-     const left=center-w/2,base=H/2+scale*.5/e.depth-(e.kind.includes('Torch')?h*.75:0),top=base-h;
+     const left=center-w/2,base=H/2+scale*.5/e.depth-(e.kind.includes('Torch')?h*.75:e.kind==='Hydra Head'?scale*.7/e.depth:0),top=base-h;
 
      for(let x=Math.max(0,Math.ceil(left/2)*2);x<Math.min(W,left+w);x+=2){
        if(e.depth>=z[x])continue;
@@ -198,9 +229,13 @@
        }else g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,top,2,h);
      }
      const cx=Math.floor(center);if(e.type==='enemy'&&cx>=0&&cx<W&&e.depth<z[cx]){
-       g.fillStyle='#281c20';g.fillRect(cx-17,top-8,34,4);
-       g.fillStyle=e.windup?'#e9b651':'#b34b44';g.fillRect(cx-17,top-8,34*Math.max(0,e.hp/e.maxhp),4);
-       if(e.windup){g.fillStyle='#f6ce7c';g.fillText('!',cx-3,top-11)}
+       const barTop=Math.max(24,top-8);g.fillStyle='#281c20';g.fillRect(cx-17,barTop,34,4);
+       g.fillStyle=e.windup?'#e9b651':'#b34b44';g.fillRect(cx-17,barTop,34*Math.max(0,e.hp/e.maxhp),4);
+       if(e.windup){g.fillStyle='#f6ce7c';g.fillText('!',cx-3,barTop-3)}
+       if(e.boss||e.kind==='Phylactery'||e.kind==='Hydra Head'){
+         g.save();g.textAlign='center';g.font='11px Georgia';g.fillStyle='#f0d2a2';
+         g.fillText((e.element?e.element+' ':'')+(e.kind==='Hydra Head'?'Head '+(e.head+1):e.kind)+(e.windup&&e.attack_name?' · '+e.attack_name:''),cx,Math.max(12,top-16));g.restore();
+       }
        if(motion==='windup'&&e.kind!=='Skeleton'&&e.kind!=='Mimic'){
          g.save();g.strokeStyle='rgba(245,193,100,.55)';g.lineWidth=2;
          g.beginPath();g.arc(cx,top+h*.45,h*.22,Math.PI,Math.PI*(1+Math.max(.12,progress)));g.stroke();g.restore();
@@ -238,6 +273,8 @@
    }else{
      drawWeapon(g,kind,gear,W*.60,H*.30,W*.40,H*.70);
    }
+   if(p.void_until>p.seen){g.fillStyle='rgba(48,15,76,.22)';g.fillRect(0,0,W,H)}
+   if(p.venom_until>p.seen){g.strokeStyle='rgba(83,149,67,.55)';g.lineWidth=3;g.strokeRect(4,4,W-8,H-8)}
    if(p.warding){
      g.save();g.strokeStyle='rgba(110,199,245,.65)';g.lineWidth=2;
      g.beginPath();g.arc(W/2,H/2,H*.43,0,Math.PI*2);g.stroke();
@@ -246,6 +283,16 @@
    if(!cast&&p.ward_until>p.seen){g.strokeStyle='rgba(216,189,100,.35)';g.lineWidth=3;g.strokeRect(4,4,W-8,H-8)}
    g.fillStyle='#e8d8b0';g.fillRect(W/2-5,H/2,10,1);g.fillRect(W/2,H/2-5,1,11);
    hud(g,state,inputMode);
+   const boss=state.enemies.find(e=>e.boss);
+   if(boss){
+     const heads=state.enemies.filter(e=>e.kind==='Hydra Head').length;
+     const protectedBy=boss.kind==='Hydra'&&heads?heads+' heads remaining':boss.kind==='Lich'&&state.enemies.some(e=>e.kind==='Phylactery')?'Phylactery intact':'';
+     g.save();g.fillStyle='#211a1d';g.fillRect(W*.27,34,W*.46,13);
+     g.fillStyle='#a24d42';g.fillRect(W*.27+2,36,(W*.46-4)*Math.max(0,boss.hp/boss.maxhp),9);
+     g.strokeStyle='#ba995a';g.strokeRect(W*.27,34,W*.46,13);
+     g.font='12px Georgia';g.textAlign='center';g.fillStyle='#f8ddb0';
+     g.fillText((boss.element?boss.element+' ':'')+boss.kind+(protectedBy?' · '+protectedBy:''),W/2,31);g.restore();
+   }
    const gate=props.find(e=>(e.gate&&e.available||e.returnGate)&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.9);
    if(gate){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#f2d094';g.fillText((inputMode==='controller'?'↑':'G')+' · '+(gate.returnGate?'Return to Cathedral':'Enter '+gate.theme),W/2,H*.72);g.textAlign='start'}
    const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);

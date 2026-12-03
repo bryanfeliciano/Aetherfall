@@ -214,7 +214,7 @@ Persistent seed-generated Daggerfall-scale world with chunk streaming, fast trav
 Use this document as a starting specification, not as proof of completed implementation. Create a real repository in the working environment; start with milestone 1, fix compilation issues, report actual results and package artifacts. Do not attempt all milestones in one unverified build. Keep a decision log and update this specification as the user approves changes. No paid services without approval. Preserve the sprite aesthetic and deferred standalone scope. Ask only when a decision materially blocks progress; otherwise use documented provisional defaults.
 
 ## Unreleased browser edition expansion — regional enemy concepts
-These are original concepts for future encounters. They are design proposals, not currently spawned enemy types.
+These original regional enemies now spawn and use the initial versions of their abilities. Advanced encounter behavior, including water emergence, remains planned.
 
 | Region | Enemy | Encounter role |
 |---|---|---|
@@ -236,7 +236,7 @@ A new character has three basic elemental Bolt spells in grimoire slots. Clear t
 Custom martial training starts with two move slots, expanding to three and four after 6 and 15 landed melee attacks. A sequence cycles through abstract moves, with recovery and resource costs enforced server-side. At level three optional fantasy augmentations give tradeoffs: Stonehide, Quickstep, Emberheart. Further advancement can add conditional transitions, schools, class affinities and visual pose sets.
 
 ## Mythic boss expansion — unreleased art checkpoint
-Four new original boss families are specified: Manticore, Hydra, Lich, and elemental Dragon. Detailed encounter requirements, source atlas inventory, animation notes and the dragon hoard concept are preserved in art_sources/bosses/BOSS_DESIGN.md. Their procedural arenas and mechanics remain future implementation work.
+Four new original boss families are specified: Manticore, Hydra, Lich, and elemental Dragon. Detailed encounter requirements, source atlas inventory, animation notes and the dragon hoard concept are preserved in art_sources/bosses/BOSS_DESIGN.md. Alpha 0.8 implements the initial versions of these encounters, larger chambers, separate Hydra heads, the Lich objective, and elemental dragon hints and loot. More elaborate arenas, pose articulation and balance remain planned.
 
 Dragon scales are a premier magical equipment material due to their exceptional magical saturation and responsiveness. Element-specific scales can be incorporated into high-tier weapons, armor and spell-channeling implements, affecting enchantment capacity, protection, elemental affinity, spell stability and efficiency. Preserve their source element and provenance. See art_sources/bosses/BOSS_DESIGN.md for the full requirement.
 

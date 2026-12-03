@@ -597,4 +597,108 @@ class CathedralProgressionTests(unittest.TestCase):
         s.update(r,now+1,.05)
         self.assertEqual(e['animation'],'recovery')
 
+class MythicEncounterTests(unittest.TestCase):
+    def fixture(self,floor):
+        r=s.new_room();p=s.new_player({'cls':'Wizard','ancestry':'Human'},'mythic-test')
+        r['players']={'mythic-test':p};r['floor']=floor;r['wave']=floor-1;r['cleared']=floor-2
+        r['theme']=s.theme_for_floor(floor)
+        r['map']=s.dungeon(1234,4,r['theme'])
+        s.spawn(r)
+        boss=next(e for e in r['enemies'] if e.get('boss'))
+        return r,p,boss
+
+    def test_four_bosses_and_hydra_objectives(self):
+        for floor,kind in ((3,'Manticore'),(5,'Hydra'),(7,'Lich'),(9,'Dragon')):
+            r,p,e=self.fixture(floor);self.assertEqual(e['kind'],kind)
+            self.assertTrue(s.walk(r,e['x'],e['y']))
+            if kind=='Hydra':
+                heads=[h for h in r['enemies'] if h['kind']=='Hydra Head']
+                self.assertEqual(len(heads),5)
+                self.assertTrue(s.enemy_protected(r,e))
+                before=dict(p['mythic_materials'])
+                for head in heads:
+                    s.defeat(r,'mythic-test',p,head)
+                self.assertFalse(s.enemy_protected(r,e))
+                self.assertEqual(p['mythic_materials'],before)
+                self.assertEqual(len(r['boss_markers']),5)
+            if kind=='Lich':
+                gem=next(h for h in r['enemies'] if h['kind']=='Phylactery')
+                self.assertTrue(s.enemy_protected(r,e))
+                s.defeat(r,'mythic-test',p,gem)
+                self.assertFalse(s.enemy_protected(r,e))
+                self.assertEqual(r['boss_markers'][0]['kind'],'DestroyedGem')
+
+    def test_phylactery_blocks_direct_and_periodic_damage(self):
+        r,p,e=self.fixture(7)
+        p.update(x=2.5,y=2.5,a=0)
+        e.update(x=3.3,y=2.5)
+        gem=next(h for h in r['enemies'] if h['kind']=='Phylactery')
+        gem.update(x=5.5,y=5.5)
+        r['enemies']=[e,gem]
+        now=time.monotonic();hp=e['hp']
+        p['strike']=dict(at=now,aim=0,damage=999,range=2,signature='test',is_melee=True)
+        s.hit(r,'mythic-test',p,now)
+        self.assertEqual(e['hp'],hp);self.assertIn('phylactery',p['attack_feedback'])
+        e.update(burn_until=now+2,burn_next=0,burn_owner='mythic-test')
+        s.update(r,now,.05);self.assertEqual(e['hp'],hp)
+        s.defeat(r,'mythic-test',p,gem)
+        p['strike']=dict(at=now,aim=0,damage=10,range=2,signature='test',is_melee=True)
+        s.hit(r,'mythic-test',p,now)
+        self.assertLess(e['hp'],hp)
+
+    def test_dragon_stock_forge_and_checkpoint(self):
+        r,p,e=self.fixture(9)
+        self.assertEqual(e['element'],'Flame')
+        s.defeat(r,'mythic-test',p,e)
+        self.assertEqual(p['mythic_materials']['DragonScale:Flame'],1)
+        s.defeat(r,'mythic-test',p,e)
+        self.assertEqual(p['mythic_materials']['DragonScale:Flame'],1)
+        p['materials']=10
+        s.forge_mythic(p,'DragonScale:Flame','weapon')
+        self.assertEqual(p['weapon']['affinity'],'Flame')
+        self.assertEqual(p['weapon']['material'],'Dragon Scale')
+        self.assertGreater(p['weapon']['durability'],s.MATERIALS['Hydra Scale'][1])
+        self.assertRaises(ValueError,s.forge_mythic,p,'DragonScale:Flame','armor')
+        s.persist('mythic-test',p);s.db.commit()
+        restored=s.new_player({},'mythic-test')
+        self.assertEqual(restored['weapon']['mythic_source'],'DragonScale:Flame')
+        self.assertEqual(restored['mythic_materials']['DragonFang:Flame'],1)
+
+    def test_boss_casts_and_head_timers(self):
+        now=time.monotonic()
+        r,p,e=self.fixture(7);p.update(x=2.5,y=2.5,seen=now);e.update(x=4.5,y=2.5,attack_index=2)
+        gem=next(h for h in r['enemies'] if h['kind']=='Phylactery');gem.update(x=5.5,y=4.5)
+        r['enemies']=[e,gem]
+        s.update(r,now,.05)
+        self.assertEqual(e['attack_name'],'Summon')
+        s.update(r,now+1.2,.05)
+        self.assertTrue(any(h.get('summoned') for h in r['enemies']))
+        self.assertEqual(e['attack_index'],3)
+        r,p,e=self.fixture(5);heads=[h for h in r['enemies'] if h['kind']=='Hydra Head']
+        self.assertEqual(len({s.attack_profile(head)[2] for head in heads}),5)
+        s.defeat(r,'mythic-test',p,heads[0])
+        remaining=[h for h in r['enemies'] if h['kind']=='Hydra Head']
+        s.checkpoint('HYDRA-SAVE',r);s.db.commit()
+        loaded=s.new_room('HYDRA-SAVE')
+        self.assertEqual(len([h for h in loaded['enemies'] if h['kind']=='Hydra Head']),len(remaining))
+        self.assertTrue(s.enemy_protected(loaded,next(h for h in loaded['enemies'] if h['kind']=='Hydra')))
+
+    def test_manticore_cycle_and_regional_counterplay(self):
+        r,p,e=self.fixture(3)
+        self.assertEqual([s.attack_profile(dict(e,attack_index=i))[0] for i in range(4)],['Flyby','Stinger','BiteGrab','ClawStrike'])
+        p.update(x=2.5,y=2.5)
+        now=time.monotonic()
+        s.enemy_hit(r,p,now,10,'grab');self.assertGreater(p['grab_until'],now)
+        s.combat_action('dodge',p,r,now);self.assertEqual(p['grab_until'],0)
+        p['dodge_until']=0;s.enemy_hit(r,p,now,10,'silence')
+        p['last']=0;s.combat_action('spell',p,r,now)
+        self.assertEqual(p['attack_feedback'],'Spell circle disrupted')
+        p['silence_until']=0;s.enemy_hit(r,p,now,10,'flame')
+        self.assertTrue(r['hazards'])
+        self.assertLess(s.damage_factor(dict(kind='Silent Archivist',learn={'Flame':3}),dict(signature='Flame',is_spell=True)),1)
+        fragment=s.enemy_record('Failed Conjuration',999,3.5,2.5,30)
+        r['enemies']=[fragment];s.defeat(r,'mythic-test',p,fragment)
+        self.assertTrue(r['enemies'])
+        self.assertTrue(all(e.get('echo_fragment') for e in r['enemies']))
+
 if __name__=='__main__':unittest.main()

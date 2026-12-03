@@ -126,6 +126,7 @@ const cosmetics={trim:['Bronze','Silver','Gold'],palette:['Ash','Crimson','Azure
 for(const [key,values] of Object.entries(cosmetics)){let el=document.createElement('select');el.id=key;el.title=key;$('cosmetics').append(el);options(key,values)}
 $('reforgeRelic').onclick=()=>queue('reforge',{form:$('relicForm').value});
 $('professionSave').onclick=()=>queue('profession',{value:$('profession').value});
+$('forgeMythic').onclick=()=>queue('forge_mythic',{material:$('mythicRecipe').value,slot:$('craftSlot').value});
 $('craft').onclick=()=>queue('craft',{value:$('recipe').value,slot:$('craftSlot').value});
 $('workOrder').onclick=()=>queue('order',{value:$('recipe').value,slot:$('craftSlot').value});$('recipe').onchange=previewRecipe;
 $('spellSave').onclick=()=>queue('spellbook',{runes:[1,2,3,4].filter(i=>!$('rune'+i).disabled).map(i=>$('rune'+i).value).filter(Boolean),form:$('spellForm').value,modifier:$('spellModifier').value,slot:$('spellSlot').value});
@@ -258,16 +259,37 @@ function previewRecipe(){
  $('resourceStock').textContent='Stock: '+Object.entries(p.resources).map(([k,v])=>k+' '+v).join(' · ');
 }
 function weaponIcon(kind){return kind==='Short Sword'?'ArmingSword':kind==='Scepter'?'Staff':kind}
-function itemName(i){return i.material+' '+i.kind+' · EP '+i.ep}
+function itemName(i){return i.material+' '+i.kind+(i.affinity?' ('+i.affinity+')':'')+' · EP '+i.ep}
+let mythicKey='';
+function refreshMythic(){
+ const stock=state.me.mythic_materials||{},key=JSON.stringify(stock);
+ if(key===mythicKey)return;mythicKey=key;
+ const list=$('mythicStock'),select=$('mythicRecipe'),previous=select.value;
+ list.replaceChildren();select.replaceChildren();
+ const forgeable=['DragonScale','DragonFang','DragonClaw','HydraScale','HydraFang','HydraClaw','ManticoreFang','ManticoreClaw','ManticoreStinger','PhylacteryShard'];
+ for(const [material,count] of Object.entries(stock)){
+   const [base,element]=material.split(':');
+   const display=base.replace(/([a-z])([A-Z])/g,'$1 $2')+(element?' ('+element+')':'');
+   const div=document.createElement('div');div.className='item';
+   const icon=document.createElement('canvas');icon.width=32;icon.height=32;icon.className='itemIcon';div.append(icon);
+   const label=document.createElement('span');label.textContent=display+' × '+count;div.append(label);list.append(div);
+   const assetKey=base==='DragonScale'?(element==='Radiance'?'Radiant':element)+'Scale':base;
+   AetherRenderer.loaded.then(()=>AetherRenderer.drawAsset(icon.getContext('2d'),assetKey,0,0,32,32));
+   if(forgeable.includes(base))select.add(new Option(display,material));
+ }
+ if(!Object.keys(stock).length)list.textContent='Defeat mythic bosses to recover rare components.';
+ if([...select.options].some(o=>o.value===previous))select.value=previous;
+ $('forgeMythic').disabled=!select.options.length;
+}
 function row(parent,label,fn,button){let div=document.createElement('div');div.className='item';let span=document.createElement('span');span.textContent=label;div.append(span);if(button){let b=document.createElement('button');b.textContent=button;b.onclick=fn;div.append(b)}else div.onclick=fn;parent.append(div);return div}
 function updateUI(){
  let p=state.me;
  const currentPortrait=p.ancestry.split(' / ')[0];if(currentPortrait!==portraitKey){portraitKey=currentPortrait;const paint=()=>{let g=$('portrait').getContext('2d');g.clearRect(0,0,96,108);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,currentPortrait+':0',0,0,96,108)};AetherRenderer.loaded.then(paint)}
  if(p.event!==lastEvent){lastEvent=p.event;flashType=p.animation;flash=performance.now()}
- syncRunes();syncStyle();previewRecipe();refreshComponents();$('grimoire').textContent=Object.entries(p.grimoire).map(([slot,spell])=>slot+' · '+spell.runes.join('+')+' '+spell.form).join(' | ')||'No saved spell slots';$('attackFeedback').textContent=p.attack_feedback||'';
+ syncRunes();syncStyle();previewRecipe();refreshComponents();refreshMythic();$('grimoire').textContent=Object.entries(p.grimoire).map(([slot,spell])=>slot+' · '+spell.runes.join('+')+' '+spell.form).join(' | ')||'No saved spell slots';$('attackFeedback').textContent=p.attack_feedback||'';
  const cooldown=(at)=>Math.max(0,Math.ceil(at-p.seen));
  $('powerStatus').textContent='Q '+powers[p.cls]+(cooldown(p.power_at)?' ('+cooldown(p.power_at)+'s)':' · Ready')+(p.secondary?' | E '+powers[p.secondary]+(cooldown(p.secondary_at)?' ('+cooldown(p.secondary_at)+'s)':' · Ready'):'')+' | H Potions '+p.potions+' | J Greater '+p.greater_potions+' | X Pebbles '+p.stones;
- $('themeDescription').textContent=state.hub?'Cathedral sanctuary · golden gate markers indicate the next expedition':state.theme_description||'';
+ $('themeDescription').textContent=state.hub?'Cathedral sanctuary · '+((state.gateways||[]).find(g=>g.available)?.encounter||'golden gate markers indicate the next expedition')+' '+((state.gateways||[]).find(g=>g.available)?.hint||''):(state.theme_description||'')+(state.encounter?' · Mythic hunt: '+state.encounter:'');
  $('status').textContent=(state.hub?'Cathedral sanctuary':'Floor '+state.floor+' · '+state.theme)+' | Wave '+state.wave+' | '+state.status+' | '+state.enemies.length+' remaining | '+(state.others.length+1)+' adventurers';
  $('meters').innerHTML=[['HP',p.hp,p.maxhp,''],['Mana',p.mana,p.maxmana,'mana'],['Stamina',p.stamina,100,'stamina']].map(([n,v,m,cls])=>n+' '+Math.floor(v)+' / '+m+'<div class="meter '+cls+'"><i style="width:'+Math.max(0,Math.min(100,v/m*100))+'%"></i></div>').join('');
  $('notice').textContent=p.notice;

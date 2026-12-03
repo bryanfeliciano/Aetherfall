@@ -81,6 +81,21 @@ for filename,subjects in [
 ]:
     atlas('view_'+subjects[0].lower(),[(f'{subjects[i//4]}Pose:{i%4}',img)
           for i,img in enumerate(cells(expansion/filename,4,2))],(208,240),4,False)
+bosses=ROOT/'art_sources'/'bosses'
+for subject in ('Manticore','Hydra','Lich','Dragon'):
+    atlas('boss_'+subject.lower(),[(f'{subject}:pose:{i}',img) for i,img in enumerate(cells(bosses/(subject.lower()+'_directions.png'),4,2))],(192,176),4)
+for filename,columns,rows,names in [
+    ('manticore_attacks.png',4,2,['Ready','LiftOff','Flyby','Brake','StingerWindup','StingerStrike','BiteGrab','ClawStrike']),
+    ('hydra_components.png',4,2,['HydraBody','HydraLeftHead','HydraCenterHead','HydraRightHead','HydraLeftBreath','HydraCenterBreath','HydraRightBreath','HydraDisabled']),
+    ('lich_throne_phylactery.png',4,2,['Throne','IntactGem','CrackedGem','DestroyedGem','GuardianStatue','Reliquary','SummonCircle','GrimoireStand']),
+    ('dragon_hoard_props.png',4,2,['GoldMound','SmallHoard','RichChest','Crown','AbandonedGear','RelicPedestal','Vessels','LargeBrazier']),
+    ('dragon_elements.png',3,2,['DragonFlame','DragonFrost','DragonStorm','DragonVenom','DragonRadiance','DragonVoid'])
+]:
+    prefix='ManticoreAttack:' if filename=='manticore_attacks.png' else ''
+    atlas(filename.removesuffix('.png'),[(prefix+name,img) for name,img in zip(names,cells(bosses/filename,columns,rows))],(176,160),columns)
+loot=ROOT/'art_sources'/'boss_loot'
+for entry in json.loads((loot/'manifest.json').read_text())['sheets']:
+    atlas('loot_'+entry['file'].removesuffix('.png'),list(zip(entry['cells'],cells(loot/entry['file'],entry['columns'],entry['rows']))),(64,64),entry['columns'])
 regional=[]
 for filename,names in [
     ('cinder_rime_directions.png',('Cinder Husk','Rimebound Guardian')),

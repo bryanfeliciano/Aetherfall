@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8 development preview — Mythic encounters
+- Four mythic boss families with dedicated sprites, larger chambers and distinct attack cycles; elemental dragon variants and cathedral gateway clues.
+- Hydra head and Lich phylactery objectives, with per-part checkpoint state and protection across all damage paths.
+- Eight regional enemy abilities, bounded elemental hazards and temporary magical statuses.
+- Persistent finite boss loot, provenance, mythic forge, affinity resistance and channeling bonuses.
+- 40 gameplay tests and controller mapping tests passed.
+
 ## 0.7.1 alpha — Cathedral and dungeon progression
 - Separate cathedral sanctuary with pointed arches, textured stone, stained glass, nave carpet, furnishings and real gateway interaction.
 - Unlock the next region on each dungeon clearance, preserve cleared gates and active expedition checkpoints.

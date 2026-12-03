@@ -10,7 +10,8 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Solo/co-op readiness, movement, wave progression | T | HTTP tests; live UI pending |
 | Timed attacks, parry, wipe | T | Simulation and attack-after-power regression tests |
 | Adaptive Warden boss | T | Repeated-signature resistance and rage phase |
-| Mythic bosses and regional enemies | P | Eight regional directional sprites and basic melee variants integrated; special abilities and four mythic encounters pending |
+| Mythic bosses and regional enemies | T | Four boss encounters, staged attacks, regional abilities, Hydra and Lich objectives tested; live playtest/balance pending |
+| Mythic materials and provenance | T | Finite loot, persistent stock, elemental gear and forging validation tested |
 | Classes, multidiscipline and progression | P | 14 class powers, stat sets, secondary power and class loot; deeper skill trees and feats pending |
 | Modular equipment and EP | P | Structured gear, appearance and material upgrades |
 | Inventory, pack, bag | T | Capacity test |

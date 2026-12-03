@@ -3,6 +3,7 @@ from collections import deque, Counter
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from rules import *
+from encounters import *
 ROOT=Path(__file__).parent
 lock=threading.RLock()
 rooms={}
@@ -29,7 +30,7 @@ def profile(t):
 def persist(t,p):
     sync_relic(p)
     prune_favorites(p)
-    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot')
+    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot','mythic_materials')
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
 HUB_MAP=sanctuary_map()
 HUB_SPAWN=(2.5,9.5)
@@ -46,7 +47,7 @@ def sight(r,x,y,xx,yy):
     return all(walk(r,x+(xx-x)*i/n,y+(yy-y)*i/n) for i in range(n+1))
 def active(r):
     return [p for p in r['players'].values() if time.monotonic()-p['seen']<25 and p['hp']>0]
-ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests','generator_version','traps','hub')
+ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests','generator_version','traps','hub','boss_markers')
 RUNTIME_FIELDS=('name','x','y','a','hp','mana','stamina','stones')
 THEMES=('Crypt of Embers','Glacial Catacombs','Scholastic Undercroft','Serpent Cistern','Veiled Archive','Silver Ossuary','Obsidian Halls')
 REGIONAL_ENEMIES={
@@ -68,7 +69,7 @@ THEME_DESCRIPTIONS={
 
 def new_room(code=None):
     seed=rng.randrange(2**31)
-    r=dict(seed=seed,map=dungeon(seed,3,THEMES[0]),generator_version=3,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[])
+    r=dict(seed=seed,map=dungeon(seed,3,THEMES[0]),generator_version=3,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
     if code:
         row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
         if row:
@@ -106,9 +107,12 @@ def restore_player(r,t,p):
     elif in_hub(r): p['x'],p['y']=HUB_SPAWN
     return p
 
+def theme_for_floor(floor):
+    return DRAGON_THEMES[dragon_element(floor)] if boss_for(floor)=='Dragon' else THEMES[(floor-1)%len(THEMES)]
+
 def advance_floor(r):
-    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=3
-    r['theme']=THEMES[(r['floor']-1)%len(THEMES)];r['map']=dungeon(r['seed'],3,r['theme'])
+    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=4 if boss_for(r['floor']) else 3
+    r['theme']=theme_for_floor(r['floor']);r['map']=dungeon(r['seed'],r['generator_version'],r['theme'])
     r.pop('navigation',None)
     for p in r['players'].values(): p.update(x=2.5,y=2.5,a=0)
     for slot in r['resume_slots'].values(): slot.update(x=2.5,y=2.5,a=0)
@@ -121,7 +125,7 @@ def new_player(q,t):
     if ancestry!='Random' and ancestry not in ANCESTRIES: raise ValueError('Unknown ancestry')
     p=dict(cls=cls,secondary='',level=1,xp=0,items=[],weapon=item(cls),armor=item(cls,kind='Armor'),pack=0,
            profession='Smithing',skill=0,runes=['Flame'],stance='Balanced',technique='Slash',
-           ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire=starter_grimoire(),lineage=[],talent='None',worthiness=0,circle_open=False,circle_rank=1,circle_uses=0,training_open=False,style_moves=[],augmentation='None',martial_hits=0,favorites=['potion','greater_potion'])
+           ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire=starter_grimoire(),lineage=[],talent='None',worthiness=0,circle_open=False,circle_rank=1,circle_uses=0,training_open=False,style_moves=[],augmentation='None',martial_hits=0,favorites=['potion','greater_potion'],mythic_materials={})
     stored=profile(t)
     p.update(stored)
     if 'backup_weapon' not in p: p['backup_weapon']=item(p['cls'],kind=SIDEARMS[p['cls']])
@@ -141,7 +145,7 @@ def new_player(q,t):
     return p
 def spawn(r):
     if r['wave'] and r['cleared']>=r['wave']: advance_floor(r)
-    r['hub']=False
+    r['hub']=False;r['hazards']=[];r['boss_markers']=[]
     for p in r['players'].values():p.update(x=2.5,y=2.5,a=0)
     r['wave']+=1; r['safe']=False; r['wipe']=False
     party=active(r)
@@ -152,7 +156,9 @@ def spawn(r):
     if len(cells)<24:
         cells=[(x+.5,y+.5) for (x,y),distance in origin.items() if distance>=8]
     rng.shuffle(cells)
+    boss_kind=boss_for(r['floor'])
     count=min(22,2+r['wave']+2*(len(party)-1))
+    if boss_kind:count=min(5,max(2,count//2))
     r['enemies']=[]
     # Hidden chest identity is server-owned and never included in a client snapshot.
     r['chests']=[]
@@ -175,13 +181,20 @@ def spawn(r):
         if kind=='Stalker' and region_enemies:kind=region_enemies[i%len(region_enemies)]
         hp=22+r['wave']*6+(65 if kind=='Warden' else 20 if kind=='Sentinel' else 0)
         r['enemies'].append(dict(id=i,x=x,y=y,a=0,hp=hp,maxhp=hp,kind=kind,windup=0,next=0,learn={},frame=0))
+    if boss_kind:
+        # Choose a broad, reachable chamber so the modular targets have room.
+        arena=[cell for cell in cells if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in (-1,0,1) for dy in (-1,0,1))]
+        if arena:
+            x,y=max(arena,key=lambda xy:origin.get((int(xy[0]),int(xy[1])),0))
+            r['enemies']=[e for e in r['enemies'] if math.hypot(e['x']-x,e['y']-y)>2.7 and e['kind']!='Warden']
+            r['enemies'].extend(boss_parts(boss_kind,x,y,next_id(r['enemies']),r['wave'],len(party),r['floor'],lambda xx,yy:walk(r,xx,yy)))
     # Eligible fallen adventurers can appear as spectral opponents.
     if r['wave']>1 and cells and len(r['enemies'])<23:
         for eid,data in db.execute("SELECT id,data FROM archive WHERE kind='Echo' ORDER BY id DESC LIMIT 30"):
             echo=json.loads(data)
             if not echo['recovered'] and echo['wave']<=r['wave']:
                 x,y=cells[-1];hp=30+r['wave']*8
-                r['enemies'].append(dict(id=count,x=x,y=y,a=0,hp=hp,maxhp=hp,kind='Echo',windup=0,next=0,learn={},echo=eid,frame=0))
+                r['enemies'].append(dict(id=next_id(r['enemies']),x=x,y=y,a=0,hp=hp,maxhp=hp,kind='Echo',windup=0,next=0,learn={},echo=eid,frame=0))
                 break
     r['traps']=[]
     occupied.update((e['x'],e['y']) for e in r['enemies'])
@@ -189,8 +202,10 @@ def spawn(r):
         trap_cells=[cell for cell in cells if cell not in occupied]
         for x,y in trap_cells[:min(3,1+r['wave']//4)]:
             r['traps'].append(dict(id=len(r['traps']),x=x,y=y,rune=rng.choice(['Flame','Frost','Storm','Void']),state='armed'))
-    r['status']='Survive the wave in '+r['theme']
-    for p in party: p['ready']=False;p['stones']=3
+    r['status']='Hunt '+encounter_label(r['floor']) if boss_kind else 'Survive the wave in '+r['theme']
+    for p in party:
+        p['ready']=False;p['stones']=3
+        for key in ('grab_until','slow_until','silence_until','venom_until','venom_next','void_until'):p.pop(key,None)
 def interact_chest(r,t,p):
     if in_hub(r) or r['wave']==0 or r['wipe'] or p['hp']<=0: raise ValueError('Explore the dungeon to open a chest')
     candidates=[]
@@ -236,7 +251,7 @@ def detonate_trap(r,trap):
         persist(token,hero)
 
 def interact_trap(r,t,p,throw=False):
-    if p['hp']<=0 or r['wipe']: raise ValueError('Cannot interact with a rune')
+    if p['hp']<=0 or r['wipe'] or in_hub(r): raise ValueError('Cannot interact with a rune')
     reach=5 if throw else 1.7
     targets=[]
     for trap in r['traps']:
@@ -278,10 +293,28 @@ def award(t,p,r,e):
         p['xp']-=p['level']*25;level_up(p,heal=True)
     if len(p['items'])<capacity(p):
         p['items'].append(item(p['cls'],rng.choice(['Iron','Steel','Silver']) if r['wave']>1 else 'Iron',kind=rng.choice([CLASSES[p['cls']][3],CLASSES[p['cls']][3],SIDEARMS[p['cls']], 'Armor','Armor'])))
-    if e['kind']=='Warden': p['worthiness']+=3
+    if e['kind'] in ('Warden',*BOSSES): p['worthiness']+=3
     if p['relic'] and p['level']>=3 and p['worthiness']>=5 and not p['relic'].get('awakened'):
         p['relic']['awakened']=True;p['notice']='Your ancestral relic awakens'
     persist(t,p)
+def award_mythic(p,e):
+    kind=e['kind'];element=e.get('element','')
+    materials=list(BOSS_LOOT.get(kind,()))
+    if kind=='Dragon':materials.append('DragonScale')
+    for material in materials:
+        key=material+(':'+element if element else '')
+        p['mythic_materials'][key]=p['mythic_materials'].get(key,0)+1
+    p['gold']+=25;p['materials']+=3
+    if kind=='Lich':
+        missing=[rune for rune in DISCOVERABLE_RUNES if rune not in p['known_runes']]
+        if missing:p['known_runes'].append(missing[0])
+        if CLASSES[p['cls']][3] in ('Staff','Scepter') and len(p['items'])<capacity(p):
+            gear=item(p['cls'],'Lich Shard');gear.update(affinity='Void',mythic_source='Lich treasury',provenance='Lich treasury')
+            p['items'].append(gear)
+
+def enemy_protected(r,e):
+    return protected(r['enemies'],e)
+
 def hit(r,t,p,now):
     strike=p['strike']
     if not strike or now<strike['at']: return
@@ -294,16 +327,25 @@ def hit(r,t,p,now):
     if candidates and strike.get('is_spell'): study_cast(p);persist(t,p)
     if candidates and strike.get('is_melee'): p['martial_hits']+=1;persist(t,p)
     if not candidates: p['attack_feedback']='Missed — move closer or aim at an enemy'
-    for _,e in sorted(candidates,key=lambda pair:pair[0])[:strike.get('targets',1)]:
+    for _,e in sorted(candidates,key=lambda pair:(enemy_protected(r,pair[1]),pair[0]))[:strike.get('targets',1)]:
         signature=strike['signature']; repeats=e['learn'].get(signature,0)
-        damage=strike['damage']*(max(.45,1-repeats*.15) if e['kind']=='Warden' else 1)
+        if enemy_protected(r,e):
+            p['attack_feedback']='Destroy the '+('phylactery' if e['kind']=='Lich' else 'Hydra heads')+' first'
+            p['notice']=p['attack_feedback'];continue
+        if e['kind']=='Rimebound Guardian' and strike.get('is_spell') and strike.get('element'):
+            known=e.setdefault('rune_effects',[])
+            if strike['element'] not in known:known.append(strike['element'])
+        damage=strike['damage']*damage_factor(e,strike)
         if e['kind']=='Sentinel' and strike.get('effect') not in ('stun','frost') and strike['range']<3:
             damage*=.65
         e['learn'][signature]=repeats+1;e['hp']-=damage
+        if len(e['learn'])>32:e['learn'].pop(next(iter(e['learn'])))
+        if e['kind']=='Manticore' and strike.get('effect') in ('stun','frost'):
+            for hero in r['players'].values():hero['grab_until']=0
         effect=strike.get('effect')
         if effect in ('frost','stun'): e['slow_until']=now+(2 if effect=='frost' else 1);e['windup']=0;e['next']=now+1
         if effect=='drain': p['hp']=min(p['maxhp'],p['hp']+damage*.35)
-        if effect=='burn': e['burn_until']=now+3;e['burn_next']=now+.8;e['burn_owner']=t
+        if effect in ('burn','venom'): e['burn_until']=now+3;e['burn_next']=now+.8;e['burn_owner']=t
         p['mastery'][signature]=min(100,p['mastery'].get(signature,0)+1)
         if len(p['mastery'])>100: p['mastery'].pop(next(iter(p['mastery'])))
         persist(t,p)
@@ -312,8 +354,29 @@ def hit(r,t,p,now):
             defeat(r,t,p,e)
 
 def defeat(r,t,p,e):
+    if e not in r['enemies']:return
     r['enemies'].remove(e)
+    if e['kind'] in ('Hydra Head','Phylactery'):
+        r.setdefault('boss_markers',[]).append(dict(kind='HydraDisabled' if e['kind']=='Hydra Head' else 'DestroyedGem',x=e['x'],y=e['y'],size=.7))
+        p['notice']='Head disabled' if e['kind']=='Hydra Head' else 'Phylactery shattered — the Lich is vulnerable'
+        return
+    if e.get('summoned') or e.get('echo_fragment'):return
+    if e['kind']=='Failed Conjuration' and len(r['enemies'])<=24:
+        for dx in (-.55,.55):
+            x=e['x']+dx;y=e['y']
+            if clear(r,x,y):r['enemies'].append(enemy_record('Failed Conjuration',next_id(r['enemies']),x,y,max(8,e['maxhp']//3),echo_fragment=True))
     award(t,p,r,e)
+    if e['kind'] in BOSSES:
+        award_mythic(p,e)
+        if e['kind']=='Lich' and len(p['items'])<capacity(p):
+            for echo_id,data in db.execute("SELECT id,data FROM archive WHERE kind='Echo' ORDER BY id DESC LIMIT 30"):
+                recovered=json.loads(data)
+                if recovered.get('recovered'):continue
+                p['items'].append(dict(recovered['weapon'],id=uuid.uuid4().hex,ep=0,provenance='Lich treasury — '+recovered['name']))
+                recovered['recovered']=True
+                db.execute('UPDATE archive SET data=? WHERE id=?',(json.dumps(recovered),echo_id))
+                break
+        p['notice']=e['kind']+' defeated — mythic materials recovered';persist(t,p)
     if e['kind']=='Mimic':
         chest=next((chest for chest in r['chests'] if chest['id']==e.get('chest')),None)
         if chest: chest['state']='defeated'
@@ -333,7 +396,8 @@ def defeat(r,t,p,e):
         if ally is p or ally['hp']<=0 or time.monotonic()-ally['seen']>=25: continue
         if math.hypot(ally['x']-e['x'],ally['y']-e['y'])>6: continue
         ally['gold']+=max(1,r['wave']//2);ally['materials']+=1;ally['xp']+=5
-        if e['kind']=='Warden': ally['worthiness']+=2
+        if e['kind'] in ('Warden',*BOSSES): ally['worthiness']+=2
+        if e['kind'] in BOSSES:award_mythic(ally,e)
         if ally['relic'] and ally['level']>=3 and ally['worthiness']>=5: ally['relic']['awakened']=True
         if ally['xp']>=ally['level']*25:
             ally['xp']-=ally['level']*25;level_up(ally)
@@ -344,6 +408,7 @@ def death(t,p,r):
     snap=dict(name=p['name'],cls=p['cls'],weapon=p['weapon'],ancestry=p['ancestry'],wave=r['wave'],recovered=False)
     db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Echo',json.dumps(snap)))
     p['gold']=0;p['items']=[]
+    for key in ('grab_until','slow_until','silence_until','venom_until','venom_next','void_until'):p.pop(key,None)
     if p['relic'] is None:
         p['relic']=dict(item=copy.deepcopy(p['weapon']),awakened=False,equipped=False)
     elif p['relic'].get('equipped'):
@@ -366,15 +431,61 @@ def death(t,p,r):
     p['training_open']=False;p['style_moves']=[];p['augmentation']='None';p['martial_hits']=0;p['style_index']=0;p['style_last']=0
     p['circle_open']=False;p['circle_rank']=1;p['circle_uses']=0;p['grimoire']=starter_grimoire();p['runes']=['Flame'];p['spell_form']='Bolt';p['spell_modifier']='None'
     persist(t,p)
+def enemy_hit(r,p,now,amount,effect=''):
+    damage=max(2,amount-MATERIALS[p['armor']['material']][0]*.35)
+    if p['dodge_until']>now:return
+    if p['ward_until']>now:damage*=.35
+    if p['armor'].get('enchant')=='Frost Ward':damage*=.9
+    if p['armor'].get('enchant')=='Ember':damage*=.95
+    if p['armor'].get('affinity','').lower()==effect and effect:damage*=.65
+    if p['stance']=='Defensive':damage*=.85
+    if p['augmentation']=='Stonehide':damage*=.85
+    damage*=component_factors(p['armor'],'armor')[0]
+    if p['talent']=='Resolve' and p['guard']:damage*=.85
+    parry=p['guard'] and now-p['guard_at']<.65
+    if p['guard'] and p['warding'] and p['mana']>=8:
+        p['mana']-=8;damage=0 if parry else damage*.25
+        p['notice']='Ward deflection!' if parry else 'Ward absorbed damage'
+    elif p['guard'] and not p['warding'] and p['stamina']>=8:
+        p['stamina']-=8;damage=0 if parry else damage*.25
+        if parry:p['notice']='Parry!'
+    else:parry=False
+    token=next(t for t,v in r['players'].items() if v is p)
+    if parry:p['worthiness']+=1;persist(token,p)
+    p['hp']=max(0,p['hp']-damage)
+    if damage>0:
+        if effect=='silence':p['silence_until']=now+1.5;p['notice']='Ink disrupts your spell circle'
+        elif effect=='delay':p['last']=max(now,p['last'])+.4;p['notice']='Time distortion'
+        elif effect=='grab':p['grab_until']=now+1.4;p['notice']='Grabbed — evade to escape'
+        elif effect=='frost':p['slow_until']=now+1.5;p['stamina']=max(0,p['stamina']-8)
+        elif effect=='venom':p['venom_until']=now+3;p['venom_next']=now+.75;p['notice']='Venom affliction'
+        elif effect=='storm':p['mana']=max(0,p['mana']-10)
+        elif effect=='void':p['mana']=max(0,p['mana']-8);p['void_until']=now+1.5
+        elif effect=='radiance':p['ward_until']=0;p['mana']=max(0,p['mana']-5)
+        elif effect=='flame':
+            hazards=r.setdefault('hazards',[])
+            if len(hazards)<12:hazards.append(dict(x=p['x'],y=p['y'],until=now+2.5,next=now+.5))
+    if p['hp']<=0:death(token,p,r)
+
 def update(r,now,dt):
     if not r['wipe'] and not in_hub(r):
         for trap in r['traps']:
             if trap['state']=='armed' and any(math.hypot(hero['x']-trap['x'],hero['y']-trap['y'])<.48 for hero in active(r)):
                 detonate_trap(r,trap)
     party=active(r)
+    r['hazards']=[zone for zone in r.get('hazards',[]) if zone['until']>now and not r['safe']]
+    for zone in r['hazards']:
+        if zone['next']<=now:
+            zone['next']=now+.5
+            for hero in party:
+                if hero['hp']>0 and math.hypot(hero['x']-zone['x'],hero['y']-zone['y'])<.85:enemy_hit(r,hero,now,5)
+    party=active(r)
     for t,p in r['players'].items():
         if p['hp']>0 and now-p['seen']<25:
             factor=ancestry_multiplier(p)
+            if not r['safe'] and p.get('venom_until',0)>now and p.get('venom_next',0)<=now:
+                p['venom_next']=now+.75;enemy_hit(r,p,now,4)
+                if p['hp']<=0:continue
             if now-p['move']>.5:
                 p['sprinting']=False
                 if p['warding']: p['warding']=False;p['guard']=False
@@ -395,7 +506,7 @@ def update(r,now,dt):
                 if summon and now>summon['until']: p['summon']=None
                 elif summon and now>=summon['next']:
                     summon['next']=now+1.2
-                    nearby=[e for e in r['enemies'] if math.hypot(e['x']-p['x'],e['y']-p['y'])<5 and sight(r,p['x'],p['y'],e['x'],e['y'])]
+                    nearby=[e for e in r['enemies'] if not enemy_protected(r,e) and math.hypot(e['x']-p['x'],e['y']-p['y'])<5 and sight(r,p['x'],p['y'],e['x'],e['y'])]
                     if nearby:
                         enemy=min(nearby,key=lambda e:math.hypot(e['x']-p['x'],e['y']-p['y']))
                         enemy['hp']-=summon['damage']
@@ -427,54 +538,63 @@ def update(r,now,dt):
     maps=r.setdefault('navigation',{})
     if len(maps)>32: maps.clear()
     for e in list(r['enemies']):
-        if e.get('burn_until',0)>now and e.get('burn_next',0)<=now:
+        if not enemy_protected(r,e) and e.get('burn_until',0)>now and e.get('burn_next',0)<=now:
             e['burn_next']=now+1;e['hp']-=5*ancestry_multiplier(r['players'][e['burn_owner']]) if e.get('burn_owner') in r['players'] else 5
             if e['hp']<=0:
                 owner=e.get('burn_owner')
                 if owner in r['players'] and r['players'][owner]['hp']>0: defeat(r,owner,r['players'][owner],e)
-                else: r['enemies'].remove(e)
+                else:
+                    hero=min(party,key=lambda h:math.hypot(h['x']-e['x'],h['y']-e['y']))
+                    defeat(r,next(t for t,v in r['players'].items() if v is hero),hero,e)
                 continue
+        if e['kind']=='Phylactery':continue
+        if e['kind']=='Hydra' and enemy_protected(r,e):continue
         p=min(party,key=lambda p:math.hypot(p['x']-e['x'],p['y']-e['y']))
         d=math.hypot(p['x']-e['x'],p['y']-e['y'])
-        reach=5.5 if e['kind']=='Archer' else 1.5 if e['kind']=='Mimic' else 1.25
+        profile=attack_profile(e)
+        reach=profile[1] if profile else 5.5 if e['kind']=='Archer' else 1.5 if e['kind']=='Mimic' else 1.25
+        if e['windup'] and e.get('attack_profile'):profile=tuple(e['attack_profile']);reach=profile[1]
         raging=e['kind']=='Warden' and e['hp']<e['maxhp']/2
         if e.get('reveal_until',0)>now: continue
         if e.get('slow_until',0)>now and e.get('next',0)>now: continue
         if e['windup'] and now>=e['windup']:
             e.update(animation='strike',animation_at=now,animation_until=now+.24)
             e['windup']=0;e['next']=now+(.65 if raging else 1.2)
-            if d<reach and sight(r,e['x'],e['y'],p['x'],p['y']):
-                parry=p['guard'] and now-p['guard_at']<.65
-                damage=max(2,(20 if raging else 15 if e['kind']=='Warden' else 7 if e['kind']=='Archer' else 14 if e['kind']=='Mimic' else 8)+r['wave']//2-MATERIALS[p['armor']['material']][0]*.35)
-                if p['dodge_until']>now: damage=0
-                if p['ward_until']>now: damage*=.35
-                if p['armor'].get('enchant')=='Frost Ward': damage*=.9
-                if p['armor'].get('enchant')=='Ember': damage*=.95
-                if p['stance']=='Defensive': damage*=.85
-                if p['augmentation']=='Stonehide': damage*=.85
-                damage*=component_factors(p['armor'],'armor')[0]
-                if p['talent']=='Resolve' and p['guard']: damage*=.85
-                if p['guard'] and p['warding'] and p['mana']>=8:
-                    p['mana']-=8;damage=0 if parry else damage*.25
-                    p['notice']='Ward deflection!' if parry else 'Ward absorbed damage'
-                    if parry: p['worthiness']+=1;persist(next(t for t,v in r['players'].items() if v is p),p)
-                elif p['guard'] and not p['warding'] and p['stamina']>=8:
-                    p['stamina']-=8;damage=0 if parry else damage*.25
-                    if parry: p['notice']='Parry!';p['worthiness']+=1;persist(next(t for t,v in r['players'].items() if v is p),p)
-                p['hp']=max(0,p['hp']-damage)
-                if not p['hp']:
-                    t=next(t for t,v in r['players'].items() if v is p);death(t,p,r)
-                    party=active(r)
-                    if not party: break
+            if profile:
+                name,reach,_,amount,recovery,effect=profile
+                e['next']=now+recovery;e['attack_index']=e.get('attack_index',0)+1
+                if name=='Summon':
+                    if sum(bool(other.get('summoned')) for other in r['enemies'])<3 and len(r['enemies'])<28:
+                        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                            if clear(r,e['x']+dx,e['y']+dy):
+                                r['enemies'].append(enemy_record('Skeleton',next_id(r['enemies']),e['x']+dx,e['y']+dy,18+r['wave']*2,summoned=True));break
+                else:
+                    for hero in list(party):
+                        if aimed(e,hero,reach,1.05 if name=='Flyby' else .75) and sight(r,e['x'],e['y'],hero['x'],hero['y']):
+                            enemy_hit(r,hero,now,amount+r['wave']//2,effect)
+                    if name=='Flyby':
+                        # The airborne creature crosses the chamber along its telegraphed line.
+                        for _ in range(10):
+                            xx=e['x']+math.cos(e['a'])*.18;yy=e['y']+math.sin(e['a'])*.18
+                            if not clear(r,xx,yy):break
+                            e['x'],e['y']=xx,yy
+            elif d<reach and sight(r,e['x'],e['y'],p['x'],p['y']):
+                amount=20 if raging else 15 if e['kind']=='Warden' else 7 if e['kind']=='Archer' else 14 if e['kind']=='Mimic' else 8
+                effect={'Inkbound Familiar':'silence','Hourglass Revenant':'delay','Cinder Husk':'flame'}.get(e['kind'],'')
+                enemy_hit(r,p,now,amount+r['wave']//2,effect)
+            party=active(r)
+            if not party:break
         elif not e['windup']:
             if d<reach-.2 and sight(r,e['x'],e['y'],p['x'],p['y']):
                 if now>=e['next']:
                     e['a']=math.atan2(p['y']-e['y'],p['x']-e['x'])
-                    e['windup']=now+(.45 if raging else .85 if e['kind']=='Archer' else .65)
+                    e['windup']=now+(profile[2] if profile else .45 if raging else .85 if e['kind']=='Archer' else .65)
+                    if profile:e['attack_profile']=list(profile);e['attack_name']=profile[0]
                     e.update(animation='windup',animation_at=now,animation_until=e['windup'])
                 elif e.get('animation_until',0)<=now:
                     e.update(animation='recovery',animation_at=now,animation_until=e['next'])
             else:
+                if e['kind'] in ('Hydra Head','Hydra'):continue
                 key=(int(p['x']),int(p['y']))
                 if key not in maps: maps[key]=distance_map(r,*key)
                 dm=maps[key];ex,ey=int(e['x']),int(e['y'])
@@ -530,6 +650,8 @@ def apply_recipe(p,recipe,slot):
     if recipe in ('Greatsword','Warhammer'): p['items'].append(item(p['cls'],'Steel',kind=recipe))
     elif recipe in MATERIALS:
         gear['material']=recipe;gear['durability']=MATERIALS[recipe][1]
+        if gear.get('mythic_source')=='ManticoreStinger' and gear.get('enchant')=='Venom':gear['enchant']='None'
+        for key in ('affinity','mythic_source'):gear.pop(key,None)
     elif recipe=='Enchant': gear['enchant']='Ember'
     elif recipe=='Frost Ward': gear['enchant']='Frost Ward'
     elif recipe=='Potion': p['potions']+=1
@@ -664,7 +786,7 @@ def gateways(r):
     if not in_hub(r): return []
     next_floor=r['floor']+int(r['wave']>0 and r['cleared']>=r['wave'])
     first=max(1,next_floor-len(GATE_POSITIONS)+1)
-    return [dict(floor=floor,theme=THEMES[(floor-1)%len(THEMES)],x=x,y=y,available=floor==next_floor)
+    return [dict(floor=floor,theme=theme_for_floor(floor),x=x,y=y,available=floor==next_floor,encounter=encounter_label(floor),hint=DRAGON_HINTS[dragon_element(floor)] if boss_for(floor)=='Dragon' else '')
             for floor,(x,y) in zip(range(first,next_floor+1),GATE_POSITIONS)]
 
 def enter_gate(r,p,floor):
@@ -676,6 +798,26 @@ def enter_gate(r,p,floor):
     p['ready']=True
     p['notice']='Ready at '+gate['theme']
     if all(hero['ready'] for hero in active(r)):spawn(r)
+
+def forge_mythic(p,key,slot):
+    if slot not in ('weapon','backup_weapon','armor') or not isinstance(key,str):
+        raise ValueError('Choose an equipped item and owned material')
+    material,_,element=key.partition(':')
+    recipe=MYTHIC_FORGE.get(material)
+    if not recipe or p['mythic_materials'].get(key,0)<1 or p['materials']<3:
+        raise ValueError('Requires the recovered mythic component and three materials')
+    name,allowed=recipe
+    if slot=='armor' and allowed!='both':raise ValueError('This material is for weapons')
+    if material.startswith('Dragon') and element not in ELEMENTS:raise ValueError('Missing dragon provenance')
+    if material.startswith(('Hydra','Manticore')):element='Venom'
+    elif material=='PhylacteryShard':element='Void'
+    gear=p[slot]
+    p['mythic_materials'][key]-=1
+    if not p['mythic_materials'][key]:del p['mythic_materials'][key]
+    p['materials']-=3
+    gear.update(material=name,durability=MATERIALS[name][1],affinity=element,mythic_source=key,creator=p['name'])
+    if material=='ManticoreStinger':gear['enchant']='Venom'
+    advance_profession(p);p['notice']=name+' forged'
 
 def sanctuary(action,q,t,p,r):
     if action=='enter_gate': enter_gate(r,p,q.get('floor'))
@@ -735,6 +877,7 @@ def sanctuary(action,q,t,p,r):
     elif action=='multiclass':
         if p['level']<3 or p['secondary'] or q.get('value') not in CLASSES or q['value']==p['cls']: raise ValueError('Requires level 3 and a new class')
         p['secondary']=q['value']
+    elif action=='forge_mythic':forge_mythic(p,q.get('material'),q.get('slot','weapon'))
     elif action=='craft':
         craft_recipe(p,q.get('value'),q.get('slot','weapon'))
     elif action=='order':
@@ -812,7 +955,7 @@ def combat_action(action,p,r,now):
     factor=ancestry_multiplier(p)
     if action=='dodge':
         if p['stamina']<22 or now<p['dodge_until']+.5: return
-        p['stamina']-=22;p['dodge_until']=now+.35
+        p['stamina']-=22;p['dodge_until']=now+.35;p['grab_until']=0
         for _ in range(8):
             x=p['x']-math.cos(p['a'])*.12*factor;y=p['y']-math.sin(p['a'])*.12*factor
             if clear(r,x,y): p['x'],p['y']=x,y
@@ -848,11 +991,14 @@ def combat_action(action,p,r,now):
                          effect='burn' if effect=='burst' else effect,targets=3 if effect in ('burst','pierce') else 1,angle=.65)
         return
     if action=='spell':
+        if p.get('silence_until',0)>now:p['attack_feedback']='Spell circle disrupted';return
         compiled=compile_spell(p['runes'],p['spell_form'],p['spell_modifier'])
         key='mana';cost=compiled['cost'];delay=compiled['cast_time'];recovery=compiled['recovery']
         expertise=min(.2,p['mastery'].get(compiled['signature'],0)*.005)
         cost=max(1,math.ceil(cost*(1-expertise)));delay*=1-expertise
         if p['cls'] in ('Wizard','Sorcerer','Warlock','Cleric','Druid','Necromancer','Summoner'): cost=max(5,cost-3)
+        if p['weapon']['kind'] in ('Staff','Scepter') and p['weapon']['material'] in ('Dragon Scale','Lich Shard'):
+            cost=max(1,math.ceil(cost*(.8 if p['weapon']['material']=='Dragon Scale' else .88)));delay*=.85
         effect={'Frost':'frost','Flame':'burn','Storm':'stun','Light':'drain','Void':'burn','Radiance':'drain'}[compiled['element']]
         if p['spell_modifier']=='Lingering': effect='burn' if effect=='burn' else 'frost'
         strike=dict(compiled,effect=effect,is_spell=True)
@@ -868,7 +1014,7 @@ def combat_action(action,p,r,now):
         if p['technique']=='Lunge': reach+=.65;delay+=.08
         if p['weapon']['enchant']=='Ember': damage+=5
         if p['rage_until']>now: damage*=1.5
-        strike=dict(damage=damage,range=reach,signature=p['technique'],targets=1,effect='frost' if p['weapon']['enchant']=='Frost Ward' else 'stun' if p['weapon']['kind']=='Warhammer' else None,is_melee=p['weapon']['kind']!='Bow')
+        strike=dict(damage=damage,range=reach,signature=p['technique'],targets=1,effect='venom' if p['weapon']['enchant']=='Venom' else 'frost' if p['weapon']['enchant']=='Frost Ward' else 'stun' if p['weapon']['kind']=='Warhammer' else None,is_melee=p['weapon']['kind']!='Bow')
         if p['style_moves'] and strike['is_melee']:
             index=p['style_index'] if now-p['style_last']<2.5 else 0
             index%=len(p['style_moves'])
@@ -890,7 +1036,7 @@ def combat_action(action,p,r,now):
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
 def snapshot(r,t,p):
-    return dict(map=world_map(r),hub=in_hub(r),gateways=gateways(r),seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(map=world_map(r),hub=in_hub(r),gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],
@@ -913,6 +1059,8 @@ def move_player(r,p,q,now):
     if p['hp']<=0: return
     sprint=requested and not guard and not p['strike'] and not p['sprint_exhausted'] and p['stamina']>=18*dt and (dx or dy)
     speed=(1.7 if guard else 4.8 if sprint else 3)*ancestry_multiplier(p)*component_factors(p['armor'],'armor')[1]*(1.12 if p['augmentation']=='Quickstep' else .9 if p['augmentation']=='Stonehide' else 1)
+    if p.get('grab_until',0)>now:speed*=.35
+    elif p.get('slow_until',0)>now:speed*=.65
     x,y=p['x'],p['y']
     nx=x+dx/norm*dt*speed;ny=y+dy/norm*dt*speed
     if clear(r,nx,p['y']): p['x']=nx

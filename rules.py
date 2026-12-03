@@ -11,7 +11,15 @@ CLASSES = {
 }
 SIDEARMS={cls:('Short Sword' if cls in ('Warrior','Berserker','Paladin','Rogue','Cleric','Spellsword') else 'Dagger') for cls in CLASSES}
 RUNES={'Flame':(24,15),'Frost':(19,12),'Storm':(28,20),'Light':(16,10)}
-MATERIALS={'Iron':(0,30),'Steel':(6,50),'Silver':(3,42),'Obsidian':(10,35)}
+MATERIALS={'Iron':(0,30),'Steel':(6,50),'Silver':(3,42),'Obsidian':(10,35),
+           'Dragon Scale':(23,125),'Dragon Fang':(20,80),'Dragon Claw':(20,85),
+           'Hydra Scale':(19,105),'Hydra Fang':(15,70),'Hydra Claw':(15,75),
+           'Manticore Fang':(13,65),'Manticore Claw':(13,65),'Manticore Stinger':(11,55),
+           'Lich Shard':(14,65)}
+MYTHIC_FORGE={'DragonScale':('Dragon Scale','both'),'DragonFang':('Dragon Fang','weapon'),'DragonClaw':('Dragon Claw','weapon'),
+              'HydraScale':('Hydra Scale','both'),'HydraFang':('Hydra Fang','weapon'),'HydraClaw':('Hydra Claw','weapon'),
+              'ManticoreFang':('Manticore Fang','weapon'),'ManticoreClaw':('Manticore Claw','weapon'),
+              'ManticoreStinger':('Manticore Stinger','weapon'),'PhylacteryShard':('Lich Shard','weapon')}
 PROFESSIONS=['Smithing','Enchanting','Alchemy','Runecrafting','Tailoring']
 ANCESTRIES=['Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn','Paloma']
 STANDARD_ANCESTRIES=[name for name in ANCESTRIES if name!='Paloma']
@@ -58,8 +66,8 @@ def dungeon(seed,version=2,theme=None):
     """Connected room-and-corridor map; version one preserves older saves."""
     if version==1:
         return legacy_dungeon(seed)
-    if version==3:
-        return themed_dungeon(seed,theme)
+    if version in (3,4):
+        return themed_dungeon(seed,theme,mythic=version==4)
     if version!=2:
         raise ValueError('Unknown dungeon generator version')
     rng=random.Random(seed)
@@ -125,7 +133,7 @@ def sanctuary_map():
             grid[y][x]='#'
     return [''.join(row) for row in grid]
 
-def themed_dungeon(seed,theme):
+def themed_dungeon(seed,theme,mythic=False):
     """Connected layouts with a distinct room arrangement for each region."""
     rng=random.Random(seed)
     width,height=31,23
@@ -161,6 +169,9 @@ def themed_dungeon(seed,theme):
         for x,y,w,h in rooms[1:]:
             for px,py in ((x+1,y+1),(x+w-2,y+h-2)):
                 grid[py][px]='#'
+    if mythic:
+        for y in range(11,22):
+            for x in range(20,30):carve(x,y)
     for _ in range(15):
         x,y=rng.randrange(1,width-1),rng.randrange(1,height-1)
         if grid[y][x]=='#' and sum(grid[y+dy][x+dx]=='.' for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))==1:carve(x,y)
