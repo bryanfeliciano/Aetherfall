@@ -43,3 +43,38 @@ def spell(runes):
     if not isinstance(runes,list) or not 1<=len(runes)<=3 or any(r not in RUNES for r in runes):
         raise ValueError('Choose one to three known runes')
     return sum(RUNES[r][0] for r in runes),sum(RUNES[r][1] for r in runes)
+
+# Class powers use only bounded server-side effects.
+POWERS = {
+    'Warrior': ('Shield Bash', 'stamina', 25, 6, 'stun', 24),
+    'Berserker': ('Blood Fury', 'stamina', 30, 9, 'rage', 0),
+    'Paladin': ('Radiant Oath', 'mana', 30, 10, 'ward', 0),
+    'Rogue': ('Shadowstep', 'stamina', 28, 7, 'dash', 36),
+    'Ranger': ('Piercing Arrow', 'stamina', 25, 6, 'pierce', 42),
+    'Wizard': ('Glacial Sigil', 'mana', 35, 7, 'frost', 40),
+    'Sorcerer': ('Wildfire', 'mana', 40, 8, 'burst', 42),
+    'Warlock': ('Life Siphon', 'mana', 25, 8, 'drain', 30),
+    'Cleric': ('Restoration', 'mana', 35, 12, 'heal', 42),
+    'Necromancer': ('Grave Touch', 'mana', 30, 8, 'drain', 35),
+    'Summoner': ('Astral Familiar', 'mana', 40, 12, 'summon', 24),
+    'Druid': ('Thornbind', 'mana', 30, 8, 'frost', 30),
+    'Monk': ('Iron Palm', 'stamina', 25, 5, 'stun', 36),
+    'Spellsword': ('Arcane Edge', 'mana', 25, 6, 'pierce', 38),
+}
+FORMS = {'Bolt':(1,1,7,1), 'Cone':(.65,1.25,3.5,3), 'Nova':(.55,1.5,2.6,5)}
+MODIFIERS = {'None':(1,1),'Focus':(1.3,1.3),'Lingering':(.85,1.25)}
+WEAPONS = {
+    'Sword':(24,1.8,12,.19,.65), 'Axe':(32,1.8,19,.34,.9),
+    'Mace':(26,1.7,15,.27,.75),'Dagger':(17,1.3,8,.11,.38),
+    'Bow':(22,8,15,.32,.9),'Staff':(19,2.2,11,.22,.65),
+    'Scepter':(18,1.7,10,.17,.55),'Gauntlets':(20,1.4,9,.12,.42),
+}
+def compile_spell(runes, form='Bolt', modifier='None'):
+    damage,cost=spell(runes)
+    if form not in FORMS or modifier not in MODIFIERS:
+        raise ValueError('Unknown spell form or modifier')
+    scale,energy,reach,targets=FORMS[form]
+    strength,extra=MODIFIERS[modifier]
+    return dict(damage=round(damage*scale*strength),cost=math.ceil(cost*energy*extra),
+                range=reach,targets=targets,angle=math.pi if form=='Nova' else .75 if form=='Cone' else .35,
+                form=form,modifier=modifier,element=runes[0],signature=':'.join([form,modifier,*runes]))
