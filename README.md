@@ -1,4 +1,4 @@
-# Aetherfall — unreleased development build
+# Aetherfall — Alpha 0.7
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -6,15 +6,15 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 
 1. Extract the entire ZIP into a writable folder.
 2. Install Python 3.11 or newer from https://www.python.org/downloads/ if needed. Include the Windows Python launcher.
-3. Double-click Setup.bat. It checks Python and requires no package downloads.
-4. Double-click Start_Server.bat and keep the terminal open.
+3. Double-click Setup.bat. If using PowerShell inside the extracted folder, run `.\Setup.bat`. It checks Python and requires no package downloads.
+4. Double-click Start_Server.bat (PowerShell: `.\Start_Server.bat`) and keep the terminal open.
 5. Open http://localhost:8080 in Chrome, Edge or Firefox.
 6. Choose a name, private room code, class and ancestry. Paloma, the rotund, decidedly unheroic pigeon-headed humanoid, is available alongside the other seven ancestries. Paloma is an opt-in meme ancestry with 35% lower maximum health, maximum mana, damage, movement speed and resource regeneration; no random new character receives it. Existing characters retain their saved ancestry; use a different browser profile to create another character. Enter the dungeon, click Ready / depart and explore the crypt.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
-## Upgrade from Alpha 0.2–0.6
+## Upgrade from Alpha 0.2–0.6.3
 
-Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields.
+Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields, including a class-appropriate sidearm and a favorites list. Keep the old folder and database backup until you have confirmed the upgrade. If the browser displays an older interface, refresh it with Ctrl+F5.
 
 ## Private multiplayer
 
@@ -83,4 +83,4 @@ Syntax: python -m py_compile server.py rules.py; node --check web/game.js; node 
 Configuration: --host, --port and AETHER_DB environment variable. Optional art rebuild: python tools/build_assets.py PATH_TO_ART_KIT_01 PATH_TO_ART_KIT_02 (requires Pillow, NumPy and SciPy only when regenerating the atlas). No additional game runtime libraries are needed.
 SQLite schema is initialized automatically at startup; no database or credentials are shipped.
 
-See DEVELOPMENT.md, CHANGELOG.md, CHECKLIST.md, DESIGN.md and HANDOFF.md. This is an incremental alpha with simplified systems; consult the checklist for unfinished mechanics and verification status.
+See RELEASE_NOTES.md, DEVELOPMENT.md, CHANGELOG.md, CHECKLIST.md, DESIGN.md and HANDOFF.md. This is an incremental alpha with simplified systems; consult the checklist for unfinished mechanics and verification status.

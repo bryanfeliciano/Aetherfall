@@ -1,0 +1,3 @@
+All runtime-ready sprites, textures and atlases are included in web/assets/.
+The original high-resolution art sheets and optional asset rebuild inputs are preserved in Aetherfall_Development_Checkpoint.zip (December 3, 2026), Aetherfall_Art_Kit_01.zip, and Aetherfall_Art_Kit_02.zip.
+This compact release also includes the boss, boss-loot and expansion art manifests and design documentation. No additional downloads are required to play.

@@ -9,7 +9,8 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Procedural connected dungeon | T | 20 seeds; procedural floor transitions |
 | Solo/co-op readiness, movement, wave progression | T | HTTP tests; live UI pending |
 | Timed attacks, parry, wipe | T | Simulation and attack-after-power regression tests |
-| Adaptive boss | T | Repeated-signature resistance and rage phase |
+| Adaptive Warden boss | T | Repeated-signature resistance and rage phase |
+| Mythic bosses and regional enemies | O | Manticore, Hydra, Lich, elemental Dragon and eight regional enemies have preserved designs/art; runtime integration pending |
 | Classes, multidiscipline and progression | P | 14 class powers, stat sets, secondary power and class loot; deeper skill trees and feats pending |
 | Modular equipment and EP | P | Structured gear, appearance and material upgrades |
 | Inventory, pack, bag | T | Capacity test |

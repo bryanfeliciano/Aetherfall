@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased development
+## 0.7 alpha — December 3, 2026
 - Procedural WebAudio footsteps with class/armor-dependent weight, nearby torch crackle, dripping water, combat cues and mute/volume settings.
 - Magical rune hazards with server-authoritative proximity effects, pebble activation, rogue disarming and arcane dispelling. Trap states and remaining pebbles persist through checkpoints.
 - Starter grimoire and progressive four-ring spell circles, gated after the first wave, with Efficient/Quickening modifiers and expertise-based cost/cast time reduction.
@@ -15,6 +15,33 @@
 - Post-wave treasure exploration; unopened mimics can re-activate combat without incrementing the wave. Safe return-to-sanctuary action.
 - Three additional original regions: Scholastic Undercroft, Serpent Cistern and Veiled Archive, with distinctive textures, decor and ambient lighting.
 - Twenty automated gameplay tests passing; three region renderer fixtures verified.
+
+### first-person combat sprites
+- Added dedicated weapon pose atlases for seven weapon archetypes and raised shield artwork.
+- Animation durations follow server-confirmed combat windup and recovery.
+- Native renderer smoke test and 26 gameplay tests passed.
+
+### Fullscreen, controls & favorites
+- Full-game fullscreen retains minimap, inventory, expedition and controls overlays.
+- Standard Xbox-style controller mapping, menu navigation and persistent sensitivity/dead-zone presets.
+- Eight persistent favorite slots for owned weapons, awakened relics and healing potion types, with combat recovery and stock enforcement.
+- 28 Python tests and Node controller mapping test passed. Physical-controller and live fullscreen testing remain pending.
+
+### Primary / backup loadouts
+- Class-appropriate starter daggers and short swords, with independently persistent gear and combat stats.
+- B / tap Y quick swap, separate hold-Y ability, sanctuary backup assignment, quick favorites and equipped-weapon HUD.
+- Both loadout slots work with crafting, equipment evolution, favorites and ancestral relics.
+- 31 gameplay tests and synthetic controller gesture tests passed.
+
+### Revised Xbox controls
+- X Favorites; LB/RB inventory and list navigation; A sprint; B dodge; LT guard/ward; RT attack/cast.
+- Added grimoire quick-menu tab and reassigned D-pad combat actions.
+- Server-authoritative stamina sprint and mana-consuming magical ward with first-person visual feedback.
+- 33 gameplay tests and controller mapping tests passed.
+
+### Equipment art
+- Craftable Royal Warhammer with dedicated first-person poses and Royal Plate armor style.
+- 33 gameplay tests and synthetic controller tests passed.
 
 ## 0.6.3 alpha
 - Selecting Paloma displays a clear meme-ancestry warning.
@@ -79,26 +106,3 @@
 
 ## 0.1 baseline
 Fixed map, initial polling server, basic attacks, loot and bank.
-
-### Unreleased — first-person combat sprites
-- Added dedicated weapon pose atlases for seven weapon archetypes and raised shield artwork.
-- Animation durations follow server-confirmed combat windup and recovery.
-- Native renderer smoke test and 26 gameplay tests passed.
-
-### Unreleased — Fullscreen, controls & favorites
-- Full-game fullscreen retains minimap, inventory, expedition and controls overlays.
-- Standard Xbox-style controller mapping, menu navigation and persistent sensitivity/dead-zone presets.
-- Eight persistent favorite slots for owned weapons, awakened relics and healing potion types, with combat recovery and stock enforcement.
-- 28 Python tests and Node controller mapping test passed. Physical-controller and live fullscreen testing remain pending.
-
-### Unreleased — Primary / backup loadouts
-- Class-appropriate starter daggers and short swords, with independently persistent gear and combat stats.
-- B / tap Y quick swap, separate hold-Y ability, sanctuary backup assignment, quick favorites and equipped-weapon HUD.
-- Both loadout slots work with crafting, equipment evolution, favorites and ancestral relics.
-- 31 gameplay tests and synthetic controller gesture tests passed.
-
-### Unreleased — Revised Xbox controls
-- X Favorites; LB/RB inventory and list navigation; A sprint; B dodge; LT guard/ward; RT attack/cast.
-- Added grimoire quick-menu tab and reassigned D-pad combat actions.
-- Server-authoritative stamina sprint and mana-consuming magical ward with first-person visual feedback.
-- 33 gameplay tests and controller mapping tests passed.
