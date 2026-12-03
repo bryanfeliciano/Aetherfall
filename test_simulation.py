@@ -260,10 +260,10 @@ class ExplorationTests(unittest.TestCase):
         s.db.execute('UPDATE expeditions SET data=? WHERE code=?',(s.json.dumps(payload),'OLDGEN'));s.db.commit()
         old=s.new_room('OLDGEN')
         self.assertEqual(old['map'],r['map']);self.assertEqual(old['generator_version'],1)
-        s.advance_floor(old);self.assertEqual(old['generator_version'],2)
+        s.advance_floor(old);self.assertEqual(old['generator_version'],3)
     def test_chests_after_wave_and_sanctuary_return(self):
         r=s.new_room();p=s.new_player({},'exploration');r['players']={'exploration':p}
-        r.update(wave=2,cleared=2,safe=True,chests=[dict(id=0,x=3.4,y=2.5,state='closed',mimic=True)])
+        r.update(wave=2,cleared=2,safe=True,hub=False,chests=[dict(id=0,x=3.4,y=2.5,state='closed',mimic=True)])
         p['hp']=30;p['mana']=7
         s.interact_chest(r,'exploration',p)
         self.assertFalse(r['safe']);self.assertEqual(r['wave'],2);self.assertEqual(r['enemies'][0]['kind'],'Mimic')
@@ -271,7 +271,7 @@ class ExplorationTests(unittest.TestCase):
         self.assertTrue(r['safe'])
         hp,mana=p['hp'],p['mana']
         p['x']=4.5;s.sanctuary('return_sanctuary',{},'exploration',p,r)
-        self.assertEqual((p['x'],p['y']),(2.5,2.5));self.assertEqual((p['hp'],p['mana']),(hp,mana))
+        self.assertEqual((p['x'],p['y']),s.HUB_SPAWN);self.assertEqual((p['hp'],p['mana']),(hp,mana))
 
 
 class CircleTrapAndStyleTests(unittest.TestCase):
@@ -546,4 +546,55 @@ class SprintWardTests(unittest.TestCase):
         s.move_player(r,p,dict(a=0,dx=0,dy=0,guard=True),now+.3)
         self.assertTrue(p['guard'])
         self.assertFalse(p['warding'])
+class CathedralProgressionTests(unittest.TestCase):
+    def test_gate_unlock_and_persistence(self):
+        r=s.new_room();p=s.restore_player(r,'gate-test',s.new_player({},'gate-test'))
+        r['players']={'gate-test':p}
+        self.assertTrue(s.in_hub(r))
+        self.assertEqual((p['x'],p['y']),s.HUB_SPAWN)
+        self.assertEqual(len(s.gateways(r)),1)
+        self.assertRaises(ValueError,s.enter_gate,r,p,2)
+        self.assertRaises(ValueError,s.enter_gate,r,p,1)
+        gate=s.gateways(r)[0];p.update(x=gate['x']-1,y=gate['y'],a=0)
+        s.enter_gate(r,p,1)
+        self.assertFalse(r['safe'])
+        self.assertFalse(s.in_hub(r))
+        self.assertEqual(r['theme'],'Crypt of Embers')
+        first_map=r['map']
+        self.assertTrue(any(e['kind']=='Cinder Husk' for e in r['enemies']))
+        r['enemies']=[]
+        s.update(r,time.monotonic(),.05)
+        self.assertTrue(r['safe'])
+        self.assertFalse(s.in_hub(r))
+        s.sanctuary('return_sanctuary',{},'gate-test',p,r)
+        self.assertTrue(s.in_hub(r))
+        gates=s.gateways(r)
+        self.assertEqual([g['available'] for g in gates],[False,True])
+        s.checkpoint('GATE-TEST',r);s.db.commit()
+        restored=s.new_room('GATE-TEST')
+        self.assertEqual(s.gateways(restored),gates)
+        p.update(x=gates[1]['x']-1,y=gates[1]['y'],a=0)
+        s.enter_gate(r,p,2)
+        self.assertEqual(r['floor'],2)
+        self.assertEqual(r['theme'],'Glacial Catacombs')
+        self.assertNotEqual(first_map,r['map'])
+        self.assertTrue(any(e['kind']=='Rimebound Guardian' for e in r['enemies']))
+
+    def test_regions_connected_and_enemy_phases(self):
+        maps=[]
+        for theme in s.THEMES:
+            grid=s.dungeon(123,3,theme);maps.append(tuple(grid))
+            self.assertEqual(len(s.distance_map({'map':grid},2.5,2.5)),sum(row.count('.') for row in grid))
+        self.assertEqual(len(set(maps)),len(s.THEMES))
+        now=time.monotonic();r=s.new_room();r.update(safe=False,hub=False,wave=1)
+        p=s.new_player({'ancestry':'Human'},'motion');r['players']={'motion':p}
+        e=dict(id=1,x=3.4,y=2.5,a=0,hp=100,maxhp=100,kind='Skeleton',windup=0,next=0,learn={})
+        r['enemies']=[e]
+        s.update(r,now,.05)
+        self.assertEqual(e['animation'],'windup')
+        s.update(r,now+.7,.05)
+        self.assertEqual(e['animation'],'strike')
+        s.update(r,now+1,.05)
+        self.assertEqual(e['animation'],'recovery')
+
 if __name__=='__main__':unittest.main()

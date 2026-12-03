@@ -83,13 +83,13 @@ setInterval(async()=>{
  if(!blocked)a+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.11;
  let f=blocked?0:Math.max(-1,Math.min(1,(keys.KeyW?1:0)-(keys.KeyS?1:0)+(padState?.forward||0)));
  let s=blocked?0:Math.max(-1,Math.min(1,(keys.KeyD?1:0)-(keys.KeyA?1:0)+(padState?.strafe||0)));
- const previousSeed=state.seed;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!blocked&&!!(keys.ShiftRight||mouseGuard||padState?.guard),sprint:!blocked&&!!(keys.ShiftLeft||padState?.sprint)});
+ const previousSeed=state.seed,previousHub=state.hub;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!blocked&&!!(keys.ShiftRight||mouseGuard||padState?.guard),sprint:!blocked&&!!(keys.ShiftLeft||padState?.sprint)});
  if(!blocked&&(keys.Space||mouseHeld||padState?.attack)&&!state.me.strike&&state.me.last<=state.me.seen){
    const focus=['Staff','Scepter'].includes(state.me.weapon.kind);
    const action=padState?.attack&&!keys.Space&&!mouseHeld&&focus&&!state.safe?'spell':'attack';
    if(!pending.some(x=>x.action===action))queue(action);
  }
- let act=pending.shift();if(act)state=await api(act.action,act.extra);if(state.seed!==previousSeed||act?.action==='return_sanctuary')a=state.me.a;if(act?.action==='select_spell')loadEditor();
+ let act=pending.shift();if(act)state=await api(act.action,act.extra);if(state.seed!==previousSeed||state.hub!==previousHub||act?.action==='return_sanctuary')a=state.me.a;if(act?.action==='select_spell')loadEditor();
  updateUI();minimap();try{AetherAudio.tick(state,a,AetherRenderer.makeProps(state))}catch{};if(performance.now()>errorUntil){$('error').textContent='';$('gameError').textContent='';$('quickError').textContent=''}
  }catch(e){$('error').textContent=e.message;$('gameError').textContent=e.message;$('quickError').textContent=e.message;errorUntil=performance.now()+4500}
  finally{busy=false}
@@ -98,7 +98,11 @@ const classes=['Warrior','Berserker','Paladin','Rogue','Ranger','Wizard','Sorcer
 let selected=null,flash=0,uiKey='',lastEvent=0,flashType='attack',portraitKey='';
 function queue(action,extra={}){
  if(action==='interact'&&state){
-   const p=state.me,trap=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<1.7&&Math.abs(Math.atan2(Math.sin(Math.atan2(t.y-p.y,t.x-p.x)-a),Math.cos(Math.atan2(t.y-p.y,t.x-p.x)-a)))<.85);
+   const p=state.me,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(Math.atan2(Math.sin(Math.atan2(e.y-p.y,e.x-p.x)-a),Math.cos(Math.atan2(e.y-p.y,e.x-p.x)-a)))<.9;
+   const gate=(state.gateways||[]).find(e=>e.available&&near(e));
+   if(gate){queue('enter_gate',{floor:gate.floor});return}
+   if(!state.hub&&state.safe&&near({x:2.5,y:2.5})){queue('return_sanctuary');return}
+   const trap=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<1.7&&Math.abs(Math.atan2(Math.sin(Math.atan2(t.y-p.y,t.x-p.x)-a),Math.cos(Math.atan2(t.y-p.y,t.x-p.x)-a)))<.85);
    if(trap)action='disarm_trap';
  }
   if(action==='interact'&&state?.safe){
@@ -263,11 +267,11 @@ function updateUI(){
  syncRunes();syncStyle();previewRecipe();refreshComponents();$('grimoire').textContent=Object.entries(p.grimoire).map(([slot,spell])=>slot+' · '+spell.runes.join('+')+' '+spell.form).join(' | ')||'No saved spell slots';$('attackFeedback').textContent=p.attack_feedback||'';
  const cooldown=(at)=>Math.max(0,Math.ceil(at-p.seen));
  $('powerStatus').textContent='Q '+powers[p.cls]+(cooldown(p.power_at)?' ('+cooldown(p.power_at)+'s)':' · Ready')+(p.secondary?' | E '+powers[p.secondary]+(cooldown(p.secondary_at)?' ('+cooldown(p.secondary_at)+'s)':' · Ready'):'')+' | H Potions '+p.potions+' | J Greater '+p.greater_potions+' | X Pebbles '+p.stones;
- $('themeDescription').textContent=state.theme_description||'';
- $('status').textContent='Floor '+state.floor+' · '+state.theme+' | Wave '+state.wave+' | '+state.status+' | '+state.enemies.length+' remaining | '+(state.others.length+1)+' adventurers';
+ $('themeDescription').textContent=state.hub?'Cathedral sanctuary · golden gate markers indicate the next expedition':state.theme_description||'';
+ $('status').textContent=(state.hub?'Cathedral sanctuary':'Floor '+state.floor+' · '+state.theme)+' | Wave '+state.wave+' | '+state.status+' | '+state.enemies.length+' remaining | '+(state.others.length+1)+' adventurers';
  $('meters').innerHTML=[['HP',p.hp,p.maxhp,''],['Mana',p.mana,p.maxmana,'mana'],['Stamina',p.stamina,100,'stamina']].map(([n,v,m,cls])=>n+' '+Math.floor(v)+' / '+m+'<div class="meter '+cls+'"><i style="width:'+Math.max(0,Math.min(100,v/m*100))+'%"></i></div>').join('');
  $('notice').textContent=p.notice;
- $('playStatus').textContent='Floor '+state.floor+' · Wave '+state.wave+' · '+state.enemies.length+' remaining · '+p.notice;
+ $('playStatus').textContent=(state.hub?'Cathedral':'Floor '+state.floor)+' · Wave '+state.wave+' · '+state.enemies.length+' remaining · '+p.notice;
  $('playFeedback').textContent=(p.sprinting?'Sprinting · ':p.warding?'Ward · ':'')+(p.attack_feedback||'')+' · '+powers[p.cls]+(cooldown(p.power_at)?' '+cooldown(p.power_at)+'s':' ready');
  if(!$('quickMenu').hidden)renderQuick();
  $('safe').style.display=state.safe?'block':'none';
@@ -290,7 +294,7 @@ function visibleOnMap(map,p,x,y){
 }
 function minimap(){
  const m=$('minimap'),g=m.getContext('2d'),p=state.me,map=state.map;
- const key=$('room').value+':'+state.seed+':'+state.generator_version;
+ const key=$('room').value+':'+(state.hub?'cathedral':state.seed+':'+state.generator_version);
  if(key!==discoveryKey){
    discoveryKey=key;discovered=new Set();
    try{for(const tile of JSON.parse(localStorage.getItem('aetherMap:'+key)||'[]'))discovered.add(tile)}catch{}
@@ -309,6 +313,7 @@ function minimap(){
    g.fillStyle=map[y][x]==='#'?'#51483e':'#39323a';g.fillRect(ox+x*s,oy+y*s,s+.25,s+.25);
  }
  function marker(x,y,color){g.fillStyle=color;g.fillRect(ox+x*s-1.5,oy+y*s-1.5,3,3)}
+ for(const gate of state.gateways||[])marker(gate.x,gate.y,gate.available?'#eac76c':'#72675a');
  for(const e of state.enemies)if(Math.hypot(e.x-p.x,e.y-p.y)<5&&visibleOnMap(map,p,e.x,e.y))marker(e.x,e.y,'#b94442');
  for(const trap of state.traps||[])if(trap.state==='armed'&&discovered.has(Math.floor(trap.y)*cols+Math.floor(trap.x)))marker(trap.x,trap.y,'#af71eb');
  for(const chest of state.chests||[])if(discovered.has(Math.floor(chest.y)*cols+Math.floor(chest.x)))marker(chest.x,chest.y,chest.state==='closed'?'#bca15b':'#6f6250');
@@ -443,8 +448,8 @@ function renderQuick(){
    }
  }else{
    if(state.safe){
-     addQuickRow(p.ready?'Cancel ready':'Ready / depart',()=>quickAction('start'));
-     addQuickRow('Return to sanctuary',()=>quickAction('return_sanctuary'));
+     addQuickRow(p.ready?'Cancel ready':'Ready / enter next gate',()=>quickAction('start'));
+     addQuickRow('Return to Cathedral',()=>quickAction('return_sanctuary'));
      addQuickRow('Restore health and resources',()=>quickAction('heal'));
      addQuickRow('Deposit carried gold',()=>quickAction('deposit'));
      addQuickRow('Withdraw 5 gold',()=>quickAction('withdraw'));

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1 alpha — Cathedral and dungeon progression
+- Separate cathedral sanctuary with pointed arches, textured stone, stained glass, nave carpet, furnishings and real gateway interaction.
+- Unlock the next region on each dungeon clearance, preserve cleared gates and active expedition checkpoints.
+- Version 3 themed connected maps, distinct ceiling heights, new materials and region-specific decor. Eight previously authored regional enemy sprites are integrated as basic melee variants.
+- Enemy windup/strike/recovery/walk states; true skeleton pose frames, mimic poses and timed directional sprite motion for other enemies.
+- 35 gameplay tests and controller mapping tests passed.
+
 ## 0.7 alpha — December 3, 2026
 - Procedural WebAudio footsteps with class/armor-dependent weight, nearby torch crackle, dripping water, combat cues and mute/volume settings.
 - Magical rune hazards with server-authoritative proximity effects, pebble activation, rogue disarming and arcane dispelling. Trap states and remaining pebbles persist through checkpoints.

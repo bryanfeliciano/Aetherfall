@@ -54,10 +54,12 @@ def legacy_dungeon(seed):
         for x in range(1,5): grid[y][x]='.'
     return [''.join(row) for row in grid]
 
-def dungeon(seed,version=2):
+def dungeon(seed,version=2,theme=None):
     """Connected room-and-corridor map; version one preserves older saves."""
     if version==1:
         return legacy_dungeon(seed)
+    if version==3:
+        return themed_dungeon(seed,theme)
     if version!=2:
         raise ValueError('Unknown dungeon generator version')
     rng=random.Random(seed)
@@ -106,6 +108,62 @@ def dungeon(seed,version=2):
         x,y=rng.randrange(1,width-1),rng.randrange(1,height-1)
         if grid[y][x]=='#' and sum(grid[y+dy][x+dx]=='.' for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))==1:
             carve(x,y)
+    return [''.join(row) for row in grid]
+
+def sanctuary_map():
+    # Long central nave, paired pillars, side aisles and seven gate alcoves.
+    width,height=25,19
+    grid=[['#']*width for _ in range(height)]
+    for y in range(1,height-1):
+        for x in range(1,width-1):
+            grid[y][x]='.'
+    for x in (7,12,17):
+        for y in (5,13):
+            grid[y][x]='#'
+    for x in (4,9,14,19):
+        for y in (1,17):
+            grid[y][x]='#'
+    return [''.join(row) for row in grid]
+
+def themed_dungeon(seed,theme):
+    """Connected layouts with a distinct room arrangement for each region."""
+    rng=random.Random(seed)
+    width,height=31,23
+    grid=[['#']*width for _ in range(height)]
+    layouts={
+        'Crypt of Embers':[(1,1,7,6),(12,2,7,5),(23,2,6,7),(3,13,7,7),(13,12,7,8),(23,14,6,7)],
+        'Glacial Catacombs':[(1,1,6,6),(10,2,6,5),(20,2,9,6),(2,12,5,9),(10,14,6,6),(20,12,9,9)],
+        'Scholastic Undercroft':[(1,1,7,6),(10,1,8,7),(20,1,10,8),(1,13,8,8),(11,12,8,9),(21,13,9,8)],
+        'Serpent Cistern':[(1,1,7,6),(11,3,8,7),(22,2,7,7),(2,14,7,6),(11,13,8,8),(22,14,7,6)],
+        'Veiled Archive':[(1,1,7,6),(12,1,7,7),(23,1,7,6),(2,14,6,7),(11,11,10,10),(23,14,7,7)],
+        'Silver Ossuary':[(1,1,7,6),(11,2,6,7),(21,2,8,5),(2,14,7,7),(12,13,6,8),(22,13,7,8)],
+        'Obsidian Halls':[(1,1,7,6),(10,2,8,8),(21,2,9,8),(2,12,8,9),(12,13,7,8),(22,13,7,8)],
+    }
+    rooms=layouts.get(theme,layouts['Crypt of Embers'])
+    def carve(x,y):
+        if 0<x<width-1 and 0<y<height-1:grid[y][x]='.'
+    centers=[]
+    for x,y,w,h in rooms:
+        for yy in range(y,y+h):
+            for xx in range(x,x+w):carve(xx,yy)
+        centers.append((x+w//2,y+h//2))
+    # Connect the nave of rooms with themed corridor widths and loop geometry.
+    edges=[(0,1),(1,2),(0,3),(3,4),(4,5),(2,5),(1,4)]
+    corridor=2 if theme in ('Scholastic Undercroft','Serpent Cistern','Veiled Archive') else 1
+    for i,j in edges:
+        x,y=centers[i];xx,yy=centers[j]
+        for a in range(min(x,xx),max(x,xx)+1):
+            for offset in range(corridor):carve(a,y+offset)
+        for b in range(min(y,yy),max(y,yy)+1):
+            for offset in range(corridor):carve(xx+offset,b)
+    # Interior columns leave room centers and corridor routes navigable.
+    if theme in ('Serpent Cistern','Veiled Archive','Obsidian Halls'):
+        for x,y,w,h in rooms[1:]:
+            for px,py in ((x+1,y+1),(x+w-2,y+h-2)):
+                grid[py][px]='#'
+    for _ in range(15):
+        x,y=rng.randrange(1,width-1),rng.randrange(1,height-1)
+        if grid[y][x]=='#' and sum(grid[y+dy][x+dx]=='.' for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))==1:carve(x,y)
     return [''.join(row) for row in grid]
 
 def item(cls, material='Iron', kind=None):

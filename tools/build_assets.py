@@ -81,6 +81,20 @@ for filename,subjects in [
 ]:
     atlas('view_'+subjects[0].lower(),[(f'{subjects[i//4]}Pose:{i%4}',img)
           for i,img in enumerate(cells(expansion/filename,4,2))],(208,240),4,False)
+regional=[]
+for filename,names in [
+    ('cinder_rime_directions.png',('Cinder Husk','Rimebound Guardian')),
+    ('undercroft_directions.png',('Inkbound Familiar','Failed Conjuration')),
+    ('cistern_directions.png',('Jade Serpent','Drowned Custodian')),
+    ('archive_directions.png',('Hourglass Revenant','Silent Archivist')),
+]:
+    for i,img in enumerate(cells(expansion/filename,4,2)):
+        regional.append((f'{names[i//4]}:cardinal:{i%4}',img))
+atlas('regional_enemies',regional,(96,112),8)
+motion=['Walk1','Walk2','Walk3','Walk4','Ready','Windup','Strike','Recovery']
+atlas('skeleton_motion',[(f'SkeletonMotion:{name}',im) for name,im in zip(motion,cells(expansion/'skeleton_motion.png',4,2))],(112,128),4)
+door_names=['DoorClosed','DoorOpen','PortcullisClosed','PortcullisOpen','ArcaneDoorClosed','ArcaneDoorOpen','Lever','PuzzleLock','RuneInactive','RuneArmed','RuneBurst','RuneSpent']
+atlas('doors',list(zip(door_names,cells(expansion/'doors_and_runes.png',4,3))),(128,160),4)
 atlas('view_magic',[(f'MagicPose:{i}',img) for i,img in enumerate(cells(K2/'first_person_magic.png',4,2))],(220,220),4,False)
 classes=['Warrior','Berserker','Paladin','Rogue','Ranger','Wizard','Sorcerer','Warlock','Cleric','Necromancer','Summoner','Druid','Monk','Spellsword']
 atlas('classes',list(zip(classes,cells(K2/'class_silhouettes.png',7,2))),(88,112),7)
@@ -94,7 +108,7 @@ atlas('portraits',portraits,(88,100),7)
 atlas('gear',[(key,img) for key,img in zip(['Helm','Sallet','Breastplate','Pauldrons','Gauntlets','Greaves','Shield','Cape','Belt','Tabard','Backpack','Trim'],cells(K1/'modular_equipment.png',6,2))],(80,88),6)
 region_props=['Bookcase','PotionCabinet','Cauldron','StudyDesk','SerpentStatue','SerpentTorch','CisternFountain','SerpentUrn','ArcaneDoor','Orrery','OrbPedestal','CrystalArchive']
 atlas('region_props',list(zip(region_props,cells(ROOT/'art_sources'/'regions'/'props.png',4,3))),(112,112),4)
-texture=Image.new('RGB',(256,256))
+texture=Image.new('RGB',(256,384))
 for i,img in enumerate(cells(K1/'dungeon_materials.png',4,2)):
     # Crop borders and use a uniformly sized texture tile.
     img=img.crop((3,3,img.width-3,img.height-3)).resize((64,64),Image.Resampling.NEAREST)
@@ -102,6 +116,50 @@ for i,img in enumerate(cells(K1/'dungeon_materials.png',4,2)):
 for i,img in enumerate(cells(ROOT/'art_sources'/'regions'/'textures.png',3,2)):
     img=img.crop((3,3,img.width-3,img.height-3)).resize((64,64),Image.Resampling.NEAREST)
     texture.paste(img,(i%3*64,(2+i//3)*64))
+# Hand-painted pixel-style cathedral surfaces: ivory ashlar, heraldic carpet,
+# ribbed ceiling and stained glass. Deterministic build, no runtime downloads.
+from PIL import ImageDraw
+import random
+rng=random.Random(308)
+stone=texture.crop((128,0,192,64)).convert('RGB')
+stone=stone.point(lambda v:min(255,int(v*.95+42)))
+carpet=Image.new('RGB',(64,64),(58,24,37));g=ImageDraw.Draw(carpet)
+g.rectangle((5,5,58,58),outline=(172,121,63),width=2);g.rectangle((9,9,54,54),outline=(102,63,42))
+g.polygon([(32,12),(50,32),(32,52),(14,32)],outline=(184,126,67));g.polygon([(32,23),(41,32),(32,41),(23,32)],fill=(105,46,47))
+ceiling=Image.new('RGB',(64,64),(47,44,53));g=ImageDraw.Draw(ceiling)
+for a in (0,32,63):g.line((a,0,32,32,a,63),fill=(105,98,91),width=3)
+glass=Image.new('RGB',(64,64),(83,77,71));g=ImageDraw.Draw(glass)
+g.polygon([(8,60),(8,20),(32,2),(55,20),(55,60)],fill=(22,26,42),outline=(211,188,143),width=2)
+for x in range(12,54,10):
+    for y in range(18,59,10):
+        if y<24 and abs(x-32)>15:continue
+        g.rectangle((x,y,x+8,y+8),fill=rng.choice([(54,121,161),(138,48,63),(196,155,65),(80,75,155)]))
+g.line((32,4,32,59),fill=(38,35,44),width=2)
+for i,tile in enumerate((stone,carpet,ceiling,glass)):texture.paste(tile,(i*64,256))
+# Stronger region-specific material palettes, visible from the first room.
+from PIL import ImageOps
+icewall=ImageOps.colorize(ImageOps.grayscale(texture.crop((64,0,128,64))),black=(19,36,58),white=(175,225,240))
+icefloor=ImageOps.colorize(ImageOps.grayscale(texture.crop((64,64,128,128))),black=(23,45,72),white=(166,212,227))
+wood=texture.crop((128,64,192,128))
+lava=ImageOps.colorize(ImageOps.grayscale(texture.crop((192,0,256,64))),black=(18,10,23),white=(128,60,38))
+g=ImageDraw.Draw(lava)
+for start in (12,40):
+    g.line([(start,0),(start+5,18),(start-4,41),(start+3,63)],fill=(172,74,31),width=1)
+for i,tile in enumerate((icewall,icefloor,wood,lava)):texture.paste(tile,(i*64,320))
+
 texture.save(OUT/'textures.png',optimize=True)
+# Transparent pointed nave arch with stonework on both columns, anchored at floor.
+arch=Image.new('RGBA',(192,168));mask=Image.new('L',arch.size,0);g=ImageDraw.Draw(mask)
+outer=[(4,167),(4,70),(16,42),(44,20),(96,0),(148,20),(176,42),(188,70),(188,167)]
+inner=[(22,168),(22,77),(33,54),(56,32),(96,17),(136,32),(159,54),(170,77),(170,168)]
+g.polygon(outer,fill=255);g.polygon(inner,fill=0)
+masonry=Image.new('RGB',arch.size)
+for y in range(0,168,64):
+    for x in range(0,192,64):masonry.paste(stone,(x,y))
+arch=masonry.convert('RGBA');arch.putalpha(mask)
+g=ImageDraw.Draw(arch);g.line([(5,167),(5,70),(17,42),(45,20),(96,1),(147,20),(175,42),(187,70),(187,167)],fill=(205,194,174,255),width=2)
+g.line([(21,167),(21,77),(32,54),(56,32),(96,17),(136,32),(160,54),(171,77),(171,167)],fill=(92,82,73,255),width=2)
+arch.save(OUT/'cathedral_arch.png',optimize=True);manifest['CathedralArch']=['cathedral_arch',0,0,192,168]
+
 (OUT/'manifest.js').write_text('window.AETHER_ASSETS='+json.dumps(manifest,separators=(',',':'))+';\n')
 print(len(manifest),'sprite cells;',sum(f.stat().st_size for f in OUT.iterdir()),'bytes')

@@ -6,19 +6,20 @@
    const img=new Image();images[name]=img;img.onload=resolve;img.onerror=resolve;
    img.src='assets/'+name+'.png';
  })));
- const texCanvas=document.createElement('canvas');texCanvas.width=256;texCanvas.height=256;
+ const texCanvas=document.createElement('canvas');texCanvas.width=256;texCanvas.height=384;
  let texPixels=null;
- loaded.then(()=>{if(images.textures.naturalWidth){const g=texCanvas.getContext('2d',{willReadFrequently:true});g.drawImage(images.textures,0,0);texPixels=g.getImageData(0,0,256,256).data}});
+ loaded.then(()=>{if(images.textures.naturalWidth){const g=texCanvas.getContext('2d',{willReadFrequently:true});g.drawImage(images.textures,0,0);texPixels=g.getImageData(0,0,256,384).data}});
  const REGIONS={
-   'Crypt of Embers':{wall:0,floor:4,ceil:7,glow:'rgba(255,142,46,.19)',decor:['Barrels','Torch','Crate','Brazier']},
-   'Glacial Catacombs':{wall:1,floor:5,ceil:1,glow:'rgba(103,170,238,.17)',decor:['Torch','Barrels','Altar','Brazier']},
-   'Silver Ossuary':{wall:2,floor:4,ceil:2,glow:'rgba(255,184,95,.16)',decor:['Torch','Barrels','Crate','Brazier']},
-   'Obsidian Halls':{wall:3,floor:5,ceil:3,glow:'rgba(166,88,230,.18)',decor:['Torch','Brazier','Altar','Crate']},
-   'Scholastic Undercroft':{wall:8,floor:12,ceil:8,glow:'rgba(172,150,91,.19)',decor:['Bookcase','PotionCabinet','Cauldron','StudyDesk','Torch']},
-   'Serpent Cistern':{wall:9,floor:13,ceil:9,glow:'rgba(58,216,169,.22)',decor:['SerpentStatue','SerpentTorch','CisternFountain','SerpentUrn']},
-   'Veiled Archive':{wall:10,floor:14,ceil:10,glow:'rgba(125,108,238,.22)',decor:['ArcaneDoor','Orrery','OrbPedestal','CrystalArchive','Torch']}
+   'Cathedral':{height:2.8,wall:16,floor:17,ceil:18,glow:'rgba(244,207,128,.25)',decor:[]},
+   'Crypt of Embers':{height:1.25,wall:0,floor:4,ceil:7,glow:'rgba(255,142,46,.19)',decor:['Barrels','Torch','Crate','Brazier']},
+   'Glacial Catacombs':{height:1.4,wall:20,floor:21,ceil:20,glow:'rgba(103,170,238,.26)',decor:['CrystalArchive','OrbPedestal','SerpentTorch','Altar']},
+   'Silver Ossuary':{height:1.35,wall:2,floor:4,ceil:2,glow:'rgba(255,184,95,.16)',decor:['Torch','Barrels','Crate','Brazier']},
+   'Obsidian Halls':{height:1.9,wall:3,floor:23,ceil:3,glow:'rgba(166,88,230,.18)',decor:['Torch','Brazier','Altar','Crate']},
+   'Scholastic Undercroft':{height:1.7,wall:8,floor:22,ceil:8,glow:'rgba(172,150,91,.19)',decor:['Bookcase','PotionCabinet','Cauldron','StudyDesk','Torch']},
+   'Serpent Cistern':{height:2.1,wall:9,floor:13,ceil:9,glow:'rgba(58,216,169,.22)',decor:['SerpentStatue','SerpentTorch','CisternFountain','SerpentUrn']},
+   'Veiled Archive':{height:2.2,wall:10,floor:14,ceil:10,glow:'rgba(125,108,238,.22)',decor:['ArcaneDoor','Orrery','OrbPedestal','CrystalArchive','Torch']}
  };
- const regionFor=state=>REGIONS[state.theme]||REGIONS['Crypt of Embers'];
+ const regionFor=state=>REGIONS[state.hub?'Cathedral':state.theme]||REGIONS['Crypt of Embers'];
  const PALETTES={Ash:['#8a857e','#9e8054'],Crimson:['#98282d','#ddbd72'],Azure:['#243d82','#d1a74e'],Verdant:['#365c35','#bc9452'],Ivory:['#eee3c8','#555b66'],'Silver Ward':['#69252a','#c9ced6'],'Golden Court':['#76262c','#d7b05a'],'Black Iron':['#35343b','#777780'],'Forest Watch':['#344c2e','#ab8652']};
  function asset(id){const rect=atlas[id];if(!rect||!images[rect[0]]?.naturalWidth)return null;return {img:images[rect[0]],x:rect[1],y:rect[2],w:rect[3],h:rect[4]}}
  function drawAsset(g,id,x,y,w,h){const a=asset(id);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h);return !!a}
@@ -79,17 +80,32 @@
  const wrap=n=>((n%64)+64)%64;
  const angle=(x)=>Math.atan2(Math.sin(x),Math.cos(x));
  function makeProps(state){
-   let key=state.seed+':'+state.safe+':'+state.theme;if(key===worldKey)return worldProps;worldKey=key;worldProps=[];
-   if(state.safe){
-     for(const [kind,x,y,size,station] of [['Forge',4.18,1.4,.85,'Crafting station'],['Anvil',3.6,1.35,.55,'Crafting station'],['AlchemyBench',4.15,3.48,.8,'Crafting station'],['Altar',4.5,2.5,1.05,'Sanctuary'],['RuneLectern',1.45,1.5,.7,'Spellbook'],['MerchantTable',1.45,3.48,.7,'Aether Exchange']]){
-       if(state.map[Math.floor(y)]?.[Math.floor(x)]==='.')worldProps.push({kind,x,y,size,station});
+   let key=state.seed+':'+state.hub+':'+state.safe+':'+state.floor+':'+state.cleared+':'+state.theme;if(key===worldKey)return worldProps;worldKey=key;worldProps=[];
+   if(state.hub){
+     for(const [kind,x,y,size,station] of [['Forge',3,4,.9,'Crafting station'],['Anvil',4,4,.6,'Crafting station'],['AlchemyBench',3,14,.9,'Crafting station'],['Altar',20.5,9.5,2.5,'Sanctuary'],['RuneLectern',5,15,.95,'Spellbook'],['MerchantTable',8,16,.9,'Aether Exchange'],['Bookcase',18,16,1.5,'Spellbook'],['Bookcase',20,16,1.5,'Spellbook'],['Brazier',8,8,.85],['Brazier',8,11,.85],['Brazier',16,8,.85],['Brazier',16,11,.85]]){
+       worldProps.push({kind,x,y,size,station});
      }
+     for(const x of [7,12,17])worldProps.push({kind:'CathedralArch',x,y:9.5,size:2.65});
+     for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+(gate.available?' · OPEN':' · CLEARED'),gate:true});
+     return worldProps;
    }
+   if(state.safe&&state.wave>0)worldProps.push({kind:'ArcaneDoorOpen',x:2.5,y:2.5,size:1.5,title:'Return to Cathedral',returnGate:true});
+   const entranceProps={
+     'Crypt of Embers':['Brazier','Barrels'],
+     'Glacial Catacombs':['CrystalArchive','OrbPedestal'],
+     'Scholastic Undercroft':['Bookcase','PotionCabinet'],
+     'Serpent Cistern':['SerpentStatue','CisternFountain'],
+     'Veiled Archive':['Orrery','CrystalArchive'],
+     'Silver Ossuary':['Altar','Torch'],
+     'Obsidian Halls':['Brazier','OrbPedestal']
+   };
+   const entrance=entranceProps[state.theme]||entranceProps['Crypt of Embers'];
+   for(let i=0;i<2;i++){const x=5.5,y=i?4.8:1.35;if(state.map[Math.floor(y)]?.[Math.floor(x)]==='.')worldProps.push({kind:entrance[i],x,y,size:1.05})}
    // Deterministically decorate some walkable cells adjacent to a wall.
    for(let y=1;y<state.map.length-1;y++)for(let x=1;x<state.map[y].length-1;x++){
      if(state.map[y][x]!=='.'||(x<5&&y<4))continue;
      let hash=(Math.imul(x+state.seed,2654435761)^Math.imul(y,2246822519))>>>0;
-     if(hash%11!==0)continue;
+     if(hash%6!==0)continue;
      const wall=[[1,0],[-1,0],[0,1],[0,-1]].find(([dx,dy])=>state.map[y+dy]?.[x+dx]==='#');
      if(wall){
        const region=regionFor(state),kind=region.decor[(hash>>>8)%region.decor.length];
@@ -104,11 +120,12 @@
    const w=320,h=180,out=plane.data,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,k=Math.tan(.525);
    const floorTile=region.floor,ceilTile=region.ceil;
    for(let y=0;y<h;y++){
-     const lower=y>=h/2,dist=(w*.5/k)*.5/Math.max(1,Math.abs(y+.5-h/2));
+     const lower=y>=h/2,dist=(w*.5/k)*(lower?.5:(region.height||1)-.5)/Math.max(1,Math.abs(y+.5-h/2));
      let wx=p.x+dist*(fx-rx*k),wy=p.y+dist*(fy-ry*k),dx=dist*rx*k*2/w,dy=dist*ry*k*2/w;
-     const tile=lower?floorTile:ceilTile,ox=tile%4*64,oy=Math.floor(tile/4)*64;
+     const tile=lower?floorTile:ceilTile;
      const shade=Math.max(.12,Math.min(lower?.9:.65,1/(1+dist*.17)*(lower?1.05:.75)));
      for(let x=0;x<w;x++){
+       const cell=lower&&region.wall===16&&Math.abs(wy-9.5)>1.6?2:tile,ox=cell%4*64,oy=Math.floor(cell/4)*64;
        const sx=wrap(Math.floor(wx*64)),sy=wrap(Math.floor(wy*64)),src=((oy+sy)*256+ox+sx)*4,i=(y*w+x)*4;
        out[i]=texPixels[src]*shade;out[i+1]=texPixels[src+1]*shade;out[i+2]=texPixels[src+2]*shade;out[i+3]=255;wx+=dx;wy+=dy;
      }
@@ -127,14 +144,15 @@
      let nx=(dx<0?p.x-mx:mx+1-p.x)*tx,ny=(dy<0?p.y-my:my+1-p.y)*ty,d=0,side=0;
      for(let k=0;k<64;k++){if(nx<ny){d=nx;nx+=tx;mx+=sx;side=0}else{d=ny;ny+=ty;my+=sy;side=1}if(state.map[my]?.[mx]!=='.')break}
      d=Math.max(.05,d);z[x]=z[x+1]=d;
-     let h=scale/d,top=H/2-h/2,hit=side===0?p.y+dy*d:p.x+dx*d,u=wrap(Math.floor(hit*64));
-     if(tex?.naturalWidth)g.drawImage(tex,wallTile%4*64+u,Math.floor(wallTile/4)*64,1,64,x,top,2,h);
+     let h=scale*(region.height||1)/d,top=H/2-scale*((region.height||1)-.5)/d,hit=side===0?p.y+dy*d:p.x+dx*d,u=wrap(Math.floor(hit*64));
+     const tile=state.hub&&(mx===0||mx===24||my===0||my===18)&&((side===0?my:mx)%3===1)?19:wallTile;
+     if(tex?.naturalWidth)g.drawImage(tex,tile%4*64+u,Math.floor(tile/4)*64,1,64,x,top,2,h);
      else {g.fillStyle='#706149';g.fillRect(x,top,2,h)}
      let shade=Math.max(.1,1/(1+d*.15));if(side)shade*=.82;
      g.fillStyle='rgba(8,7,12,'+(1-shade)+')';g.fillRect(x,top,2,h);
    }
    // Cheap screen-space torch bloom, clipped by wall depth, at low opacity.
-   for(const torch of props.filter(e=>['Torch','SerpentTorch','Forge','Altar','Cauldron','OrbPedestal'].includes(e.kind))){
+   for(const torch of props.filter(e=>['Torch','SerpentTorch','Forge','Altar','Cauldron','OrbPedestal','ArcaneDoorOpen','Brazier'].includes(e.kind))){
      const d=(torch.x-p.x)*fx+(torch.y-p.y)*fy,side=(torch.x-p.x)*rx+(torch.y-p.y)*ry;
      if(d<.25||d>8)continue;const x=W/2+side/d*scale;
      if(x<0||x>=W||d>z[Math.floor(x)]+.12)continue;
@@ -152,18 +170,26 @@
    ].map(e=>({...e,depth:(e.x-p.x)*fx+(e.y-p.y)*fy,lateral:(e.x-p.x)*rx+(e.y-p.y)*ry})).sort((a,b)=>b.depth-a.depth);
    for(const e of things){
      if(e.depth<=.09||Math.abs(e.lateral/e.depth)>1.5)continue;
-     let sprite;
+     let sprite,motion=e.animation||'idle',progress=Math.max(0,Math.min(1,(p.seen-(e.animation_at||p.seen))/Math.max(.01,(e.animation_until||p.seen)-(e.animation_at||p.seen))));
+     if(e.type==='enemy'&&e.windup)motion='windup';
      if(e.type==='prop'||e.type==='trap')sprite=asset(e.kind);
-     else if(e.kind==='Mimic')sprite=asset('Mimic:'+(e.reveal_until>p.seen?3:e.windup?5:4));
+     else if(e.kind==='Mimic')sprite=asset('Mimic:'+(e.reveal_until>p.seen?3:motion==='strike'?6:motion==='windup'?5:4));
      else{
        const toward=Math.atan2(p.y-e.y,p.x-e.x),dir=((Math.round(angle(e.a-toward)/(Math.PI/4))%8)+8)%8;
        const isPaloma=e.ancestry?.split(' / ')[0]==='Paloma';
        const base=isPaloma?(e.armor?.style==='Cloth'?'PalomaCloth':'PalomaPlate'):(e.armor?.style==='Royal Plate'?'RoyalPlate':e.armor?.style==='Cloth'?'adventurer':'ally');
-       sprite=e.kind==='ally'?ally(base+':'+dir,e.armor):asset(e.kind+':'+dir);
+       sprite=e.kind==='ally'?ally(base+':'+dir,e.armor):asset(e.kind+':'+dir)||asset(e.kind+':cardinal:'+(Math.round(dir/2)%4));
+       if(e.kind==='Skeleton'&&[0,1,7].includes(dir)){
+         const pose=motion==='windup'?'Windup':motion==='strike'?'Strike':motion==='recovery'?'Recovery':motion==='walk'?'Walk'+(1+Math.floor((p.seen-(e.animation_at||p.seen))*8)%4):'Ready';
+         sprite=asset('SkeletonMotion:'+pose)||sprite;
+       }
      }
      if(!sprite)continue;
-     const h=Math.min(H*2,scale*e.size/e.depth),w=h*sprite.w/sprite.h,center=W/2+e.lateral/e.depth*scale;
+     const swing=e.type==='enemy'?(motion==='strike'?Math.sin(progress*Math.PI)*.20+.12:motion==='windup'?-.10*Math.sin(progress*Math.PI*.5):0):0;
+     const bob=e.type==='enemy'&&motion==='walk'?Math.sin(p.seen*15)*.035:0;
+     const h=Math.min(H*3,scale*e.size/e.depth)*(1+swing+bob),w=h*sprite.w/sprite.h,center=W/2+e.lateral/e.depth*scale+(motion==='windup'?-h*.07:motion==='strike'?h*.11:0);
      const left=center-w/2,base=H/2+scale*.5/e.depth-(e.kind.includes('Torch')?h*.75:0),top=base-h;
+
      for(let x=Math.max(0,Math.ceil(left/2)*2);x<Math.min(W,left+w);x+=2){
        if(e.depth>=z[x])continue;
        const u=Math.max(0,Math.min(sprite.w-1,Math.floor((x-left)/w*sprite.w)));
@@ -175,6 +201,18 @@
        g.fillStyle='#281c20';g.fillRect(cx-17,top-8,34,4);
        g.fillStyle=e.windup?'#e9b651':'#b34b44';g.fillRect(cx-17,top-8,34*Math.max(0,e.hp/e.maxhp),4);
        if(e.windup){g.fillStyle='#f6ce7c';g.fillText('!',cx-3,top-11)}
+       if(motion==='windup'&&e.kind!=='Skeleton'&&e.kind!=='Mimic'){
+         g.save();g.strokeStyle='rgba(245,193,100,.55)';g.lineWidth=2;
+         g.beginPath();g.arc(cx,top+h*.45,h*.22,Math.PI,Math.PI*(1+Math.max(.12,progress)));g.stroke();g.restore();
+       }
+       if(motion==='strike'){
+         g.save();g.strokeStyle='rgba(233,210,173,.75)';g.lineWidth=2;
+         g.beginPath();g.arc(cx,top+h*.53,h*.35,Math.PI*(1.15+progress*.6),Math.PI*(1.75+progress*.6));g.stroke();g.restore();
+       }
+     }
+     if(e.title&&cx>=0&&cx<W&&e.depth<z[cx]&&e.depth<12){
+       g.font='11px Georgia';g.textAlign='center';g.fillStyle=e.available?'#f5d388':'#c1b69d';g.fillText(e.title,cx,Math.max(18,top-5));g.textAlign='start';
+
      }
    }
    const gear=p.weapon, kind=gear.kind==='Scepter'?'Staff':gear.kind;
@@ -208,6 +246,8 @@
    if(!cast&&p.ward_until>p.seen){g.strokeStyle='rgba(216,189,100,.35)';g.lineWidth=3;g.strokeRect(4,4,W-8,H-8)}
    g.fillStyle='#e8d8b0';g.fillRect(W/2-5,H/2,10,1);g.fillRect(W/2,H/2-5,1,11);
    hud(g,state,inputMode);
+   const gate=props.find(e=>(e.gate&&e.available||e.returnGate)&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.9);
+   if(gate){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#f2d094';g.fillText((inputMode==='controller'?'↑':'G')+' · '+(gate.returnGate?'Return to Cathedral':'Enter '+gate.theme),W/2,H*.72);g.textAlign='start'}
    const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);
    const rune=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<5&&Math.abs(angle(Math.atan2(t.y-p.y,t.x-p.x)-a))<.65);
    if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText(inputMode==='controller'?'Rune hazard · ↑ disarm/dispel · LS throw pebble':'Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}

@@ -1,17 +1,17 @@
-# Alpha 0.7 verification
+# Alpha 0.7.1 verification
 
 Date: December 3, 2026. Linux development workspace. The same Python and JavaScript sources are shipped to Windows. No changes to user save data were made during testing.
 
 | Verification | Result |
 |---|---|
-| Python gameplay simulation and HTTP integration suite | PASS — 33 test methods |
+| Python gameplay simulation and HTTP integration suite | PASS — 35 test methods |
 | Controller mapping, analog dead zones, edge/hold behavior and Y gestures | PASS — synthetic Node Gamepad API |
 | Python compilation and JavaScript syntax | PASS |
 | Release ZIP extraction and integrity check | PASS |
-| Server startup and HTTP client static asset delivery from extracted ZIP | PASS — 19 PNG sheets, 254 sprite entries and all client scripts |
-| Sprite atlas rectangle bounds | PASS — 254 entries across 18 atlases, excluding texture sheet |
-| Upgrade from original Alpha 0.6.3 ZIP | PASS — actual old server created a Wizard and active expedition, moved and deposited gold; copied SQLite using backup API; new server retained account token, bank, class, weapon identity, map and wave, added a dagger and favorites, and accepted ward, swap and attack |
-| Native Canvas2D renderer — ward and short sword | PASS — averaged 8.01 ms and 9.16 ms per frame respectively across five frames at 640×360, development hardware only |
+| Server startup and HTTP client static asset delivery from extracted ZIP | PASS — runtime PNG sheets and client scripts and all client scripts |
+| Sprite atlas rectangle bounds | PASS — 307 runtime sprite entries |
+| Previous release migration (Alpha 0.7 baseline) | PASS — active checkpoint and legacy generator migration tested by Python suite |
+| Native Canvas2D renderer — cathedral, skeleton strike and glacial dungeon | PASS — averaged roughly 9–11 ms per frame across five frames at 640×360, development hardware only |
 | Live browser/Fullscreen test | BLOCKED — installed Chromium launcher points to a missing /usr/lib/chromium/chromium executable |
 | Physical Xbox controller, live WebAudio, Windows launcher, LAN/VPN and low-end hardware | PENDING — require target environment |
 

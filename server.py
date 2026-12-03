@@ -31,8 +31,13 @@ def persist(t,p):
     prune_favorites(p)
     fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot')
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
+HUB_MAP=sanctuary_map()
+HUB_SPAWN=(2.5,9.5)
+def in_hub(r): return r.get('safe',False) and r.get('hub',False)
+def world_map(r): return HUB_MAP if in_hub(r) else r['map']
 def walk(r,x,y):
-    return math.isfinite(x) and math.isfinite(y) and 0<=x<len(r['map'][0]) and 0<=y<len(r['map']) and r['map'][int(y)][int(x)]=='.'
+    grid=world_map(r)
+    return math.isfinite(x) and math.isfinite(y) and 0<=x<len(grid[0]) and 0<=y<len(grid) and grid[int(y)][int(x)]=='.'
 def clear(r,x,y):
     return all(walk(r,x+dx,y+dy) for dx,dy in [(-.16,-.16),(.16,-.16),(-.16,.16),(.16,.16)])
 def sight(r,x,y,xx,yy):
@@ -41,9 +46,16 @@ def sight(r,x,y,xx,yy):
     return all(walk(r,x+(xx-x)*i/n,y+(yy-y)*i/n) for i in range(n+1))
 def active(r):
     return [p for p in r['players'].values() if time.monotonic()-p['seen']<25 and p['hp']>0]
-ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests','generator_version','traps')
+ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests','generator_version','traps','hub')
 RUNTIME_FIELDS=('name','x','y','a','hp','mana','stamina','stones')
 THEMES=('Crypt of Embers','Glacial Catacombs','Scholastic Undercroft','Serpent Cistern','Veiled Archive','Silver Ossuary','Obsidian Halls')
+REGIONAL_ENEMIES={
+    'Crypt of Embers':('Cinder Husk',),
+    'Glacial Catacombs':('Rimebound Guardian',),
+    'Scholastic Undercroft':('Inkbound Familiar','Failed Conjuration'),
+    'Serpent Cistern':('Jade Serpent','Drowned Custodian'),
+    'Veiled Archive':('Hourglass Revenant','Silent Archivist'),
+}
 THEME_DESCRIPTIONS={
     'Crypt of Embers':'Warm sandstone, forgotten tombs and orange torchlight.',
     'Glacial Catacombs':'Cold slate, frost and ancient spectral guardians.',
@@ -56,15 +68,18 @@ THEME_DESCRIPTIONS={
 
 def new_room(code=None):
     seed=rng.randrange(2**31)
-    r=dict(seed=seed,map=dungeon(seed,2),generator_version=2,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[])
+    r=dict(seed=seed,map=dungeon(seed,3,THEMES[0]),generator_version=3,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[])
     if code:
         row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
         if row:
             stored=json.loads(row[0]);r.update(stored)
             r['generator_version']=stored.get('generator_version',1)
-            r['map']=dungeon(r['seed'],r['generator_version'])
+            r['hub']=stored.get('hub',bool(stored.get('safe') and (stored.get('wave',0)==0 or stored.get('wipe'))))
+            if r['hub'] and 'hub' not in stored:
+                for slot in r['resume_slots'].values():slot.update(x=HUB_SPAWN[0],y=HUB_SPAWN[1],a=0)
+            r['map']=dungeon(r['seed'],r['generator_version'],r['theme'])
             for e in r['enemies']:
-                e.update(windup=0,next=0)
+                e.update(windup=0,next=0,animation='idle',animation_at=0,animation_until=0)
                 for key in ('burn_until','burn_next','burn_owner','slow_until','reveal_until'): e.pop(key,None)
             r['status']='Expedition restored' if not r['safe'] else r['status']
     return r
@@ -83,16 +98,17 @@ def restore_player(r,t,p):
     if slot:
         p.update(slot)
         p.setdefault('stones',3)
-        if not clear(r,p['x'],p['y']): p['x'],p['y']=2.5,2.5
+        if not clear(r,p['x'],p['y']): p['x'],p['y']=HUB_SPAWN if in_hub(r) else (2.5,2.5)
         p['hp']=max(0,min(p['maxhp'],p['hp']))
         p['mana']=max(0,min(p['maxmana'],p['mana']))
         p['stamina']=max(0,min(100,p['stamina']))
         p['notice']='Expedition resumed'
+    elif in_hub(r): p['x'],p['y']=HUB_SPAWN
     return p
 
 def advance_floor(r):
-    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=2;r['map']=dungeon(r['seed'],2)
-    r['theme']=THEMES[(r['floor']-1)%len(THEMES)]
+    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=3
+    r['theme']=THEMES[(r['floor']-1)%len(THEMES)];r['map']=dungeon(r['seed'],3,r['theme'])
     r.pop('navigation',None)
     for p in r['players'].values(): p.update(x=2.5,y=2.5,a=0)
     for slot in r['resume_slots'].values(): slot.update(x=2.5,y=2.5,a=0)
@@ -124,7 +140,9 @@ def new_player(q,t):
              strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8),stones=3,style_index=0,style_last=0)
     return p
 def spawn(r):
-    if r['cleared'] and r['cleared']%3==0 and r['floor']<=r['cleared']//3: advance_floor(r)
+    if r['wave'] and r['cleared']>=r['wave']: advance_floor(r)
+    r['hub']=False
+    for p in r['players'].values():p.update(x=2.5,y=2.5,a=0)
     r['wave']+=1; r['safe']=False; r['wipe']=False
     party=active(r)
     origin=distance_map(r,2.5,2.5)
@@ -153,6 +171,8 @@ def spawn(r):
     cells=[cell for cell in cells if cell not in occupied]
     for i,(x,y) in enumerate(cells[:count]):
         kind='Warden' if r['wave']%3==0 and i==0 else ('Archer' if r['wave']>=2 and i%4==2 else 'Sentinel' if r['wave']>=4 and i%4==3 else 'Stalker' if i%3==1 else 'Skeleton')
+        region_enemies=REGIONAL_ENEMIES.get(r['theme'],())
+        if kind=='Stalker' and region_enemies:kind=region_enemies[i%len(region_enemies)]
         hp=22+r['wave']*6+(65 if kind=='Warden' else 20 if kind=='Sentinel' else 0)
         r['enemies'].append(dict(id=i,x=x,y=y,a=0,hp=hp,maxhp=hp,kind=kind,windup=0,next=0,learn={},frame=0))
     # Eligible fallen adventurers can appear as spectral opponents.
@@ -172,7 +192,7 @@ def spawn(r):
     r['status']='Survive the wave in '+r['theme']
     for p in party: p['ready']=False;p['stones']=3
 def interact_chest(r,t,p):
-    if r['wave']==0 or r['wipe'] or p['hp']<=0: raise ValueError('Explore the dungeon to open a chest')
+    if in_hub(r) or r['wave']==0 or r['wipe'] or p['hp']<=0: raise ValueError('Explore the dungeon to open a chest')
     candidates=[]
     for chest in r['chests']:
         if chest['state']!='closed': continue
@@ -185,7 +205,7 @@ def interact_chest(r,t,p):
     chest=min(candidates,key=lambda pair:pair[0])[1]
     if chest['mimic']:
         chest['state']='revealed'
-        r['safe']=False;r['status']='Mimic awakened — defeat it before departing'
+        r['hub']=False;r['safe']=False;r['status']='Mimic awakened — defeat it before departing'
         for hero in r['players'].values(): hero['ready']=False
         hp=55+r['wave']*9
         r['enemies'].append(dict(id=max((e['id'] for e in r['enemies']),default=-1)+1,
@@ -347,7 +367,7 @@ def death(t,p,r):
     p['circle_open']=False;p['circle_rank']=1;p['circle_uses']=0;p['grimoire']=starter_grimoire();p['runes']=['Flame'];p['spell_form']='Bolt';p['spell_modifier']='None'
     persist(t,p)
 def update(r,now,dt):
-    if not r['wipe']:
+    if not r['wipe'] and not in_hub(r):
         for trap in r['traps']:
             if trap['state']=='armed' and any(math.hypot(hero['x']-trap['x'],hero['y']-trap['y'])<.48 for hero in active(r)):
                 detonate_trap(r,trap)
@@ -385,7 +405,8 @@ def update(r,now,dt):
         if any(p['hp']>0 for p in r['players'].values()) or any(slot['hp']>0 for slot in r['resume_slots'].values()):
             r['status']='Expedition paused — waiting for adventurers'
             return
-        r['safe']=True;r['wipe']=True;r['enemies']=[];r['status']='Expedition ended. Restore and begin again.'
+        r['safe']=True;r['hub']=True;r['wipe']=True;r['enemies']=[];r['status']='Expedition ended. Restore and begin again.'
+        for p in r['players'].values():p.update(x=HUB_SPAWN[0],y=HUB_SPAWN[1],a=0)
         for p in r['players'].values(): p['queued_attack']=False;p['strike']=None
         return
     if not r['enemies']:
@@ -398,7 +419,7 @@ def update(r,now,dt):
                         hero['circle_open']=True;hero['circle_rank']=circle_rank(hero['circle_uses']);changed=True
                     if not hero['training_open']:hero['training_open']=True;changed=True
                     if changed:hero['notice']='Spell inscription and style training unlocked';persist(token,hero)
-        r['safe']=True;r['cleared']=r['wave'];r['resume_slots'].clear();r['status']='Sanctuary secured'
+        r['safe']=True;r['hub']=False;r['cleared']=r['wave'];r['resume_slots'].clear();r['status']='Dungeon cleared — return to the cathedral for the next gate'
         for p in r['players'].values(): p['queued_attack']=False;p['strike']=None
         for p in party: p['hp']=min(p['maxhp'],p['hp']+25)
         return
@@ -420,6 +441,7 @@ def update(r,now,dt):
         if e.get('reveal_until',0)>now: continue
         if e.get('slow_until',0)>now and e.get('next',0)>now: continue
         if e['windup'] and now>=e['windup']:
+            e.update(animation='strike',animation_at=now,animation_until=now+.24)
             e['windup']=0;e['next']=now+(.65 if raging else 1.2)
             if d<reach and sight(r,e['x'],e['y'],p['x'],p['y']):
                 parry=p['guard'] and now-p['guard_at']<.65
@@ -446,7 +468,12 @@ def update(r,now,dt):
                     if not party: break
         elif not e['windup']:
             if d<reach-.2 and sight(r,e['x'],e['y'],p['x'],p['y']):
-                if now>=e['next']: e['windup']=now+(.45 if raging else .85 if e['kind']=='Archer' else .65)
+                if now>=e['next']:
+                    e['a']=math.atan2(p['y']-e['y'],p['x']-e['x'])
+                    e['windup']=now+(.45 if raging else .85 if e['kind']=='Archer' else .65)
+                    e.update(animation='windup',animation_at=now,animation_until=e['windup'])
+                elif e.get('animation_until',0)<=now:
+                    e.update(animation='recovery',animation_at=now,animation_until=e['next'])
             else:
                 key=(int(p['x']),int(p['y']))
                 if key not in maps: maps[key]=distance_map(r,*key)
@@ -455,8 +482,10 @@ def update(r,now,dt):
                 else:
                     nx,ny=min([(ex,ey),(ex+1,ey),(ex-1,ey),(ex,ey+1),(ex,ey-1)],key=lambda xy:dm.get(xy,999))
                     tx,ty=nx+.5,ny+.5
+                if e.get('animation')=='strike' and e.get('animation_until',0)>now:continue
+                e.update(animation='walk',animation_at=e.get('animation_at',now) if e.get('animation')=='walk' else now,animation_until=now+.15)
                 dx,dy=tx-e['x'],ty-e['y'];l=max(.01,math.hypot(dx,dy))
-                e['a']=math.atan2(dy,dx);step=min(l,dt*(1.25 if e['kind']=='Stalker' else .9)*(.35 if e.get('slow_until',0)>now else 1))
+                e['a']=math.atan2(dy,dx);step=min(l,dt*(1.25 if e['kind'] in ('Stalker','Inkbound Familiar','Jade Serpent') else .9)*(.35 if e.get('slow_until',0)>now else 1))
                 nx,ny=e['x']+dx/l*step,e['y']+dy/l*step
                 if clear(r,nx,e['y']): e['x']=nx
                 if clear(r,e['x'],ny): e['y']=ny
@@ -630,17 +659,39 @@ def activate_favorite(p,key,now,safe):
         equip_item(p,next(i for i in p['items'] if i['id']==key))
     finish_weapon_swap(p,now,safe)
 
+GATE_POSITIONS=((8.5,7.5),(10.5,3.5),(15.5,3.5),(20.5,6.5),(20.5,12.5),(15.5,15.5),(6.5,12.5))
+def gateways(r):
+    if not in_hub(r): return []
+    next_floor=r['floor']+int(r['wave']>0 and r['cleared']>=r['wave'])
+    first=max(1,next_floor-len(GATE_POSITIONS)+1)
+    return [dict(floor=floor,theme=THEMES[(floor-1)%len(THEMES)],x=x,y=y,available=floor==next_floor)
+            for floor,(x,y) in zip(range(first,next_floor+1),GATE_POSITIONS)]
+
+def enter_gate(r,p,floor):
+    gate=next((g for g in gateways(r) if g['floor']==floor and g['available']),None)
+    if not gate or p['hp']<=0:raise ValueError('That gate is not available')
+    dx,dy=gate['x']-p['x'],gate['y']-p['y']
+    if math.hypot(dx,dy)>2.2 or abs((math.atan2(dy,dx)-p['a']+math.pi)%(2*math.pi)-math.pi)>.9:
+        raise ValueError('Face the unlocked gateway')
+    p['ready']=True
+    p['notice']='Ready at '+gate['theme']
+    if all(hero['ready'] for hero in active(r)):spawn(r)
+
 def sanctuary(action,q,t,p,r):
-    if action=='start':
+    if action=='enter_gate': enter_gate(r,p,q.get('floor'))
+    elif action=='start':
         if p['hp']<=0: raise ValueError('Restore first')
         p['ready']=not p['ready']
         if all(v['ready'] for v in active(r)): spawn(r)
     elif action=='return_sanctuary':
-        p.update(x=2.5,y=2.5,a=0);p['notice']='Returned to sanctuary'
+        r['hub']=True
+        for hero in r['players'].values():hero.update(x=HUB_SPAWN[0],y=HUB_SPAWN[1],a=0,ready=False,notice='Returned to the cathedral')
+        r['status']='Cathedral sanctuary — next gate revealed'
     elif action=='heal':
         if p['hp']>0 and p['gold']<5: raise ValueError('Need 5 gold')
         if p['hp']>0: p['gold']-=5
-        p.update(hp=p['maxhp'],mana=p['maxmana'],stamina=100,x=2.5,y=2.5)
+        x,y=HUB_SPAWN if in_hub(r) else (2.5,2.5)
+        p.update(hp=p['maxhp'],mana=p['maxmana'],stamina=100,x=x,y=y)
     elif action=='deposit': save(t,bank(t)+p['gold']);p['gold']=0
     elif action=='withdraw':
         if bank(t)<5: raise ValueError('Need 5 bank gold')
@@ -839,7 +890,7 @@ def combat_action(action,p,r,now):
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
 def snapshot(r,t,p):
-    return dict(map=r['map'],seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(map=world_map(r),hub=in_hub(r),gateways=gateways(r),seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],

@@ -10,7 +10,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Solo/co-op readiness, movement, wave progression | T | HTTP tests; live UI pending |
 | Timed attacks, parry, wipe | T | Simulation and attack-after-power regression tests |
 | Adaptive Warden boss | T | Repeated-signature resistance and rage phase |
-| Mythic bosses and regional enemies | O | Manticore, Hydra, Lich, elemental Dragon and eight regional enemies have preserved designs/art; runtime integration pending |
+| Mythic bosses and regional enemies | P | Eight regional directional sprites and basic melee variants integrated; special abilities and four mythic encounters pending |
 | Classes, multidiscipline and progression | P | 14 class powers, stat sets, secondary power and class loot; deeper skill trees and feats pending |
 | Modular equipment and EP | P | Structured gear, appearance and material upgrades |
 | Inventory, pack, bag | T | Capacity test |
@@ -18,13 +18,13 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Martial customization | P | Combat stance cycling, techniques and mastery; freeform transitions pending |
 | Smithing/metallurgy/enchanting/alchemy | P | Named resources, profession levels, armor/weapon targets, potions and research; full experimentation pending |
 | Cooperative professions | P | Specialist order escrow and fulfillment with matching profession; shared chest pending |
-| Sanctuary and merchants | T | Basic transactions |
+| Sanctuary and merchants | T | Cathedral hub, connected layout, physical gates, progression, transactions |
 | Bank and profile persistence | T | Restart test |
 | Aether Exchange | T | Escrow purchase and repeat rejection |
 | Community Armory/Library | I | Publish and browse |
 | Echoes and equipment recovery | P | Encounter and one-time record recovery; encounter UI not verified |
 | Descendants and relic | P | Inherited ancestry, talents, lineage, judgment and preserved relic identity |
-| Gothic first-person sprite rendering | P | Integrated optimized directional art, texture raycast, HUD, pose sprites; full walk/attack frames and overlays pending |
+| Gothic first-person sprite rendering | P | Integrated optimized directional art, texture raycast, HUD, pose sprites; skeleton motion frames and synchronized general enemy attack phases; dedicated pose sheets for other enemies and overlays pending |
 | Actual browser, Windows, LAN, VPN tests | P | User verified earlier 0.6 build; newer controls require live browser and gamepad test |
 | Fullscreen game interface | I | Viewport, overlays, panels and minimap; browser smoke blocked by missing Chromium executable |
 | Xbox-compatible controller support | P | Synthetic input tests pass; standard mapping, sensitivity, dead zone and navigation implemented; hardware test and rebinding pending |
