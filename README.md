@@ -1,8 +1,47 @@
-# Aetherfall — prototype 0.1
-Windows: install Python 3.11+ from https://www.python.org/downloads/ (enable PATH). Extract the entire ZIP, double-click Start_Server.bat, open http://localhost:8080 in Chrome or Edge. No pip packages needed. Keep the terminal open. Stop with Ctrl+C.
+# Aetherfall — browser alpha 0.2
 
-Friends on same LAN: run ipconfig on host, share http://HOST_IPV4:8080 and same room code. Allow Python through Windows Firewall on private networks only. For remote friends use a private Tailscale network and host's Tailscale IP. Do not port-forward or expose publicly: prototype authentication is only a browser-held random token and room code, HTTP is unencrypted. Use different browser profiles to test multiple players locally. Maximum four per room. New room code starts a fresh run; bank persists per browser token in save.db. Back up save.db with server stopped. Clearing browser storage loses access to bank. No account recovery.
+A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
-Controls: WASD, arrow keys or mouse look (click canvas), Space/left click melee, F spell, Shift guard. Start wave at sanctuary; clear enemies to return to sanctuary. Sell loot, heal, deposit or withdraw gold. All dead: use a new room code. Rejoin existing room with same browser token. 
+## Windows
 
-Implemented: fixed raycast dungeon, placeholder pixel sprites, server-controlled movement/combat, waves, basic class loot, 12-item inventory, sanctuary transactions, SQLite bank, shared rooms. Not implemented: procedural maps, bosses, directional animation, actual class abilities, crafting, spell editor, echoes, marketplace, archives, relics, advanced authentication, reconnect cleanup, production security. Enemies have simple pursuit and can get stuck around walls. HTTP polling rather than WebSockets; Python/JS temporary vertical slice, not final Rust/Bevy architecture. DESIGN.md preserves previous plan; artificing remains deferred. No licensed heraldry assets included. 
+1. Extract the entire ZIP into a writable folder.
+2. Install Python 3.11 or newer from https://www.python.org/downloads/ if needed. Include the Windows Python launcher.
+3. Double-click Setup.bat. It checks Python and requires no package downloads.
+4. Double-click Start_Server.bat and keep the terminal open.
+5. Open http://localhost:8080 in Chrome, Edge or Firefox.
+6. Choose a name, private room code and class. Enter the dungeon, click Ready / depart and explore the crypt.
+7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
+
+## Private multiplayer
+
+- LAN: use Start_Private_Multiplayer.bat on the host. Run ipconfig and find the host's private IPv4 address. Friends open http://HOST_IP:8080 and enter the same room code. Allow Python through the private Windows firewall profile if prompted. Each player should use a separate browser profile or device.
+- Remote private networking: install and configure a trusted private VPN such as Tailscale on the host and friends' devices. Use the host's VPN IP in the URL above. Limit network access to invited friends. HTTP traffic is unencrypted at the application layer. Do not forward port 8080 to the public internet. The included server is intended for trusted private play and does not have production authentication.
+- All active living players must ready up together. Join during a sanctuary. The room supports four players. Departing players become inactive after 25 seconds and are removed after a sanctuary timeout. Rejoin using the same browser and room code to resume while the server is running.
+- On restart, personal progress, gear and bank survive. The expedition map and wave do not. Use a different room code for a new expedition after the prior room times out.
+
+## Controls and systems
+
+WASD moves. Left and right arrows turn, or click the view for pointer lock. Left click while locked or Space strikes, F casts the inscribed rune combination, Shift guards. Time guard onset just before an enemy attack to parry. Escape releases the mouse. Use the minimap to locate enemies. Every third wave features a Warden that adapts to repeatedly used techniques/spells.
+
+Between waves, use the sanctuary buttons and expandable panels. Restore health, bank carried gold, withdraw in sets of five, select inventory items to equip/sell/list/archive. Kills grant class-specific weapons or armor, XP, materials, gold and weapon EP. Materials improve metallurgy, enchantment, storage and restoration. Select profession for a matching crafting discount. At level three choose a second class. Combine up to three elemental runes, choose a stance/technique and customize equipment appearance. Buy escrowed gear with banked gold in the Aether Exchange. Publish learned spell configurations to the community Library. Death loses carried gold and inventory, records an echo, and generates a descendant; the initial relic is reserved and may awaken through experience. Restore after death for free.
+
+## Troubleshooting
+
+- 'py' missing: reinstall Python with the launcher enabled. Alternatively open a terminal in the extracted folder and run python server.py.
+- Port occupied: close other game processes or run py -3 server.py --port 8081 and open http://localhost:8081.
+- Friends cannot connect: verify the host used the private multiplayer launcher, check private firewall/VPN permissions, private IP and port.
+- Room full: wait for disconnected members to time out in sanctuary.
+- Bank appears empty: use the same browser profile and URL origin. Local storage contains the account token. Keep that data private and do not clear it. There is no password recovery.
+- Server shutdown: stop with Ctrl+C before copying save.db. Back up the browser profile and database. Delete the database only if intentionally starting all characters from scratch.
+- Slow client: close other tabs and lower system display scaling or window size. The renderer is capped at approximately 30 FPS with a 640x360 internal canvas.
+- Browser error: open Developer Tools Console and report the exact message and server terminal output.
+
+## Developer commands
+
+Linux/macOS: python3 server.py. Windows: py -3 server.py.
+Tests: python -m unittest -v test_game test_simulation
+Syntax: python -m py_compile server.py rules.py and node --check web/game.js (Node optional for development only).
+Configuration: --host, --port and AETHER_DB environment variable.
+SQLite schema is initialized automatically at startup; no database or credentials are shipped.
+
+See DEVELOPMENT.md, CHANGELOG.md, CHECKLIST.md, DESIGN.md and HANDOFF.md. This is an incremental alpha with simplified systems; consult the checklist for unfinished mechanics and verification status.

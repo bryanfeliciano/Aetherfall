@@ -1,0 +1,27 @@
+# Development log and technical decisions
+
+## Baseline
+Extracted the complete 0.1 ZIP, retained the original and committed its contents to a local Git baseline. Python byte compilation and Node syntax checks passed. Started original server and joined with two distinct HTTP clients, confirmed both observed wave 1. Existing art reference preserved in concept/.
+
+## Architecture
+Retain Python standard-library HTTP server, SQLite and JavaScript Canvas. Existing code had a demonstrably functioning shared-room vertical slice, and a WASM rewrite would delay gameplay and introduce a toolchain. No external runtime dependencies. Server owns movement, combat, loot, currency, item ownership and market escrow. Polling at roughly 15 Hz remains acceptable for development; server tick 20 Hz. DDA raycasting replaces linear ray marching, with a fixed canvas and ~30 FPS budget, cached directional pixel sprites, and navigation maps cached per occupied target cell. The benchmark below is preliminary. Reconsider WebSockets, interpolation and Rust/WASM after profiling on target hardware.
+
+## Verification
+- Baseline Python and JS syntax and two-client HTTP shared wave: passed.
+- Updated Python byte compilation and Node syntax: passed.
+- Four automated test methods: passed. Includes connectivity of 20 generated layouts, bounded rune validation, two independent clients, readiness, movement, restart persistence, class loot, EP gain, crafting, capacity, cosmetics, single marketplace purchase and repeat-purchase rejection, death/descendants, echo recovery once, boss resistance, parry and party wipe.
+- Simulation microbenchmark: 200 update calls, four players, wave 11, 0.046 seconds in the Linux execution environment. Artificial tight loop, no rendering/network benchmark and no real-time latency/FPS claim.
+- Browser test attempted through Playwright and system Chromium. Installed launcher failed because /usr/lib/chromium/chromium was absent. No actual browser gameplay verified in this environment. Syntax checks do not establish that every interaction renders correctly.
+- Windows, LAN and VPN tests pending; setup scripts provided but not executed on Windows.
+
+## Remaining work / resume point
+Begin with real browser solo and 4-player gameplay testing; check performance using a low-end machine and the Dell G15. Continue with interpolation/reconnect and persistent expedition checkpoints, account recovery and private invitation controls; improve combat feel and class kits, eight-direction art and weapon-specific animations. Replace simplified rune sequence with typed graph/drawing editor, add bounded martial transitions and school mastery, expand profession recipes and contribution permissions, then deepen lineage/relic judgment and echo behavior. Test all through UI and add atomic crash/retry tests before wider play. Keep the standalone specification untouched. Artificing is deliberately deferred.
+
+## Known limitations
+- Private bearer-token account persistence; no password/credential recovery or transport encryption. Room code is a shared secret. No public deployment.
+- Room state is in memory. No reconnect replay, expedition checkpoint, explicit idempotent request IDs, or migration framework beyond initial schema.
+- Raycast dungeon uses a tile grid. Sprite silhouettes, two-frame directional variants and cosmetic palette layers are procedural placeholders; no production atlas or full weapon-specific animations.
+- Basic progression and class affinities share many actions. Enemy Warden resistance is signature-based; echo behavior is generic. No full boss replication, complex AI or full class-specific ability trees yet.
+- Crafting is simplified, uses generic materials and NPC-equivalent access. No shared crafting chest, detailed material component conservation, alchemy experiments or player-generated recipe graphs.
+- Relic awakening is level/EP-based and reforging transfers accumulated EP once; deeper judgment and fully equipped relic identity need further work.
+- Test suite checks selected transactions and simulation paths; concurrent purchases, durable profile consistency after crashes and live browser rendering need further tests.
