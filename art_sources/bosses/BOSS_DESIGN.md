@@ -38,3 +38,12 @@ The generated source sheets are original dark fantasy interpretations of classic
 | Void | Dark purple crystals, dim anomalous lighting | Void magic and temporary perception effects |
 
 The player learns the dragon's element from clues before reaching the hoard. The above variants are provisional; deeper individual attacks and countermeasure balance will be refined during implementation.
+
+## Dragon scales and magical equipment
+Dragon scales carry unusually high magical saturation and excellent responsiveness to channelled energy. They are a rare, exceptionally strong post-boss crafting ingredient for weapons, armor and spell-channeling equipment such as staffs, scepters and enchanted focuses.
+
+- Weapon components made with scales support unusually strong enchantments and element-specific magical effects.
+- Armor incorporates scale plates or scale-reinforced components, providing high protection and affinity toward the source dragon's element.
+- Channeling implements use scales to increase magical capacity, improve spell stability and potentially reduce casting cost or recovery time.
+- Preserve elemental provenance (Flame, Frost, Storm, Venom, Radiance or Void), rarity, item identity and creator attribution. A scale of one element may behave differently from a scale of another.
+- Dragon scale rewards must be server-authoritative and finite per encounter. Crafting requires appropriate profession skill and materials; full balance, recipes, visual overlays and boss loot integration remain pending.

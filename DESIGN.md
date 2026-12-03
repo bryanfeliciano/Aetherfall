@@ -237,3 +237,5 @@ Custom martial training starts with two move slots, expanding to three and four 
 
 ## Mythic boss expansion — unreleased art checkpoint
 Four new original boss families are specified: Manticore, Hydra, Lich, and elemental Dragon. Detailed encounter requirements, source atlas inventory, animation notes and the dragon hoard concept are preserved in art_sources/bosses/BOSS_DESIGN.md. Their procedural arenas and mechanics remain future implementation work.
+
+Dragon scales are a premier magical equipment material due to their exceptional magical saturation and responsiveness. Element-specific scales can be incorporated into high-tier weapons, armor and spell-channeling implements, affecting enchantment capacity, protection, elemental affinity, spell stability and efficiency. Preserve their source element and provenance. See art_sources/bosses/BOSS_DESIGN.md for the full requirement.

@@ -80,3 +80,5 @@ Martial sequences apply move profiles to actual accepted melee attacks; 2/3/4 sl
 
 ## Mythic boss art checkpoint
 Created four direction/pose reference sheets plus a boss lineup, Manticore-specific attack states, modular Hydra heads, Lich phylactery/throne props, six elemental Dragon variant concepts, dragon hoard props and an environment preview. Stored original source files and cell manifest under art_sources/bosses. User specified Manticore flybys/stinger/bite grabs/claws, independent Hydra head timing/direction and elimination, Lich gem prerequisite and elemental/necromantic magic, and dungeon hints for each Dragon element. Recorded as requirements. No runtime boss mechanics or game release generated.
+
+Dragon-scale crafting requirement recorded: rare elemental boss loot for exceptional weapons, armor and magical channeling implements. Implementation is dependent on the planned Dragon encounter and expanded metallurgy/enchanting systems.
