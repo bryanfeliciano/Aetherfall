@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased development
+- Versioned 31x23 procedural maps with six varied chambers, connected corridors, loops and alcoves. Existing version-one checkpoints retain their original layouts.
+- Better-spaced chest locations and initial encounter positions.
+- Locally remembered exploration minimap, player heading, and discovered chest markers.
+- Post-wave treasure exploration; unopened mimics can re-activate combat without incrementing the wave. Safe return-to-sanctuary action.
+- Three additional original regions: Scholastic Undercroft, Serpent Cistern and Veiled Archive, with distinctive textures, decor and ambient lighting.
+- Twenty automated gameplay tests passing; three region renderer fixtures verified.
+
 ## 0.6.3 alpha
 - Selecting Paloma displays a clear meme-ancestry warning.
 - Paloma receives a 35% penalty to maximum HP/mana, damage, movement speed and resource regeneration, with no compensating racial bonuses. Random new characters exclude Paloma.

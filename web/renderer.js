@@ -6,9 +6,19 @@
    const img=new Image();images[name]=img;img.onload=resolve;img.onerror=resolve;
    img.src='assets/'+name+'.png';
  })));
- const texCanvas=document.createElement('canvas');texCanvas.width=256;texCanvas.height=128;
+ const texCanvas=document.createElement('canvas');texCanvas.width=256;texCanvas.height=256;
  let texPixels=null;
- loaded.then(()=>{if(images.textures.naturalWidth){const g=texCanvas.getContext('2d',{willReadFrequently:true});g.drawImage(images.textures,0,0);texPixels=g.getImageData(0,0,256,128).data}});
+ loaded.then(()=>{if(images.textures.naturalWidth){const g=texCanvas.getContext('2d',{willReadFrequently:true});g.drawImage(images.textures,0,0);texPixels=g.getImageData(0,0,256,256).data}});
+ const REGIONS={
+   'Crypt of Embers':{wall:0,floor:4,ceil:7,glow:'rgba(255,142,46,.19)',decor:['Barrels','Torch','Crate','Brazier']},
+   'Glacial Catacombs':{wall:1,floor:5,ceil:1,glow:'rgba(103,170,238,.17)',decor:['Torch','Barrels','Altar','Brazier']},
+   'Silver Ossuary':{wall:2,floor:4,ceil:2,glow:'rgba(255,184,95,.16)',decor:['Torch','Barrels','Crate','Brazier']},
+   'Obsidian Halls':{wall:3,floor:5,ceil:3,glow:'rgba(166,88,230,.18)',decor:['Torch','Brazier','Altar','Crate']},
+   'Scholastic Undercroft':{wall:8,floor:12,ceil:8,glow:'rgba(172,150,91,.19)',decor:['Bookcase','PotionCabinet','Cauldron','StudyDesk','Torch']},
+   'Serpent Cistern':{wall:9,floor:13,ceil:9,glow:'rgba(58,216,169,.22)',decor:['SerpentStatue','SerpentTorch','CisternFountain','SerpentUrn']},
+   'Veiled Archive':{wall:10,floor:14,ceil:10,glow:'rgba(125,108,238,.22)',decor:['ArcaneDoor','Orrery','OrbPedestal','CrystalArchive','Torch']}
+ };
+ const regionFor=state=>REGIONS[state.theme]||REGIONS['Crypt of Embers'];
  const PALETTES={Ash:['#8a857e','#9e8054'],Crimson:['#98282d','#ddbd72'],Azure:['#243d82','#d1a74e'],Verdant:['#365c35','#bc9452'],Ivory:['#eee3c8','#555b66'],'Silver Ward':['#69252a','#c9ced6'],'Golden Court':['#76262c','#d7b05a'],'Black Iron':['#35343b','#777780'],'Forest Watch':['#344c2e','#ab8652']};
  function asset(id){const rect=atlas[id];if(!rect||!images[rect[0]]?.naturalWidth)return null;return {img:images[rect[0]],x:rect[1],y:rect[2],w:rect[3],h:rect[4]}}
  function drawAsset(g,id,x,y,w,h){const a=asset(id);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h);return !!a}
@@ -59,7 +69,7 @@
  const wrap=n=>((n%64)+64)%64;
  const angle=(x)=>Math.atan2(Math.sin(x),Math.cos(x));
  function makeProps(state){
-   let key=state.seed+':'+state.safe;if(key===worldKey)return worldProps;worldKey=key;worldProps=[];
+   let key=state.seed+':'+state.safe+':'+state.theme;if(key===worldKey)return worldProps;worldKey=key;worldProps=[];
    if(state.safe){
      for(const [kind,x,y,size,station] of [['Forge',4.18,1.4,.85,'Crafting station'],['Anvil',3.6,1.35,.55,'Crafting station'],['AlchemyBench',4.15,3.48,.8,'Crafting station'],['Altar',4.5,2.5,1.05,'Sanctuary'],['RuneLectern',1.45,1.5,.7,'Spellbook'],['MerchantTable',1.45,3.48,.7,'Aether Exchange']]){
        if(state.map[Math.floor(y)]?.[Math.floor(x)]==='.')worldProps.push({kind,x,y,size,station});
@@ -69,16 +79,20 @@
    for(let y=1;y<state.map.length-1;y++)for(let x=1;x<state.map[y].length-1;x++){
      if(state.map[y][x]!=='.'||(x<5&&y<4))continue;
      let hash=(Math.imul(x+state.seed,2654435761)^Math.imul(y,2246822519))>>>0;
-     if(hash%13!==0)continue;
+     if(hash%11!==0)continue;
      const wall=[[1,0],[-1,0],[0,1],[0,-1]].find(([dx,dy])=>state.map[y+dy]?.[x+dx]==='#');
-     if(wall)worldProps.push({kind:hash%3===0?'Barrels':'Torch',x:x+.5+wall[0]*.38,y:y+.5+wall[1]*.38,size:hash%3===0?.52:.45,wall:true});
+     if(wall){
+       const region=regionFor(state),kind=region.decor[(hash>>>8)%region.decor.length];
+       const tall=['Bookcase','PotionCabinet','SerpentStatue','ArcaneDoor','CrystalArchive'].includes(kind);
+       worldProps.push({kind,x:x+.5+wall[0]*.38,y:y+.5+wall[1]*.38,size:tall?.85:kind.includes('Torch')?.48:.65,wall:true});
+     }
    }
    return worldProps;
  }
- function floorAndCeiling(g,p,a,floor,W,H){
+ function floorAndCeiling(g,p,a,region,W,H){
    if(!texPixels){g.fillStyle='#25212a';g.fillRect(0,0,W,H/2);g.fillStyle='#39302b';g.fillRect(0,H/2,W,H/2);return}
    const w=320,h=180,out=plane.data,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,k=Math.tan(.525);
-   const floorTile=(floor%2===0?5:4),ceilTile=7;
+   const floorTile=region.floor,ceilTile=region.ceil;
    for(let y=0;y<h;y++){
      const lower=y>=h/2,dist=(w*.5/k)*.5/Math.max(1,Math.abs(y+.5-h/2));
      let wx=p.x+dist*(fx-rx*k),wy=p.y+dist*(fy-ry*k),dx=dist*rx*k*2/w,dy=dist*ry*k*2/w;
@@ -93,8 +107,8 @@
  }
  function draw(g,state,a,elapsed,flashType){
    const W=g.canvas.width,H=g.canvas.height,p=state.me,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,scale=(W/2)/Math.tan(.525),z=new Float32Array(W);
-   g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,state.floor,W,H);
-   const tex=images.textures,wallTile=(state.floor-1)%4;
+   const region=regionFor(state);g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,region,W,H);
+   const tex=images.textures,wallTile=region.wall;
    const props=makeProps(state);
    for(let x=0;x<W;x+=2){
      const camera=(x+.5-W/2)/scale,dx=fx+rx*camera,dy=fy+ry*camera;
@@ -104,19 +118,19 @@
      for(let k=0;k<64;k++){if(nx<ny){d=nx;nx+=tx;mx+=sx;side=0}else{d=ny;ny+=ty;my+=sy;side=1}if(state.map[my]?.[mx]!=='.')break}
      d=Math.max(.05,d);z[x]=z[x+1]=d;
      let h=scale/d,top=H/2-h/2,hit=side===0?p.y+dy*d:p.x+dx*d,u=wrap(Math.floor(hit*64));
-     if(tex?.naturalWidth)g.drawImage(tex,wallTile*64+u,0,1,64,x,top,2,h);
+     if(tex?.naturalWidth)g.drawImage(tex,wallTile%4*64+u,Math.floor(wallTile/4)*64,1,64,x,top,2,h);
      else {g.fillStyle='#706149';g.fillRect(x,top,2,h)}
      let shade=Math.max(.1,1/(1+d*.15));if(side)shade*=.82;
      g.fillStyle='rgba(8,7,12,'+(1-shade)+')';g.fillRect(x,top,2,h);
    }
    // Cheap screen-space torch bloom, clipped by wall depth, at low opacity.
-   for(const torch of props.filter(e=>e.kind==='Torch'||e.kind==='Forge'||e.kind==='Altar')){
+   for(const torch of props.filter(e=>['Torch','SerpentTorch','Forge','Altar','Cauldron','OrbPedestal'].includes(e.kind))){
      const d=(torch.x-p.x)*fx+(torch.y-p.y)*fy,side=(torch.x-p.x)*rx+(torch.y-p.y)*ry;
      if(d<.25||d>8)continue;const x=W/2+side/d*scale;
      if(x<0||x>=W||d>z[Math.floor(x)]+.12)continue;
      const y=H/2-scale*.13/d,rad=Math.min(100,scale*.45/d);
      const glow=g.createRadialGradient(x,y,0,x,y,rad);
-     glow.addColorStop(0,torch.kind==='Altar'?'rgba(70,185,220,.17)':'rgba(255,142,46,.19)');
+     glow.addColorStop(0,torch.kind==='Altar'?'rgba(70,185,220,.17)':region.glow);
      glow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=glow;g.fillRect(x-rad,y-rad,2*rad,2*rad);
    }
    const things=[
@@ -138,7 +152,7 @@
      }
      if(!sprite)continue;
      const h=Math.min(H*2,scale*e.size/e.depth),w=h*sprite.w/sprite.h,center=W/2+e.lateral/e.depth*scale;
-     const left=center-w/2,base=H/2+scale*.5/e.depth-(e.kind==='Torch'?h*.75:0),top=base-h;
+     const left=center-w/2,base=H/2+scale*.5/e.depth-(e.kind.includes('Torch')?h*.75:0),top=base-h;
      for(let x=Math.max(0,Math.ceil(left/2)*2);x<Math.min(W,left+w);x+=2){
        if(e.depth>=z[x])continue;
        const u=Math.max(0,Math.min(sprite.w-1,Math.floor((x-left)/w*sprite.w)));

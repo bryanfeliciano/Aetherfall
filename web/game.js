@@ -30,7 +30,7 @@ setInterval(async()=>{
  let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
  const previousSeed=state.seed;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!!(keys.ShiftLeft||keys.ShiftRight)});
  if((keys.Space||mouseHeld)&&!state.me.strike&&state.me.last<=state.me.seen&&!pending.some(x=>x.action==='attack'))queue('attack');
- let act=pending.shift();if(act)state=await api(act.action,act.extra);if(state.seed!==previousSeed)a=state.me.a;
+ let act=pending.shift();if(act)state=await api(act.action,act.extra);if(state.seed!==previousSeed||act?.action==='return_sanctuary')a=state.me.a;
  updateUI();minimap();if(performance.now()>errorUntil)$('error').textContent='';
  }catch(e){$('error').textContent=e.message;errorUntil=performance.now()+4500}
  finally{busy=false}
@@ -39,6 +39,9 @@ const classes=['Warrior','Berserker','Paladin','Rogue','Ranger','Wizard','Sorcer
 let selected=null,flash=0,uiKey='',lastEvent=0,flashType='attack',portraitKey='';
 function queue(action,extra={}){
  if(action==='interact'&&state?.safe){
+   const hero=state.me;
+   const chest=(state.chests||[]).find(c=>c.state==='closed'&&Math.hypot(c.x-hero.x,c.y-hero.y)<2&&Math.abs(Math.atan2(Math.sin(Math.atan2(c.y-hero.y,c.x-hero.x)-a),Math.cos(Math.atan2(c.y-hero.y,c.x-hero.x)-a)))<.85);
+   if(chest){if(pending.length<8)pending.push({action,extra});return}
    const p=state.me,station=AetherRenderer.makeProps(state).filter(e=>e.station&&Math.hypot(e.x-p.x,e.y-p.y)<2.2).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
    const detail=[...document.querySelectorAll('#safe details')].find(el=>el.querySelector('summary')?.textContent.includes(station?.station||'Crafting station'));
    if(detail){document.exitPointerLock?.();detail.open=true;detail.scrollIntoView({block:'nearest'});}
@@ -97,6 +100,7 @@ function updateUI(){
  syncRunes();previewRecipe();$('grimoire').textContent=Object.entries(p.grimoire).map(([slot,spell])=>slot+' · '+spell.runes.join('+')+' '+spell.form).join(' | ')||'No saved spell slots';$('attackFeedback').textContent=p.attack_feedback||'';
  const cooldown=(at)=>Math.max(0,Math.ceil(at-p.seen));
  $('powerStatus').textContent='Q '+powers[p.cls]+(cooldown(p.power_at)?' ('+cooldown(p.power_at)+'s)':' · Ready')+(p.secondary?' | E '+powers[p.secondary]+(cooldown(p.secondary_at)?' ('+cooldown(p.secondary_at)+'s)':' · Ready'):'')+' | H Potions '+p.potions+' | J Greater '+p.greater_potions;
+ $('themeDescription').textContent=state.theme_description||'';
  $('status').textContent='Floor '+state.floor+' · '+state.theme+' | Wave '+state.wave+' | '+state.status+' | '+state.enemies.length+' remaining | '+(state.others.length+1)+' adventurers';
  $('meters').innerHTML=[['HP',p.hp,p.maxhp,''],['Mana',p.mana,p.maxmana,'mana'],['Stamina',p.stamina,100,'stamina']].map(([n,v,m,cls])=>n+' '+Math.floor(v)+' / '+m+'<div class="meter '+cls+'"><i style="width:'+Math.max(0,Math.min(100,v/m*100))+'%"></i></div>').join('');
  $('notice').textContent=p.notice;
@@ -111,7 +115,38 @@ function updateUI(){
  $('market').replaceChildren();for(const m of state.market)row($('market'),itemName(m.item)+' · '+m.price+' gold',()=>queue('buy',{item:m.id}),'Buy');
  $('archive').replaceChildren();for(const rec of state.archive){let d=rec.data;row($('archive'),rec.kind+' · '+d.name+' · '+(d.item?itemName(d.item):d.runes?d.runes.join(' + '):'wave '+d.wave),()=>queue('recover',{id:rec.id}),rec.kind==='Echo'&&!d.recovered?'Recover':null)}
 }
-function minimap(){let m=$('minimap'),g=m.getContext('2d'),s=6;g.fillStyle='#17141a';g.fillRect(0,0,m.width,m.height);state.map.forEach((row,y)=>[...row].forEach((v,x)=>{g.fillStyle=v==='#'?'#51483e':'#29252b';g.fillRect(x*s,y*s,s,s)}));for(const e of state.enemies){g.fillStyle='#b94442';g.fillRect(e.x*s-1,e.y*s-1,3,3)}for(const chest of state.chests||[]){g.fillStyle=chest.state==='closed'?'#bca15b':'#6f6250';g.fillRect(chest.x*s-1,chest.y*s-1,3,3)}for(const ally of state.others){g.fillStyle='#72b9b4';g.fillRect(ally.x*s-2,ally.y*s-2,4,4)}g.fillStyle='#dec183';g.fillRect(state.me.x*s-2,state.me.y*s-2,4,4)}
+let discoveryKey='',discovered=new Set();
+function visibleOnMap(map,p,x,y){
+ const dx=x-p.x,dy=y-p.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)*4));
+ for(let i=1;i<n;i++)if(map[Math.floor(p.y+dy*i/n)]?.[Math.floor(p.x+dx*i/n)]!=='.')return false;
+ return true;
+}
+function minimap(){
+ const m=$('minimap'),g=m.getContext('2d'),p=state.me,map=state.map;
+ const key=$('room').value+':'+state.seed+':'+state.generator_version;
+ if(key!==discoveryKey){
+   discoveryKey=key;discovered=new Set();
+   try{for(const tile of JSON.parse(localStorage.getItem('aetherMap:'+key)||'[]'))discovered.add(tile)}catch{}
+ }
+ const cols=map[0].length,rows=map.length,s=Math.min(m.width/cols,m.height/rows);
+ const ox=(m.width-cols*s)/2,oy=(m.height-rows*s)/2;
+ let changed=false;
+ for(let y=Math.max(0,Math.floor(p.y)-5);y<Math.min(rows,Math.floor(p.y)+6);y++)for(let x=Math.max(0,Math.floor(p.x)-5);x<Math.min(cols,Math.floor(p.x)+6);x++){
+   if(Math.hypot(x+.5-p.x,y+.5-p.y)>5||!visibleOnMap(map,p,x+.5,y+.5))continue;
+   const tile=y*cols+x;if(!discovered.has(tile)){discovered.add(tile);changed=true}
+ }
+ if(changed){try{localStorage.setItem('aetherMap:'+key,JSON.stringify([...discovered]))}catch{}}
+ g.fillStyle='#17141a';g.fillRect(0,0,m.width,m.height);
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+   if(!discovered.has(y*cols+x))continue;
+   g.fillStyle=map[y][x]==='#'?'#51483e':'#39323a';g.fillRect(ox+x*s,oy+y*s,s+.25,s+.25);
+ }
+ function marker(x,y,color){g.fillStyle=color;g.fillRect(ox+x*s-1.5,oy+y*s-1.5,3,3)}
+ for(const e of state.enemies)if(Math.hypot(e.x-p.x,e.y-p.y)<5&&visibleOnMap(map,p,e.x,e.y))marker(e.x,e.y,'#b94442');
+ for(const chest of state.chests||[])if(discovered.has(Math.floor(chest.y)*cols+Math.floor(chest.x)))marker(chest.x,chest.y,chest.state==='closed'?'#bca15b':'#6f6250');
+ for(const ally of state.others)marker(ally.x,ally.y,'#72b9b4');
+ const x=ox+p.x*s,y=oy+p.y*s;g.fillStyle='#dec183';g.beginPath();g.moveTo(x+Math.cos(a)*4,y+Math.sin(a)*4);g.lineTo(x+Math.cos(a+2.4)*3,y+Math.sin(a+2.4)*3);g.lineTo(x+Math.cos(a-2.4)*3,y+Math.sin(a-2.4)*3);g.closePath();g.fill();
+}
 let rendered=0;
 function draw(now=performance.now()){
  requestAnimationFrame(draw);

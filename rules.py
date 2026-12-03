@@ -34,7 +34,7 @@ def level_up(player,heal=False):
     player['notice']='Level advanced!'
 
 
-def dungeon(seed):
+def legacy_dungeon(seed):
     rng=random.Random(seed)
     w,h=21,15
     grid=[['#']*w for _ in range(h)]
@@ -51,6 +51,60 @@ def dungeon(seed):
             grid[y][x]='.'
     for y in range(1,4):
         for x in range(1,5): grid[y][x]='.'
+    return [''.join(row) for row in grid]
+
+def dungeon(seed,version=2):
+    """Connected room-and-corridor map; version one preserves older saves."""
+    if version==1:
+        return legacy_dungeon(seed)
+    if version!=2:
+        raise ValueError('Unknown dungeon generator version')
+    rng=random.Random(seed)
+    width,height=31,23
+    grid=[['#']*width for _ in range(height)]
+    rooms={}
+    def carve(x,y):
+        if 0<x<width-1 and 0<y<height-1: grid[y][x]='.'
+    # Six independently sized chambers in nonoverlapping sectors.
+    # The entrance always contains the original spawn and sanctuary furniture.
+    for sy in range(2):
+        for sx in range(3):
+            left,top=1+sx*10,1+sy*11
+            if (sx,sy)==(0,0):
+                x,y,w,h=1,1,7,6
+            else:
+                w,h=rng.randint(5,8),rng.randint(5,8)
+                x=left+rng.randint(0,9-w)
+                y=top+rng.randint(0,10-h)
+            for yy in range(y,y+h):
+                for xx in range(x,x+w): carve(xx,yy)
+            rooms[sx,sy]=(x+w//2,y+h//2)
+    # Random spanning tree plus two extra corridors create looped routes.
+    edges=[((x,y),(x+1,y)) for y in range(2) for x in range(2)]
+    edges += [((x,0),(x,1)) for x in range(3)]
+    rng.shuffle(edges)
+    components={node:node for node in rooms}
+    chosen=[];extras=[]
+    for a,b in edges:
+        if components[a]!=components[b]:
+            former=components[b];replacement=components[a]
+            components={node:replacement if group==former else group for node,group in components.items()}
+            chosen.append((a,b))
+        else: extras.append((a,b))
+    for a,b in chosen+extras[:1]:
+        x,y=rooms[a];tx,ty=rooms[b]
+        # Horizontal or vertical first, leaving intersections intact.
+        if rng.random()<.5:
+            for xx in range(min(x,tx),max(x,tx)+1): carve(xx,y)
+            for yy in range(min(y,ty),max(y,ty)+1): carve(tx,yy)
+        else:
+            for yy in range(min(y,ty),max(y,ty)+1): carve(x,yy)
+            for xx in range(min(x,tx),max(x,tx)+1): carve(xx,ty)
+    # A few small alcoves break up corridor silhouettes and provide loot niches.
+    for _ in range(18):
+        x,y=rng.randrange(1,width-1),rng.randrange(1,height-1)
+        if grid[y][x]=='#' and sum(grid[y+dy][x+dx]=='.' for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))==1:
+            carve(x,y)
     return [''.join(row) for row in grid]
 
 def item(cls, material='Iron', kind=None):

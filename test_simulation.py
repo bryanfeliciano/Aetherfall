@@ -237,4 +237,36 @@ class AncestryTests(unittest.TestCase):
         self.assertEqual(bird['maxhp'],round(135*.65))
         self.assertNotIn('Paloma',s.STANDARD_ANCESTRIES)
 
+
+
+class ExplorationTests(unittest.TestCase):
+    def test_versioned_dungeons_and_old_checkpoint(self):
+        for seed in range(30):
+            one=s.dungeon(seed,1);two=s.dungeon(seed,2)
+            self.assertEqual((len(one[0]),len(one)),(21,15))
+            self.assertEqual((len(two[0]),len(two)),(31,23))
+            self.assertEqual(two,s.dungeon(seed,2))
+            r={'map':two}
+            reachable=s.distance_map(r,2.5,2.5)
+            self.assertEqual(len(reachable),sum(row.count('.') for row in two))
+            self.assertGreater(sum(row.count('.') for row in two),180)
+        r=s.new_room();r['map']=s.dungeon(r['seed'],1)
+        s.checkpoint('OLDGEN',r)
+        payload=s.json.loads(s.db.execute('SELECT data FROM expeditions WHERE code=?',('OLDGEN',)).fetchone()[0])
+        payload.pop('generator_version')
+        s.db.execute('UPDATE expeditions SET data=? WHERE code=?',(s.json.dumps(payload),'OLDGEN'));s.db.commit()
+        old=s.new_room('OLDGEN')
+        self.assertEqual(old['map'],r['map']);self.assertEqual(old['generator_version'],1)
+        s.advance_floor(old);self.assertEqual(old['generator_version'],2)
+    def test_chests_after_wave_and_sanctuary_return(self):
+        r=s.new_room();p=s.new_player({},'exploration');r['players']={'exploration':p}
+        r.update(wave=2,cleared=2,safe=True,chests=[dict(id=0,x=3.4,y=2.5,state='closed',mimic=True)])
+        p['hp']=30;p['mana']=7
+        s.interact_chest(r,'exploration',p)
+        self.assertFalse(r['safe']);self.assertEqual(r['wave'],2);self.assertEqual(r['enemies'][0]['kind'],'Mimic')
+        s.defeat(r,'exploration',p,r['enemies'][0]);s.update(r,time.monotonic(),.05)
+        self.assertTrue(r['safe'])
+        hp,mana=p['hp'],p['mana']
+        p['x']=4.5;s.sanctuary('return_sanctuary',{},'exploration',p,r)
+        self.assertEqual((p['x'],p['y']),(2.5,2.5));self.assertEqual((p['hp'],p['mana']),(hp,mana))
 if __name__=='__main__':unittest.main()

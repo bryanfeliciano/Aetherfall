@@ -78,11 +78,16 @@ portraits=[(f'{ancestries[i%7]}:{i//7}',img) for i,img in enumerate(cells(K1/'an
 portraits.extend((f'Paloma:{i}',img) for i,img in enumerate(cells(paloma/'portraits.png',2,1)))
 atlas('portraits',portraits,(88,100),7)
 atlas('gear',[(key,img) for key,img in zip(['Helm','Sallet','Breastplate','Pauldrons','Gauntlets','Greaves','Shield','Cape','Belt','Tabard','Backpack','Trim'],cells(K1/'modular_equipment.png',6,2))],(80,88),6)
-texture=Image.new('RGB',(256,128))
+region_props=['Bookcase','PotionCabinet','Cauldron','StudyDesk','SerpentStatue','SerpentTorch','CisternFountain','SerpentUrn','ArcaneDoor','Orrery','OrbPedestal','CrystalArchive']
+atlas('region_props',list(zip(region_props,cells(ROOT/'art_sources'/'regions'/'props.png',4,3))),(112,112),4)
+texture=Image.new('RGB',(256,256))
 for i,img in enumerate(cells(K1/'dungeon_materials.png',4,2)):
     # Crop borders and use a uniformly sized texture tile.
     img=img.crop((3,3,img.width-3,img.height-3)).resize((64,64),Image.Resampling.NEAREST)
     texture.paste(img,(i%4*64,i//4*64))
+for i,img in enumerate(cells(ROOT/'art_sources'/'regions'/'textures.png',3,2)):
+    img=img.crop((3,3,img.width-3,img.height-3)).resize((64,64),Image.Resampling.NEAREST)
+    texture.paste(img,(i%3*64,(2+i//3)*64))
 texture.save(OUT/'textures.png',optimize=True)
 (OUT/'manifest.js').write_text('window.AETHER_ASSETS='+json.dumps(manifest,separators=(',',':'))+';\n')
 print(len(manifest),'sprite cells;',sum(f.stat().st_size for f in OUT.iterdir()),'bytes')

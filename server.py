@@ -41,18 +41,28 @@ def sight(r,x,y,xx,yy):
     return all(walk(r,x+(xx-x)*i/n,y+(yy-y)*i/n) for i in range(n+1))
 def active(r):
     return [p for p in r['players'].values() if time.monotonic()-p['seen']<25 and p['hp']>0]
-ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests')
+ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests','generator_version')
 RUNTIME_FIELDS=('name','x','y','a','hp','mana','stamina')
-THEMES=('Crypt of Embers','Glacial Catacombs','Silver Ossuary','Obsidian Halls')
+THEMES=('Crypt of Embers','Glacial Catacombs','Scholastic Undercroft','Serpent Cistern','Veiled Archive','Silver Ossuary','Obsidian Halls')
+THEME_DESCRIPTIONS={
+    'Crypt of Embers':'Warm sandstone, forgotten tombs and orange torchlight.',
+    'Glacial Catacombs':'Cold slate, frost and ancient spectral guardians.',
+    'Scholastic Undercroft':'Damp castle masonry, abandoned study alcoves and potion chambers.',
+    'Serpent Cistern':'Emerald stone, carved serpents, submerged foundations and turquoise fire.',
+    'Veiled Archive':'Black glazed tiles, sealed arcane inscriptions and violet-lit astronomical relics.',
+    'Silver Ossuary':'Pale limestone and weathered burial halls.',
+    'Obsidian Halls':'Dark volcanic masonry and violet shadows.',
+}
 
 def new_room(code=None):
     seed=rng.randrange(2**31)
-    r=dict(seed=seed,map=dungeon(seed),wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0,chests=[])
+    r=dict(seed=seed,map=dungeon(seed,2),generator_version=2,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0,chests=[])
     if code:
         row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
         if row:
             stored=json.loads(row[0]);r.update(stored)
-            r['map']=dungeon(r['seed'])
+            r['generator_version']=stored.get('generator_version',1)
+            r['map']=dungeon(r['seed'],r['generator_version'])
             for e in r['enemies']:
                 e.update(windup=0,next=0)
                 for key in ('burn_until','burn_next','burn_owner','slow_until','reveal_until'): e.pop(key,None)
@@ -80,7 +90,7 @@ def restore_player(r,t,p):
     return p
 
 def advance_floor(r):
-    r['floor']+=1;r['seed']=rng.randrange(2**31);r['map']=dungeon(r['seed'])
+    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=2;r['map']=dungeon(r['seed'],2)
     r['theme']=THEMES[(r['floor']-1)%len(THEMES)]
     r.pop('navigation',None)
     for p in r['players'].values(): p.update(x=2.5,y=2.5,a=0)
@@ -107,17 +117,30 @@ def spawn(r):
     if r['cleared'] and r['cleared']%3==0 and r['floor']<=r['cleared']//3: advance_floor(r)
     r['wave']+=1; r['safe']=False; r['wipe']=False
     party=active(r)
-    cells=[(x+.5,y+.5) for y,row in enumerate(r['map']) for x,c in enumerate(row) if c=='.' and x+y>12]
+    origin=distance_map(r,2.5,2.5)
+    # Avoid spawning next to adventurers and distribute enemies among different paths.
+    cells=[(x+.5,y+.5) for (x,y),distance in origin.items() if distance>=8
+           and all(math.hypot(x+.5-p['x'],y+.5-p['y'])>=4 for p in party)]
+    if len(cells)<24:
+        cells=[(x+.5,y+.5) for (x,y),distance in origin.items() if distance>=8]
     rng.shuffle(cells)
     count=min(22,2+r['wave']+2*(len(party)-1))
     r['enemies']=[]
     # Hidden chest identity is server-owned and never included in a client snapshot.
     r['chests']=[]
-    chest_cells=[(x+.5,y+.5) for y,row in enumerate(r['map']) for x,c in enumerate(row)
-                 if c=='.' and x+y>7 and sum(walk(r,x+.5+dx,y+.5+dy) for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))<=2]
+    chest_cells=[(x+.5,y+.5) for (x,y),distance in origin.items() if distance>=6
+                 and sum(walk(r,x+.5+dx,y+.5+dy) for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))<=2]
     rng.shuffle(chest_cells)
-    for i,(x,y) in enumerate(chest_cells[:2]):
+    # Prefer separated alcoves rather than placing both chests in one corridor.
+    selected=[]
+    for x,y in chest_cells:
+        if all(math.hypot(x-ax,y-ay)>=6 for ax,ay in selected): selected.append((x,y))
+        if len(selected)==2: break
+    for i,(x,y) in enumerate(selected):
         r['chests'].append(dict(id=i,x=x,y=y,state='closed',mimic=(r['wave']>=2 and i==1 and r['wave']%3==2)))
+    # Keep chests and initial enemy positions distinct.
+    occupied={(ch['x'],ch['y']) for ch in r['chests']}
+    cells=[cell for cell in cells if cell not in occupied]
     for i,(x,y) in enumerate(cells[:count]):
         kind='Warden' if r['wave']%3==0 and i==0 else ('Archer' if r['wave']>=2 and i%4==2 else 'Sentinel' if r['wave']>=4 and i%4==3 else 'Stalker' if i%3==1 else 'Skeleton')
         hp=22+r['wave']*6+(65 if kind=='Warden' else 20 if kind=='Sentinel' else 0)
@@ -133,7 +156,7 @@ def spawn(r):
     r['status']='Survive the wave in '+r['theme']
     for p in party: p['ready']=False
 def interact_chest(r,t,p):
-    if r['safe'] or p['hp']<=0: raise ValueError('Explore the dungeon to open a chest')
+    if r['wave']==0 or r['wipe'] or p['hp']<=0: raise ValueError('Explore the dungeon to open a chest')
     candidates=[]
     for chest in r['chests']:
         if chest['state']!='closed': continue
@@ -146,6 +169,8 @@ def interact_chest(r,t,p):
     chest=min(candidates,key=lambda pair:pair[0])[1]
     if chest['mimic']:
         chest['state']='revealed'
+        r['safe']=False;r['status']='Mimic awakened — defeat it before departing'
+        for hero in r['players'].values(): hero['ready']=False
         hp=55+r['wave']*9
         r['enemies'].append(dict(id=max((e['id'] for e in r['enemies']),default=-1)+1,
             x=chest['x'],y=chest['y'],a=p['a']+math.pi,hp=hp,maxhp=hp,kind='Mimic',
@@ -407,6 +432,8 @@ def sanctuary(action,q,t,p,r):
         if p['hp']<=0: raise ValueError('Restore first')
         p['ready']=not p['ready']
         if all(v['ready'] for v in active(r)): spawn(r)
+    elif action=='return_sanctuary':
+        p.update(x=2.5,y=2.5,a=0);p['notice']='Returned to sanctuary'
     elif action=='heal':
         if p['hp']>0 and p['gold']<5: raise ValueError('Need 5 gold')
         if p['hp']>0: p['gold']-=5
@@ -585,7 +612,7 @@ def combat_action(action,p,r,now):
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
 def snapshot(r,t,p):
-    return dict(map=r['map'],seed=r['seed'],floor=r['floor'],theme=r['theme'],cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['safe'] else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(map=r['map'],seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],
