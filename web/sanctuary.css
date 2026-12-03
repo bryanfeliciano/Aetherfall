@@ -1,0 +1,54 @@
+:root{--gold:#ceae73;--ink:#100e13;--panel:#211b20;--muted:#b6a48b;--line:#705638}
+body{background:radial-gradient(ellipse at 50% 0,#392a28 0,#161218 48%,#100e13 100%);min-height:100vh}
+.topbar{background:#141016;border-bottom:1px solid var(--line)}
+.topbar h1{font-size:18px;letter-spacing:.32em}
+.join{max-width:1080px;margin:clamp(16px,6vh,65px) auto;padding:0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);border:1px solid var(--gold);outline:1px solid #493821;outline-offset:5px;box-shadow:0 20px 80px #0009;background:#20191c;min-height:510px}
+.menu-scene{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:24px 16px;background:linear-gradient(180deg,#100c14bd 0%,#160e16a0 52%,#130e14ee 100%),url('assets/menu_cathedral.png') center/cover;isolation:isolate;overflow:hidden}
+.menu-scene:before{content:"";position:absolute;inset:14px;border:1px solid #d8b57a55;pointer-events:none}
+.menu-brand{position:relative;padding:28px 0}
+.menu-crest{display:grid;place-items:center;color:#e4c38b;font-size:44px;width:88px;height:88px;border:1px solid var(--gold);margin:0 auto 24px;transform:rotate(45deg);box-shadow:0 0 22px #c4994640;background:#21191dd9}
+.menu-brand>p:first-of-type{font-size:11px;letter-spacing:.23em;color:#dcc9a6}
+.menu-brand h2{font-size:clamp(26px,4.25vw,58px);letter-spacing:.12em;text-shadow:0 3px 10px #000;margin:18px 0;color:#f2d7a3}
+.menu-subtitle{font-size:16px;color:#dfccaf}
+.scene-caption{position:absolute;bottom:32px;left:12px;right:12px;font-size:12px;color:#c3ac86}
+.menu-form{padding:clamp(18px,4vw,40px);background:linear-gradient(145deg,#2b2225,#19151c);border-left:1px solid var(--line)}
+.menu-heading{border-bottom:1px solid var(--line);padding-bottom:15px;margin-bottom:16px}
+.menu-heading h2{font-size:27px;margin:0 0 8px}
+.join label,.station-workbench label,#equipmentRequests label{color:#d9c8aa;font-size:13px;letter-spacing:.025em}
+.join input,.join select{margin:6px 0 0;padding:11px;background:#120f14;border-color:#846b48;min-width:0}
+.identity-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.class-selection{display:grid;grid-template-columns:106px minmax(0,1fr);gap:14px;align-items:center;margin:15px 0}
+.class-frame{display:grid;place-items:center;min-height:146px;background:radial-gradient(ellipse,#493a30,#17121a 75%);border:1px solid #8d704a;box-shadow:inset 0 0 0 4px #20191e}
+#classPreview{width:94px;height:120px;background:none}
+.class-description{font-size:14px;color:#ddc8a2;min-height:45px;line-height:1.5;margin:5px 0 15px}
+.primary-action{background:linear-gradient(180deg,#7e5a30,#4f3724);border:1px solid #d1a56a;color:#fff1d5;font-weight:bold;box-shadow:inset 0 0 0 2px #36261e;padding:11px 14px}
+.primary-action:hover:not(:disabled){background:#8b6035}
+#enter{width:100%;margin:0 0 13px;text-align:left;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+#enter span{font-size:25px;line-height:1}
+.menu-note{display:block;line-height:1.5}
+.menu-controls{border-top:1px solid #524031;display:flex;flex-wrap:wrap;gap:10px;margin-top:17px;padding-top:12px;color:var(--muted);font-size:12px}
+.menu-controls span+span:before{content:"•";margin-right:10px}
+.station-workbench,#equipmentRequests{border:1px solid var(--line);background:linear-gradient(160deg,#2c2326,#1b161e);box-shadow:inset 0 0 0 3px #171319}
+.station-banner{display:flex;gap:12px;align-items:center;padding:10px 0 14px;border-bottom:1px solid var(--line)}
+.station-banner canvas{width:76px;height:76px;background:radial-gradient(#47342a,#17131a);border:1px solid #957347;flex:none}
+.station-banner h2{font-size:23px;margin:4px 0}
+.station-banner small{font-size:10px;letter-spacing:.14em}
+#stationHelp,.station-note{line-height:1.45;color:#c4b294;margin:6px 0;font-size:13px}
+#safe section{margin-top:12px;padding:13px 10px;background:#17131999;border:1px solid #58452f}
+#safe section h3,#equipmentRequests h2{font-weight:normal;letter-spacing:.035em;margin:0 0 10px;color:#efd09a}
+#safe section select,#safe section input:not([type=checkbox]):not([type=color]):not([type=range]),#equipmentRequests select{width:100%;max-width:100%;margin:4px 0 8px;background:#171219;border-color:#806546}
+#safe section button:not(.primary-action),#equipmentRequests button:not(.primary-action){background:#332721;border-color:#856747}
+.recipe-preview{display:flex;gap:10px;align-items:center;border:1px solid #75583b;background:#241d23;padding:10px;margin:8px 0}
+.recipe-preview canvas{width:52px;height:58px;flex:none;background:#18121a;border:1px solid #5c4937}
+.recipe-preview p,.recipe-preview #requestCost{font-size:13px;line-height:1.5;margin:4px 0;color:#cdbfa5}
+.resource-stock{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.resource-stock span{border:1px solid #5e4b35;padding:4px 6px;background:#201920;color:#d8c8ab;font-size:12px}
+.resource-stock span.low{color:#e5a393;border-color:#8d513f}
+#equipmentRequests[hidden],#requestModifierLabel[hidden],#requestForm[hidden]{display:none!important}
+#equipmentRequests label{display:block}
+.order-card{padding:10px;margin:8px 0;background:#201920;border:1px solid #795b3c;line-height:1.5}
+.order-card strong{display:block;color:#ebcb95}
+.order-card small{display:block;margin:5px 0}
+.order-card .row{gap:5px}
+.reserved{color:#e3ba72}
+@media(max-width:760px){.join{grid-template-columns:1fr;margin:10px auto}.menu-scene{min-height:260px}.menu-brand{padding:12px 0 38px}.menu-crest{width:45px;height:45px;font-size:28px;margin-bottom:12px}.menu-brand h2{font-size:34px;margin:6px 0}.scene-caption{bottom:22px}.menu-form{border-left:0;border-top:1px solid var(--line)}}

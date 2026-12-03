@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9 development preview — Gothic ledger and cooperative workshop
+- Cathedral-inspired starting menu with class sprite and descriptions, private expedition form, and controller selection navigation.
+- Restyled physical station interfaces with station and recipe sprite previews, resource inventory indicators and selected output.
+- Targeted equipment requests from the cathedral backpack to an occupied forge or enchantment station, including material upgrades, repair, temper and words of power.
+- Owner-held item reservation and ingredient escrow, exact identity and recipient validation, cancellation, rejection, timeout, departure and restart refunds.
+- First dungeon clearance fully restores surviving party resources.
+- 53 gameplay/API tests pass, including concurrent duplicate acceptance rejection.
+
 ## 0.8.3 development preview — Physical sanctuary services
 - Twelve visible cathedral stations with authoritative facing/range checks and service-specific menus.
 - Station-specific recipe, market, library and guild data; no remote banking, crafting, training or trading shortcuts.

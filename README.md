@@ -1,4 +1,4 @@
-# Aetherfall — Alpha 0.8.3 development preview
+# Aetherfall — Alpha 0.9 development preview
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -12,7 +12,7 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 6. Choose a name, private room code, class and ancestry. Paloma, the rotund, decidedly unheroic pigeon-headed humanoid, is available alongside the other seven ancestries. Paloma is an opt-in meme ancestry with 35% lower maximum health, maximum mana, damage, movement speed and resource regeneration; no random new character receives it. Existing characters retain their saved ancestry; use a different browser profile to create another character. Join the room. You begin inside the cathedral sanctuary. Follow the nave to the glowing gate and face it, then press G (controller D-pad up) to ready your party. The Ready / enter next gate button is a convenient alternative.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
-## Upgrade from Alpha 0.2–0.8.2
+## Upgrade from Alpha 0.2–0.8.3
 
 Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields, including a class-appropriate sidearm and a favorites list. Keep the old folder and database backup until you have confirmed the upgrade. If the browser displays an older interface, refresh it with Ctrl+F5.
 
@@ -80,7 +80,7 @@ Walk to a station, face its prop and press **G** or **D-pad up**. The station pa
 | Profession guild | Specialize, fulfill or cancel specialist orders |
 | Ancestral altar | Restore resources and manage ancestral relics |
 
-Personal inventory, favorites, weapon swapping and previously trained spells/styles remain accessible while adventuring. Body augmentation changes require the martial station. Recipes are restricted to the appropriate station, and work orders are posted at the recipe station and managed at the guild. Defeated characters return to the ancestral altar so they can restore even when unable to walk.
+Personal inventory, favorites, weapon swapping and previously trained spells/styles remain accessible while adventuring. Body augmentation changes require the martial station. Recipes are restricted to the appropriate station, and work orders are posted at the recipe station and managed at the guild. Defeated characters return to the ancestral altar so they can restore even when unable to walk. First full dungeon clearance restores living party members to full health, mana and stamina.
 
 ### Advanced spellcraft and martial training
 
@@ -89,6 +89,16 @@ After clearing your first wave, visit the Rune lectern. Name a spell, choose run
 Use Draw a rune to trace one of six discovered fictional glyphs with the mouse. Select the destination ring and guide; drawing in either stroke direction is supported. A clear recognized shape selects a discovered rune. Dropdowns remain available for controller users.
 
 Custom martial styles now have a name, three saved profile slots, eight moves and optional move conditions. The sequence skips a condition that is not satisfied, such as After parry, After evade, Low stamina or Target staggered. When no condition matches, the default technique is used. The Styles quick menu equips saved profiles after recovery; switching body augmentations requires sanctuary access. Purchased augmentations can be re-equipped without paying again. Progression remains based on landed melee hits.
+
+### Cooperative equipment workshop
+
+1. Have a friend visit the Profession Guild and specialize in Smithing or Enchanting. They must approach the corresponding forge or enchanting altar, face it, and press G / D-pad up to open the station.
+2. While in the cathedral, open Inventory → Character & backpack. Under Cooperative workshop, choose your active weapon, backup, armor or an item from your backpack.
+3. Choose the friend at the occupied station, then the exact work and optional inscription modifier. The quote shows required raw ingredients and the specialist discount. Send the request to reserve those ingredients.
+4. Your friend sees the request under Requested work at their station. They can complete the specified work or decline. The improved item remains in your ownership, retains its ID and EP, and never enters their inventory. They earn profession experience. You can cancel an outstanding request from your panel.
+5. Pending equipment cannot be sold, listed, salvaged or modified. Equipment can still be moved between your own slots. Requests expire after two minutes or when either member disconnects; starting an expedition also refunds reserved supplies. Restarting the server refunds pending supplies when the profile next loads.
+
+Supported work includes material upgrades, repair, weapon tempering, basic enchantments and compatible words of power. Ancestral relics remain exclusive to the altar. Public orders still support ordinary recipe crafting through the guild. Only one outgoing request per player is allowed. Actual physical proximity, recipient identity, profession, recipe, costs and ownership are checked by the server.
 
 ### Advanced crafting
 

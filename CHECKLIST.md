@@ -18,7 +18,9 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Rune spellcraft | P | Four-ring linked compiler, forms/modifiers/mastery, named grimoire and six recognized glyphs; general arbitrary graph drawing pending |
 | Martial customization | P | Conditional moves, three saved profiles, eight moves, augmentation unlocks; richer pose sets pending |
 | Smithing/metallurgy/enchanting/alchemy | P | Named resources, proficiencies, mythic forge, alchemy infusions, tempering and words of power; deeper experimentation and shared experimental orders pending |
-| Cooperative professions | P | Specialist order escrow and fulfillment with matching profession; shared chest pending |
+| Cooperative professions | T | Targeted equipment request, exact ownership, specialist station, refund, restart and concurrent repeat acceptance tested; expanded shared experimental recipes and live UI pending |
+| Gothic entry menu and workshop interfaces | I | Actual sprite previews, resource quotes, class descriptions and controller selectors; live browser visual verification pending |
+| Full dungeon-clear restoration | T | Living party HP, mana, stamina, harmful statuses; optional mimic cannot repeat refill |
 | Sanctuary and merchants | T | Cathedral hub, physical gates, twelve range-validated service stations and service-specific panels; live browser test pending |
 | Bank and profile persistence | T | Restart test |
 | Aether Exchange | T | Escrow purchase and repeat rejection |

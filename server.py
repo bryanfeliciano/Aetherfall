@@ -30,7 +30,7 @@ def profile(t):
 def persist(t,p):
     sync_relic(p)
     prune_favorites(p)
-    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot','mythic_materials','spell_links','spell_name','style_conditions','styles','style_name','unlocked_augments','tonics')
+    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','equipment_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot','mythic_materials','spell_links','spell_name','style_conditions','styles','style_name','unlocked_augments','tonics')
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
 HUB_MAP=sanctuary_map()
 HUB_SPAWN=(2.5,9.5)
@@ -117,7 +117,7 @@ THEME_DESCRIPTIONS={
 
 def new_room(code=None):
     seed=rng.randrange(2**31)
-    r=dict(seed=seed,map=dungeon(seed,3,THEMES[0]),generator_version=3,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
+    r=dict(seed=seed,map=dungeon(seed,3,THEMES[0]),generator_version=3,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],equipment_orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
     if code:
         row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
         if row:
@@ -175,7 +175,7 @@ def new_player(q,t):
     if ancestry!='Random' and ancestry not in ANCESTRIES: raise ValueError('Unknown ancestry')
     p=dict(cls=cls,secondary='',level=1,xp=0,items=[],weapon=item(cls),armor=item(cls,kind='Armor'),pack=0,
            profession='Smithing',skill=0,runes=['Flame'],stance='Balanced',technique='Slash',
-           ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire=starter_grimoire(),lineage=[],talent='None',worthiness=0,circle_open=False,circle_rank=1,circle_uses=0,training_open=False,style_moves=[],augmentation='None',martial_hits=0,favorites=['potion','greater_potion'],mythic_materials={},spell_links=[],spell_name='',style_conditions=[],styles={},style_name='',unlocked_augments=[],tonics={'mana_tonic':0,'stamina_tonic':0,'cleansing_tonic':0})
+           ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},equipment_escrow={},grimoire=starter_grimoire(),lineage=[],talent='None',worthiness=0,circle_open=False,circle_rank=1,circle_uses=0,training_open=False,style_moves=[],augmentation='None',martial_hits=0,favorites=['potion','greater_potion'],mythic_materials={},spell_links=[],spell_name='',style_conditions=[],styles={},style_name='',unlocked_augments=[],tonics={'mana_tonic':0,'stamina_tonic':0,'cleansing_tonic':0})
     stored=profile(t)
     p.update(stored)
     p['spell_links']=normalize_links(p['runes'],stored.get('spell_links'))
@@ -192,12 +192,15 @@ def new_player(q,t):
         p['circle_open']=True;p['circle_rank']=min(4,rank);p['circle_uses']=CIRCLE_THRESHOLDS[p['circle_rank']-1]
     for k,v in p['order_escrow'].items(): p['resources'][k]+=v
     p['order_escrow']={}
+    for k,v in p['equipment_escrow'].get('cost',{}).items(): p['resources'][k]+=v
+    p['equipment_escrow']={}
     hp,mana=resource_limits(p)
     p.update(name=str(q.get('name','Adventurer'))[:20],x=2.5,y=2.5,a=0,hp=hp,mana=mana,stamina=100,
              seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,warding=False,ward_exhausted=False,sprinting=False,sprint_exhausted=False,ready=False,
              strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8),stones=3,style_index=0,style_last=0,station=None)
     return p
 def spawn(r):
+    for order in list(r['equipment_orders']): close_equipment_order(r,order,'Expedition started')
     if r['wave'] and r['cleared']>=r['wave']: advance_floor(r)
     r['hub']=False;r['hazards']=[];r['boss_markers']=[]
     for p in r['players'].values():p.update(x=2.5,y=2.5,a=0,station=None)
@@ -682,6 +685,7 @@ def tick():
             for code,r in list(rooms.items()):
                 before=(r['wave'],r['safe'],r['cleared'])
                 update(r,now,.05)
+                expire_equipment_orders(r,now)
                 if db.in_transaction or before!=(r['wave'],r['safe'],r['cleared']) or (not r['safe'] and now-r['saved_at']>=1):
                     checkpoint(code,r,now)
                 if r['safe']:
@@ -695,6 +699,8 @@ def number(v):
     if not isinstance(v,(int,float)) or not math.isfinite(v): raise ValueError('Invalid movement')
     return v
 def refund_orders(r,p):
+    for order in list(r['equipment_orders']):
+        if p['public_id'] in (order['requester'],order['recipient']): close_equipment_order(r,order,'Party member left')
     for k,v in p['order_escrow'].items(): p['resources'][k]+=v
     p['order_escrow']={}
     r['orders']=[order for order in r['orders'] if order['requester']!=p['public_id']]
@@ -714,19 +720,22 @@ def max_durability(gear):
     profile=TEMPER_PROFILES.get(gear.get('temper','Balanced'),TEMPER_PROFILES['Balanced'])
     return round(MATERIALS[gear['material']][1]*profile[1])
 
-def apply_recipe(p,recipe,slot):
-    gear=p[slot]
-    if recipe in ('Greatsword','Warhammer'): p['items'].append(item(p['cls'],'Steel',kind=recipe))
-    elif recipe in MATERIALS:
+def apply_gear_recipe(gear,recipe):
+    if recipe in MATERIALS:
         gear['material']=recipe;gear['durability']=max_durability(gear)
         if gear.get('mythic_source')=='ManticoreStinger' and gear.get('enchant')=='Venom':gear['enchant']='None'
         for key in ('affinity','mythic_source'):gear.pop(key,None)
     elif recipe=='Enchant': gear['enchant']='Ember';gear.pop('word_modifier',None)
     elif recipe=='Frost Ward': gear['enchant']='Frost Ward';gear.pop('word_modifier',None)
+    elif recipe=='Repair': gear['durability']=max_durability(gear)
+    else: raise ValueError('Not an equipment recipe')
+
+def apply_recipe(p,recipe,slot):
+    if recipe in EQUIPMENT_RECIPES: apply_gear_recipe(p[slot],recipe)
+    elif recipe in ('Greatsword','Warhammer'): p['items'].append(item(p['cls'],'Steel',kind=recipe))
     elif recipe=='Potion': p['potions']+=1
     elif recipe=='Greater Potion': p['greater_potions']+=1
     elif recipe in ('Pack','Bag'): p['pack']=1 if recipe=='Pack' else 2
-    elif recipe=='Repair': gear['durability']=max_durability(gear)
     elif recipe=='Rune Research': p['known_runes'].append(next(r for r in DISCOVERABLE_RUNES if r not in p['known_runes']))
     p['notice']=recipe+' crafted'
 
@@ -951,7 +960,120 @@ def inscribe_words(p,slot,word,modifier):
     p[slot].update(enchant=word,word_modifier=modifier)
     advance_profession(p,'Enchanting');p['notice']=word+' inscription applied'
 
+EQUIPMENT_RECIPES=tuple(name for name in RECIPES if name in (*MATERIALS,'Enchant','Frost Ward','Repair'))
+EQUIPMENT_ORDER_TTL=120
+
+def owned_gear(p,key):
+    return next((gear for gear in (p['weapon'],p['backup_weapon'],p['armor'],*p['items']) if gear['id']==key),None)
+
+def assert_unreserved(p,gear):
+    if gear and p['equipment_escrow'].get('target')==gear['id']:
+        raise ValueError('Equipment reserved for your friend; cancel the request first')
+
+def equipment_spec(gear,q, specialist):
+    operation=q.get('operation')
+    if operation=='recipe':
+        name=q.get('value')
+        if name not in EQUIPMENT_RECIPES:raise ValueError('Choose an equipment recipe')
+        profession=RECIPES[name][0]
+        cost,_=recipe_cost(name,profession,specialist['profession_levels'].get(profession,0))
+        spec=dict(operation=operation,value=name,label=name)
+    elif operation=='temper':
+        name=q.get('value')
+        if gear['kind']=='Armor' or name not in TEMPER_PROFILES or gear.get('temper','Balanced')==name:
+            raise ValueError('Choose a different weapon temper')
+        profession='Smithing';cost={'ore':2,'coal':1}
+        spec=dict(operation=operation,value=name,label=name+' temper')
+    elif operation=='word':
+        word=q.get('value');modifier=q.get('modifier')
+        if word not in (WORDS_ARMOR if gear['kind']=='Armor' else WORDS_WEAPON) or modifier not in WORD_MODIFIERS:
+            raise ValueError('Invalid inscription for equipment')
+        profession='Enchanting';cost={'essence':3 if modifier=='Potent' else 2,'crystal':1}
+        spec=dict(operation=operation,value=word,modifier=modifier,label=word+' / '+modifier)
+    else:raise ValueError('Unknown equipment operation')
+    return spec,profession,cost
+
+def party_member(r,key):
+    return next(((token,hero) for token,hero in r['players'].items() if hero['public_id']==key), (None,None))
+
+def specialist_ready(r,hero,profession):
+    station=PROFESSION_STATIONS[profession]
+    return (hero in active(r) and hero['profession']==profession and hero.get('station')==station
+            and station_near(r,hero,station))
+
+def close_equipment_order(r,order,reason=None):
+    token,owner=party_member(r,order['requester'])
+    if owner is not None:
+        if reason:
+            for k,v in owner['equipment_escrow'].get('cost',{}).items():owner['resources'][k]+=v
+            owner['notice']='Equipment request returned: '+reason
+        owner['equipment_escrow']={}
+        persist(token,owner)
+    r['equipment_orders'].remove(order)
+
+def expire_equipment_orders(r,now):
+    for order in list(r['equipment_orders']):
+        _,owner=party_member(r,order['requester'])
+        _,specialist=party_member(r,order['recipient'])
+        if (not in_hub(r) or now>=order['expires'] or owner not in active(r)
+                or specialist not in active(r)):
+            close_equipment_order(r,order,'Request expired or party member disconnected')
+
+def equipment_order_action(action,q,t,p,r):
+    if not in_hub(r) or p['hp']<=0:raise ValueError('Equipment requests require a living adventurer in the cathedral')
+    if action=='request_equipment':
+        if p['equipment_escrow'] or p['order_escrow'] or len(r['equipment_orders'])>=12:
+            raise ValueError('Complete or cancel your existing work order first')
+        _,specialist=party_member(r,q.get('recipient'))
+        gear=owned_gear(p,q.get('item'))
+        if not gear or specialist is None or specialist is p:raise ValueError('Choose owned equipment and another adventurer')
+        if p['relic'] and gear['id']==p['relic']['item']['id']:raise ValueError('Ancestral relics require the ancestral altar')
+        spec,profession,cost=equipment_spec(gear,q,specialist)
+        if not specialist_ready(r,specialist,profession):raise ValueError('Friend must specialize in '+profession+' and be at '+STATIONS[PROFESSION_STATIONS[profession]]['title'])
+        if any(p['resources'][k]<v for k,v in cost.items()):raise ValueError('Required ingredients: '+', '.join(str(v)+' '+k for k,v in cost.items()))
+        preview=copy.deepcopy(gear)
+        order=dict(id=secrets.token_hex(8),requester=p['public_id'],recipient=specialist['public_id'],
+                   owner_name=p['name'],recipient_name=specialist['name'],target=gear['id'],gear=preview,
+                   profession=profession,cost=cost,expires=time.monotonic()+EQUIPMENT_ORDER_TTL,**spec)
+        for k,v in cost.items():p['resources'][k]-=v
+        p['equipment_escrow']={'target':gear['id'],'cost':cost}
+        r['equipment_orders'].append(order)
+        p['notice']='Equipment request sent to '+specialist['name']
+        specialist['notice']=p['name']+' sent an equipment request'
+        return
+    order=next((o for o in r['equipment_orders'] if o['id']==q.get('id')),None)
+    if not order:raise ValueError('Request no longer available')
+    if action=='cancel_equipment':
+        if order['requester']!=p['public_id']:raise ValueError('Only the owner can cancel')
+        close_equipment_order(r,order,'Cancelled')
+        return
+    if order['recipient']!=p['public_id']:raise ValueError('Only the invited specialist can respond')
+    if action=='reject_equipment':
+        close_equipment_order(r,order,'Declined');p['notice']='Request declined'
+        return
+    if not specialist_ready(r,p,order['profession']):raise ValueError('Return to the required specialist station')
+    _,owner=party_member(r,order['requester'])
+    if owner not in active(r) or time.monotonic()>=order['expires']:raise ValueError('Requester unavailable or request expired')
+    gear=owned_gear(owner,order['target'])
+    if gear is None or owner['equipment_escrow'].get('target')!=order['target']:
+        raise ValueError('Reserved item unavailable')
+    if order['operation']=='recipe':apply_gear_recipe(gear,order['value'])
+    elif order['operation']=='temper':
+        gear['temper']=order['value'];gear['durability']=min(gear['durability'],max_durability(gear))
+    else:gear.update(enchant=order['value'],word_modifier=order['modifier'])
+    advance_profession(p,order['profession'])
+    owner['notice']='Equipment improved by '+p['name']+': '+order['label']
+    p['notice']='Completed '+owner['name']+"'s equipment request"
+    close_equipment_order(r,order)
+
 def sanctuary(action,q,t,p,r):
+    if action in ('request_equipment','accept_equipment','cancel_equipment','reject_equipment'):
+        equipment_order_action(action,q,t,p,r);persist(t,p);return
+    if action in ('sell','list','salvage'):assert_unreserved(p,owned_gear(p,q.get('item')))
+    if action in ('craft','temper','inscribe_words','forge_mythic','assemble_equipment','appearance'):
+        slot=q.get('slot','weapon')
+        if action!='craft' or q.get('value') in EQUIPMENT_RECIPES:assert_unreserved(p,p.get(slot))
+    if action=='order' and p['equipment_escrow']:raise ValueError('Complete or cancel your equipment request first')
     if action=='enter_gate': enter_gate(r,p,q.get('floor'))
     elif action=='start':
         if p['hp']<=0: raise ValueError('Restore first')
@@ -1196,8 +1318,8 @@ def combat_action(action,p,r,now):
 
 def snapshot(r,t,p):
     return dict(map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
-                others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
-                bank=bank(t),capacity=capacity(p),orders=r['orders'] if p.get('station')=='guild' and in_hub(r) else [],recipes={name:recipe for name,recipe in RECIPES.items() if PROFESSION_STATIONS[recipe[0]]==p.get('station')} if in_hub(r) else {},
+                others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id','profession','station','profession_levels')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
+                bank=bank(t),capacity=capacity(p),equipment_orders=[o for o in r['equipment_orders'] if p['public_id'] in (o['requester'],o['recipient'])],equipment_recipes={name:RECIPES[name] for name in EQUIPMENT_RECIPES},orders=r['orders'] if p.get('station')=='guild' and in_hub(r) else [],recipes={name:recipe for name,recipe in RECIPES.items() if PROFESSION_STATIONS[recipe[0]]==p.get('station')} if in_hub(r) else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if in_hub(r) and p.get('station')=='exchange' else [],
                 archive=[dict(id=i,kind=kind,data=json.loads(data)) for i,kind,data in db.execute('SELECT id,kind,data FROM archive ORDER BY id DESC LIMIT 30')] if in_hub(r) and p.get('station')=='library' else [])
 def move_player(r,p,q,now):

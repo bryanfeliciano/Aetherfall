@@ -1,4 +1,4 @@
-# Alpha 0.8.3 development preview verification
+# Alpha 0.9 development preview verification
 
 - 45 Python gameplay and HTTP integration test methods pass, including linked compilation and validation, named spell persistence, conditional move selection and profile switching, augmentation purchase, tonic brewing and consumption, temper/repair, enchanting, backup components, visual part persistence and salvage ownership.
 - Node recognized all six glyph guide templates in both stroke directions; degenerate and locked inputs rejected.
@@ -16,3 +16,8 @@ Hotfix: fixed arch projection assertions and 45 native crossing/turning renders 
 Station milestone: 47 tests pass, including HTTP rejection of banking outside a station, wrong-station crafting and distant entry, independent player sessions, recipe filtering, and defeated-player restoration. Native station fixture rendered at 11.42 ms/frame average. Actual Windows/browser station interaction remains pending.
 
 Extracted 0.8.3 archive passed all 47 tests and the controller/glyph checks. A real 0.8.2 profile created at the forge migrated successfully; remote crafting was rejected, physical forge entry exposed only smithing recipes, and Steel crafting succeeded through HTTP. Station access closed successfully.
+
+
+Alpha 0.9: 53 Python tests pass (48 prior plus five workshop regressions). Direct tests cover owner-held target identity, destructive action rejection, specialist-only authority, station proximity/state, exact operation, profession XP, ingredient cost, cancellation/decline, timeout, departure, restart refund, insufficient ingredients and dungeon departure. An actual threaded HTTP test submits a request, rejects a stranger and races two acceptance calls; exactly one returns 200, the other returns 400, with a single upgrade and experience award. Node input, rune and JS syntax tests pass; 45 native cathedral arch crossing/turning render combinations pass (5.66 ms/frame development average). HTML IDs checked for duplicates. Chromium smoke failed at launcher startup because /usr/lib/chromium/chromium was missing, so the new menu/crafting layout and physical Xbox inputs require real browser verification.
+
+Reproduce: python -m unittest -q test_game test_simulation test_workshop.
