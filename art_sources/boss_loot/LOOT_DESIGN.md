@@ -27,4 +27,4 @@ Boss rewards are finite, authoritative and persist with expedition state. Materi
 - Its treasury can contain equipment recovered from actual previously defeated expeditions where records exist. Preserve appearance, creator/provenance and appropriate progression. Use one-time recovery eligibility to avoid duplicating original active items or EP.
 - When an eligible fallen-player record is missing, use original procedural relics from anonymous fictional adventurers instead.
 
-The four sheets contain 36 individual source art icons. Crafted equipment appearances are reference examples; keep the eventual modular overlays customizable and independently colorable.
+The four sheets contain 40 individual source art icons. Crafted equipment appearances are reference examples; keep the eventual modular overlays customizable and independently colorable.
