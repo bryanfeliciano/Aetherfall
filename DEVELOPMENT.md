@@ -25,3 +25,11 @@ Begin with real browser solo and 4-player gameplay testing; check performance us
 - Crafting is simplified, uses generic materials and NPC-equivalent access. No shared crafting chest, detailed material component conservation, alchemy experiments or player-generated recipe graphs.
 - Relic awakening is level/EP-based and reforging transfers accumulated EP once; deeper judgment and fully equipped relic identity need further work.
 - Test suite checks selected transactions and simulation paths; concurrent purchases, durable profile consistency after crashes and live browser rendering need further tests.
+
+
+## Alpha 0.3 development checkpoint
+User reported successful Alpha 0.2 launch on the Windows Dell G15. Baseline preserved in the prior ZIP and local Git history. Alpha 0.3 extends the authority-based combat and spell rules without changing the database table format.
+
+Verification: Python byte compilation, Node syntax and nine automated test methods passed. Tests cover existing baseline paths, bounded multi-target spell mechanics, frost status, class/secondary power activation and cooldown, weapon reach, collision-safe dodge, legacy profile loading, new enemy roster and the upgraded two-client HTTP flow including casting a Nova and class power. Actual Alpha 0.3 browser/Windows multiplayer gameplay remains unverified here. No new runtime dependencies.
+
+Resume: validate Alpha 0.3 visually on the host, improve animation atlases and support role mechanics, then expand the cooperative profession/crafting contribution system and spell discovery. Full typed graph/drawing, martial transition graph, deeper lineage, persistent expedition checkpoints and robust retry handling remain incomplete.

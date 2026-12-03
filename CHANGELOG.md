@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3 alpha
+- Fourteen class powers and secondary-class skill access, with resource costs and cooldowns.
+- Weapon-specific attack damage, reach, windup, recovery and first-person silhouettes.
+- Spell compiler accepts elemental rune combinations, Bolt/Cone/Nova forms and Focus/Lingering modifiers, with bounded target counts and status effects.
+- Dodge, stance cycling, healing consumables, technique/spell mastery, level-scaled resources.
+- Archer and Sentinel enemy roles, Warden rage phase, enemy attack telegraphs and health bars.
+- Nearby party members receive partial rewards on kills; persistent 0.2 profiles migrate with defaults.
+- Nine automated test methods, including upgraded HTTP integration.
+
 ## 0.2 alpha
 - Procedural connected crypts, bounded enemy counts, navigation and adaptive Warden bosses.
 - Timed strike windup, telegraphed enemy attacks, guard/parry, ready checks and wipe recovery.
