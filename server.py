@@ -64,6 +64,14 @@ def spawn(r):
         kind='Warden' if r['wave']%3==0 and i==0 else ('Stalker' if i%3==1 else 'Skeleton')
         hp=22+r['wave']*6+(65 if kind=='Warden' else 0)
         r['enemies'].append(dict(id=i,x=x,y=y,a=0,hp=hp,maxhp=hp,kind=kind,windup=0,next=0,learn={},frame=0))
+    # Eligible fallen adventurers can appear as spectral opponents.
+    if r['wave']>1 and cells and len(r['enemies'])<23:
+        for eid,data in db.execute("SELECT id,data FROM archive WHERE kind='Echo' ORDER BY id DESC LIMIT 30"):
+            echo=json.loads(data)
+            if not echo['recovered'] and echo['wave']<=r['wave']:
+                x,y=cells[-1];hp=30+r['wave']*8
+                r['enemies'].append(dict(id=count,x=x,y=y,a=0,hp=hp,maxhp=hp,kind='Echo',windup=0,next=0,learn={},echo=eid,frame=0))
+                break
     r['status']='Survive the wave'
     for p in party: p['ready']=False
 def distance_map(r, x,y):
@@ -100,6 +108,15 @@ def hit(r,t,p,now):
         p['notice']=f'{e["kind"]}: {int(damage)} damage'
         if e['hp']<=0:
             r['enemies'].remove(e);award(t,p,r,e)
+            if e.get('echo') and len(p['items'])<capacity(p):
+                row=db.execute("SELECT data FROM archive WHERE id=?",(e['echo'],)).fetchone()
+                if row:
+                    snap=json.loads(row[0])
+                    if not snap['recovered']:
+                        p['items'].append(dict(snap['weapon'],id=uuid.uuid4().hex,ep=0))
+                        snap['recovered']=True
+                        db.execute('UPDATE archive SET data=? WHERE id=?',(json.dumps(snap),e['echo']))
+                        persist(t,p)
 def death(t,p,r):
     snap=dict(name=p['name'],cls=p['cls'],weapon=p['weapon'],ancestry=p['ancestry'],wave=r['wave'],recovered=False)
     db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Echo',json.dumps(snap)))
@@ -245,7 +262,13 @@ def sanctuary(action,q,t,p,r):
     elif action=='reforge':
         if not p['relic'] or not p['relic']['awakened'] or p['materials']<5: raise ValueError('Awaken relic and collect five materials')
         p['materials']-=5
-        p['weapon'],p['relic']['item']=dict(p['relic']['item'],kind=CLASSES[p['cls']][3]),p['weapon']
+        # Keep the ancestral identity reserved in the relic slot, while transferring
+        # its accumulated EP into the current weapon exactly once.
+        ancestral=p['relic']['item']
+        ancestral['kind']=CLASSES[p['cls']][3]
+        p['weapon']['ep']+=ancestral['ep']
+        ancestral['ep']=0
+        p['weapon']['material']=ancestral['material']
         p['relic']['awakened']=False
     else: raise ValueError('Unknown sanctuary action')
     persist(t,p)
