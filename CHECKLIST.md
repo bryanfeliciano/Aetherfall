@@ -5,7 +5,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Feature | Status | Scope |
 |---|---|---|
 | Original prototype extraction and execution | T | Syntax and two-client smoke |
-| Procedural connected dungeon | T | 20 seeds |
+| Procedural connected dungeon | T | 20 seeds; procedural floor transitions |
 | Solo/co-op readiness, movement, wave progression | T | HTTP tests; live UI pending |
 | Timed attacks, parry, wipe | T | Simulation and attack-after-power regression tests |
 | Adaptive boss | T | Repeated-signature resistance and rage phase |
@@ -21,8 +21,10 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Aether Exchange | T | Escrow purchase and repeat rejection |
 | Community Armory/Library | I | Publish and browse |
 | Echoes and equipment recovery | P | Encounter and one-time record recovery; encounter UI not verified |
-| Descendants and relic | P | Random ancestry, reserved relic and simplified awakening |
+| Descendants and relic | P | Inherited ancestry, talents, lineage, judgment and preserved relic identity |
 | Gothic first-person sprite rendering | P | Generated sprite layers and weapon-specific silhouettes; fuller production artwork pending |
-| Actual browser, Windows, LAN, VPN tests | O | User verified 0.2 launch and 0.3 potion/Shield Bash; 0.4 live attack re-test pending |
+| Actual browser, Windows, LAN, VPN tests | O | User verified 0.4 attack fix; 0.5 live test pending |
 | Standalone design | T | Original DESIGN.md and handoff retained |
 | Artificing | Excluded | Future standalone only |
+
+| Persistent expedition checkpoints | T | Active room seed/wave/HP, two-client restart; transient clocks reset |

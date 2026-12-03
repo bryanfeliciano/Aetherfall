@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5 alpha
+- Persistent active expedition checkpoints with map seed, floor, wave, remaining enemies and player runtime state.
+- Reconnection of previously admitted players after host restart; pause when no living players are connected.
+- New procedural floor after every third cleared wave, four atmospheric themes and ally markers.
+- Persistent lineage history, randomized inherited ancestry and talents.
+- Ancestral relic worthiness earned through bosses and parries, identity-preserving reforge and equip.
+- Fourteen automated test methods, including restart/reconnect and relic identity.
+- Stamina regeneration balance carried forward for a future combat tuning milestone.
+
 ## 0.4 alpha
 - Buffered attacks during recovery, held Space and mouse strikes, independent Strike/Cast buttons, practice swings and authoritative attack feedback. Errors remain visible briefly instead of vanishing on the next poll.
 - Named ingredients with wave-dependent loot and generic-material fallback, armor/weapon crafting targets, individual profession levels.
