@@ -824,4 +824,26 @@ class SanctuaryStationTests(unittest.TestCase):
         s.sanctuary('heal',{},'altar-test',p,r)
         self.assertEqual(p['hp'],p['maxhp'])
 
+class DungeonClearRestorationTests(unittest.TestCase):
+    def test_full_clear_restores_survivors_once(self):
+        r=s.new_room();r.update(safe=False,hub=False,wave=1,cleared=0,enemies=[])
+        a=s.new_player({'cls':'Warrior','ancestry':'Human'},'clear-warrior')
+        b=s.new_player({'cls':'Wizard','ancestry':'Human'},'clear-wizard')
+        fallen=s.new_player({},'clear-fallen')
+        a.update(hp=10,mana=1,stamina=2,venom_until=time.monotonic()+10)
+        b.update(hp=20,mana=3,stamina=4)
+        fallen['hp']=0
+        r['players']={'clear-warrior':a,'clear-wizard':b,'clear-fallen':fallen}
+        s.update(r,time.monotonic(),.05)
+        for hero in (a,b):
+            self.assertEqual((hero['hp'],hero['mana'],hero['stamina']),(hero['maxhp'],hero['maxmana'],100))
+        self.assertNotIn('venom_until',a)
+        self.assertEqual(fallen['hp'],0)
+        self.assertTrue(r['safe'])
+        a.update(hp=10,mana=1,stamina=2)
+        r['safe']=False
+        s.update(r,time.monotonic(),.05)
+        self.assertLess(a['hp'],a['maxhp'])
+        self.assertLess(a['mana'],a['maxmana'])
+
 if __name__=='__main__':unittest.main()

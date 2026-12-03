@@ -140,3 +140,7 @@
 
 ## 0.1 baseline
 Fixed map, initial polling server, basic attacks, loot and bank.
+
+### Unreleased — Full dungeon-clear restoration
+- A successful dungeon clear restores surviving party members to maximum health, mana and stamina and removes temporary harmful conditions.
+- Applies once per dungeon clearance; fallen characters still use the ancestral altar.

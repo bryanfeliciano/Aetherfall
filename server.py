@@ -589,9 +589,15 @@ def update(r,now,dt):
                         hero['circle_open']=True;hero['circle_rank']=circle_rank(hero['circle_uses']);changed=True
                     if not hero['training_open']:hero['training_open']=True;changed=True
                     if changed:hero['notice']='Spell inscription and style training unlocked';persist(token,hero)
-        r['safe']=True;r['hub']=False;r['cleared']=r['wave'];r['resume_slots'].clear();r['status']='Dungeon cleared — return to the cathedral for the next gate'
-        for p in r['players'].values(): p['queued_attack']=False;p['strike']=None
-        for p in party: p['hp']=min(p['maxhp'],p['hp']+25)
+        r['safe']=True;r['hub']=False;r['cleared']=r['wave'];r['resume_slots'].clear();r['status']='Dungeon cleared — resources restored; return to the cathedral for the next gate' if first_clear else 'Dungeon cleared — return to the cathedral for the next gate'
+        for p in r['players'].values():
+            p['queued_attack']=False;p['strike']=None
+            if first_clear and p['hp']>0:
+                p.update(hp=p['maxhp'],mana=p['maxmana'],stamina=100,guard=False,warding=False,sprinting=False,ward_exhausted=False,sprint_exhausted=False)
+                for key in ('grab_until','slow_until','silence_until','venom_until','venom_next','void_until'):p.pop(key,None)
+                if p['notice']!='Spell inscription and style training unlocked':p['notice']='Dungeon cleared — health, mana and stamina restored'
+            elif not first_clear and p in party:
+                p['hp']=min(p['maxhp'],p['hp']+25)
         return
     if r['status'].startswith('Expedition paused'): r['status']='Survive the wave in '+r['theme']
     maps=r.setdefault('navigation',{})
