@@ -178,7 +178,7 @@
      }
    }
    const gear=p.weapon, kind=gear.kind==='Scepter'?'Staff':gear.kind;
-   const timings={Sword:[190,650],Axe:[340,900],Mace:[270,750],Dagger:[110,380],Bow:[320,900],Staff:[220,650],Gauntlets:[120,420],Greatsword:[480,1200],Warhammer:[500,1350]};
+   const timings={Sword:[190,650],'Short Sword':[140,480],Axe:[340,900],Mace:[270,750],Dagger:[110,380],Bow:[320,900],Staff:[220,650],Gauntlets:[120,420],Greatsword:[480,1200],Warhammer:[500,1350]};
    const [defaultWindup,defaultDuration]=timings[kind]||timings.Sword;
    const windup=(p.animation_windup??defaultWindup/1000)*1000;
    const duration=(p.animation_duration??defaultDuration/1000)*1000;
@@ -189,8 +189,9 @@
    }else if(cast){
      const castFrame=elapsed<windup?1:elapsed<windup+110?2:3;
      drawAsset(g,'MagicPose:'+castFrame,W*.13,H*.13,W*.74,H*.87);
-   }else if(kind==='Sword'){
-     drawWeapon(g,'SwordPose:'+frame,gear,W*.48,H*.15,W*.52,H*.85);
+   }else if(kind==='Sword'||kind==='Short Sword'){
+     const scale=kind==='Short Sword'?.76:1;
+     drawWeapon(g,'SwordPose:'+frame,gear,W-W*.52*scale,H-H*.85*scale,W*.52*scale,H*.85*scale);
    }else if(atlas[kind+'Pose:0']){
      const height=H*.94,width=height*208/240;
      drawWeapon(g,kind+'Pose:'+frame,gear,W-width,H-height,width,height);
@@ -210,6 +211,14 @@
    const W=g.canvas.width,H=g.canvas.height,p=state.me;
    const meters=[['HP',p.hp/p.maxhp,'#a53936'],['MP',p.mana/p.maxmana,'#315da6'],['ST',p.stamina/100,'#68934c']];
    g.font='10px Georgia';for(let i=0;i<3;i++){const [label,fraction,col]=meters[i],y=H-44+i*13;g.fillStyle='#1c171a';g.fillRect(8,y,126,11);g.strokeStyle='#ac864d';g.strokeRect(8,y,126,11);g.fillStyle=col;g.fillRect(10,y+2,122*Math.max(0,Math.min(1,fraction)),7);g.fillStyle='#f6e4bf';g.fillText(label,14,y+9)}
+   if(p.backup_weapon){
+     const icon=kind=>kind==='Short Sword'?'ArmingSword':kind==='Scepter'?'Staff':kind;
+     const x=W-139,y=H-42;
+     g.fillStyle='#211c20';g.fillRect(x,y,131,36);g.strokeStyle='#927447';g.strokeRect(x,y,131,36);
+     drawAsset(g,icon(p.weapon.kind),x+3,y+3,26,30);drawAsset(g,icon(p.backup_weapon.kind),x+102,y+4,24,28);
+     g.fillStyle='#f4ddb2';g.font='10px Georgia';g.fillText(p.weapon.kind,x+32,y+13,68);
+     g.fillStyle='#b6a990';g.fillText((inputMode==='controller'?'Y':'B')+' ⇄ '+p.backup_weapon.kind,x+32,y+26,68);
+   }
    const slots=[...['1','2','3'].map(n=>({key:n,icon:p.grimoire[n]?.runes[0],active:p.grimoire[n]?.runes.join(',')===p.runes.join(',')})),{key:inputMode==='controller'?'X':'H',icon:'Potion',count:p.potions},{key:inputMode==='controller'?'↓':'J',icon:'GreaterPotion',count:p.greater_potions}];
    const start=W/2-80;slots.forEach((slot,i)=>{let x=start+i*32,y=H-35;g.fillStyle='#211c20';g.fillRect(x,y,31,31);g.strokeStyle=slot.active?'#f3cd76':'#927447';g.strokeRect(x+.5,y+.5,30,30);if(slot.icon)drawAsset(g,'icon:'+slot.icon,x+2,y+2,27,27);g.fillStyle='#f4ddb2';g.fillText(slot.key,x+3,y+11);if(slot.count!==undefined)g.fillText(String(slot.count),x+19,y+28)});
  }

@@ -17,7 +17,7 @@ function cycleInputSetting(key){
  quickKey='';renderQuick();
 }
 const gameplayBlocked=()=>!$('quickMenu').hidden||$('game').classList.contains('show-panels');
-function clearInput(){keys={};mouseHeld=false;mouseGuard=false;padState=null}
+function clearInput(){keys={};mouseHeld=false;mouseGuard=false;padState=null;controller.yStarted=null;controller.yLong=false}
 window.addEventListener('keydown',e=>{
  if(!state)return;
  inputMode='keyboard';
@@ -31,13 +31,14 @@ window.addEventListener('keydown',e=>{
      return;
    }
    if(e.code==='Enter'&&e.target.matches('button'))return;
-   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','KeyZ','KeyI','KeyC','KeyF'].includes(e.code))e.preventDefault();
+   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','KeyZ','KeyI','KeyC','KeyF','KeyB'].includes(e.code))e.preventDefault();
    if(!e.repeat){
      if(['Escape','KeyZ','KeyI','KeyC'].includes(e.code))closeQuick();
      else if(e.code==='ArrowUp'||e.code==='ArrowDown')navigateQuick(e.code==='ArrowUp'?-1:1);
      else if(e.code==='ArrowLeft'||e.code==='ArrowRight')cycleQuickTab(e.code==='ArrowLeft'?-1:1);
      else if(e.code==='Enter')activateQuick();
      else if(e.code==='KeyF')toggleQuickFavorite();
+     else if(e.code==='KeyB')assignQuickBackup();
    }
    return;
  }
@@ -53,7 +54,7 @@ window.addEventListener('keydown',e=>{
  if(e.target.matches('button')&&e.code==='Space')return;
  keys[e.code]=true;
  if(['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
- const actions={Space:'attack',KeyF:'spell',KeyQ:'power',KeyE:'secondary_power',KeyR:'dodge',KeyH:'potion',KeyJ:'greater_potion',KeyT:'switch_stance',KeyG:'interact',KeyX:'throw_pebble'};
+ const actions={Space:'attack',KeyF:'spell',KeyQ:'power',KeyE:'secondary_power',KeyR:'dodge',KeyH:'potion',KeyJ:'greater_potion',KeyT:'switch_stance',KeyG:'interact',KeyX:'throw_pebble',KeyB:'swap_weapon'};
  if(!e.repeat&&actions[e.code])queue(actions[e.code]);
  if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code))queue('select_spell',{slot:e.code.slice(-1)});
 });
@@ -174,6 +175,8 @@ function openPanels(){
  if(inputMode==='controller')focusPanel(0);
 }
 $('panelClose').onclick=()=>{$('game').classList.remove('show-panels');clearInput()};
+$('playSwap').onclick=()=>queue('swap_weapon');
+$('assignBackup').onclick=()=>{if(selected)queue('assign_backup',{item:selected})};
 $('favoriteSelected').onclick=()=>{if(selected)queue('toggle_favorite',{item:selected})};
 function paintClass(){
  const paloma=$('ancestry').value==='Paloma';
@@ -246,6 +249,7 @@ function previewRecipe(){
  $('ingredients').textContent=specialty+' · '+Object.entries(cost).map(([k,v])=>v+' '+k).join(', ')+' or '+fallback+' generic materials';
  $('resourceStock').textContent='Stock: '+Object.entries(p.resources).map(([k,v])=>k+' '+v).join(' · ');
 }
+function weaponIcon(kind){return kind==='Short Sword'?'ArmingSword':kind==='Scepter'?'Staff':kind}
 function itemName(i){return i.material+' '+i.kind+' · EP '+i.ep}
 function row(parent,label,fn,button){let div=document.createElement('div');div.className='item';let span=document.createElement('span');span.textContent=label;div.append(span);if(button){let b=document.createElement('button');b.textContent=button;b.onclick=fn;div.append(b)}else div.onclick=fn;parent.append(div);return div}
 function updateUI(){
@@ -263,14 +267,14 @@ function updateUI(){
  $('playFeedback').textContent=(p.attack_feedback||'')+' · '+powers[p.cls]+(cooldown(p.power_at)?' '+cooldown(p.power_at)+'s':' ready');
  if(!$('quickMenu').hidden)renderQuick();
  $('safe').style.display=state.safe?'block':'none';
- $('character').textContent=p.name+' · '+p.ancestry+' · Gen '+p.generation+' · '+p.talent+' · '+p.cls+(p.secondary?' / '+p.secondary:'')+' Lv '+p.level+' · XP '+p.xp+' | Gold '+p.gold+' | Bank '+state.bank+' | Materials '+p.materials+' | '+p.profession+' '+p.skill+' | '+itemName(p.weapon)+' | Armor '+p.armor.material+' | Durability '+p.weapon.durability+' | '+p.runes.join(' + ')+' '+p.spell_form+' / '+p.spell_modifier+' | '+p.stance+' '+p.technique+(p.relic?' | Relic '+(p.relic.awakened?'awakened':'dormant'):'')+(p.ready?' | Ready':'');
+ $('character').textContent=p.name+' · '+p.ancestry+' · Gen '+p.generation+' · '+p.talent+' · '+p.cls+(p.secondary?' / '+p.secondary:'')+' Lv '+p.level+' · XP '+p.xp+' | Gold '+p.gold+' | Bank '+state.bank+' | Materials '+p.materials+' | '+p.profession+' '+p.skill+' | '+itemName(p.weapon)+' ('+p.active_weapon_slot+') | Other weapon '+itemName(p.backup_weapon)+' | Armor '+p.armor.material+' | Durability '+p.weapon.durability+' | '+p.runes.join(' + ')+' '+p.spell_form+' / '+p.spell_modifier+' | '+p.stance+' '+p.technique+(p.relic?' | Relic '+(p.relic.awakened?'awakened':'dormant'):'')+(p.ready?' | Ready':'');
  $('relicStatus').textContent=p.relic?itemName(p.relic.item)+' · '+(p.relic.equipped?'Equipped':p.relic.awakened?'Awakened':'Dormant')+' · Worthiness '+p.worthiness+'/5 (level 3 required)':'No ancestral relic yet';
- let key=JSON.stringify([p.lineage,p.items,state.market,state.archive,state.orders,selected,state.capacity,p.profession,p.favorites]);if(key===uiKey)return;uiKey=key;
+ let key=JSON.stringify([p.lineage,p.items,state.market,state.archive,state.orders,selected,state.capacity,p.profession,p.favorites,state.safe,p.weapon.id,p.backup_weapon.id]);if(key===uiKey)return;uiKey=key;
  $('lineage').replaceChildren();for(const ancestor of [...p.lineage].reverse())row($('lineage'),'Gen '+ancestor.generation+' · '+ancestor.name+' · '+ancestor.ancestry+' · Lv '+ancestor.level+' · Wave '+ancestor.wave,()=>{});
  $('inventory').replaceChildren();if(!p.items.length)$('inventory').textContent='Empty';else $('inventory').append(document.createTextNode(p.items.length+' / '+state.capacity+' slots'));
- for(const i of p.items){let el=row($('inventory'),(p.favorites.includes(i.id)?'★ ':'')+itemName(i),()=>{selected=i.id;updateUI()});let icon=document.createElement('canvas');icon.width=30;icon.height=34;icon.className='itemIcon';el.prepend(icon);let g=icon.getContext('2d');g.imageSmoothingEnabled=false;AetherRenderer.loaded.then(()=>AetherRenderer.drawAsset(g,i.kind==='Armor'?'Helm':i.kind==='Scepter'?'Staff':i.kind,0,0,30,34));if(i.id===selected)el.classList.add('selected')}
- const picked=p.items.find(i=>i.id===selected);$('favoriteSelected').disabled=!picked||picked.kind==='Armor';$('favoriteSelected').textContent=p.favorites.includes(selected)?'★ Remove favorite':'☆ Favorite selected';
- $('orders').replaceChildren();for(const order of state.orders){let mine=order.requester===p.public_id;row($('orders'),order.name+' · '+order.recipe+' ('+order.slot+')',()=>queue(mine?'cancel_order':'fulfill_order',{id:order.id}),mine?'Cancel':'Fulfill')}
+ for(const i of p.items){let el=row($('inventory'),(p.favorites.includes(i.id)?'★ ':'')+itemName(i),()=>{selected=i.id;updateUI()});let icon=document.createElement('canvas');icon.width=30;icon.height=34;icon.className='itemIcon';el.prepend(icon);let g=icon.getContext('2d');g.imageSmoothingEnabled=false;AetherRenderer.loaded.then(()=>AetherRenderer.drawAsset(g,i.kind==='Armor'?'Helm':weaponIcon(i.kind),0,0,30,34));if(i.id===selected)el.classList.add('selected')}
+ const picked=p.items.find(i=>i.id===selected);$('assignBackup').disabled=!state.safe||!picked||picked.kind==='Armor';$('favoriteSelected').disabled=!picked||picked.kind==='Armor';$('favoriteSelected').textContent=p.favorites.includes(selected)?'★ Remove favorite':'☆ Favorite selected';
+ $('orders').replaceChildren();for(const order of state.orders){let mine=order.requester===p.public_id;row($('orders'),order.name+' · '+order.recipe+' ('+({weapon:'active weapon',backup_weapon:'other weapon',armor:'armor'}[order.slot]||order.slot)+')',()=>queue(mine?'cancel_order':'fulfill_order',{id:order.id}),mine?'Cancel':'Fulfill')}
  $('market').replaceChildren();for(const m of state.market)row($('market'),itemName(m.item)+' · '+m.price+' gold',()=>queue('buy',{item:m.id}),'Buy');
  $('archive').replaceChildren();for(const rec of state.archive){let d=rec.data;row($('archive'),rec.kind+' · '+d.name+' · '+(d.item?itemName(d.item):d.runes?d.runes.join(' + '):'wave '+d.wave),()=>queue('recover',{id:rec.id}),rec.kind==='Echo'&&!d.recovered?'Recover':null)}
 }
@@ -322,7 +326,7 @@ let quickTab='favorites',quickIndex=0,quickRows=[],quickKey='';
 const controls=[
  ['Move','W A S D','Left stick'],['Look / turn','Mouse / ← →','Right stick'],
  ['Attack (hold to repeat)','Left mouse / Space','RT'],['Guard / timed parry','Right mouse / Shift','LT'],
- ['Cast selected spell','F','RB'],['Class power','Q','LB'],['Secondary power','E','Y'],
+ ['Cast selected spell','F','RB'],['Class power','Q','LB'],['Secondary power','E','Hold Y'],['Swap primary / backup','B','Tap Y'],
  ['Interact / open chest','G','A'],['Evade','R','B'],['Healing potion','H','X'],
  ['Greater potion','J','D-pad ↓'],['Spell slots','1 / 2 / 3','D-pad ← / →'],
  ['Cycle stance','T','Right stick click'],['Throw pebble','X','Left stick click'],
@@ -362,13 +366,14 @@ function markQuick(scroll=false){
 }
 function activateQuick(){quickRows[quickIndex]?.run?.()}
 function toggleQuickFavorite(){quickRows[quickIndex]?.toggle?.()}
+function assignQuickBackup(){quickRows[quickIndex]?.backup?.()}
 function quickAction(action,extra={}){
  queue(action,extra);closeQuick();
 }
 function renderQuick(){
  if(!state||$('quickMenu').hidden)return;
  const p=state.me,favorites=p.favorites||[];
- const key=JSON.stringify([quickTab,p.weapon,p.items,p.relic,p.potions,p.greater_potions,favorites,state.safe,p.ready,p.hp<=0,quickTab==='controls'?[padState?.id,inputPreferences]:null]);
+ const key=JSON.stringify([quickTab,p.weapon,p.backup_weapon,p.active_weapon_slot,p.items,p.relic,p.potions,p.greater_potions,favorites,state.safe,p.ready,p.hp<=0,quickTab==='controls'?[padState?.id,inputPreferences]:null]);
  if(key===quickKey)return;
  quickKey=key;
  const rows=$('quickRows');rows.replaceChildren();quickRows=[];
@@ -395,9 +400,9 @@ function renderQuick(){
    {id:'potion',label:'Healing potion · '+p.potions,icon:'icon:Potion',available:p.potions>0},
    {id:'greater_potion',label:'Greater potion · '+p.greater_potions,icon:'icon:GreaterPotion',available:p.greater_potions>0}
  ];
- const relic=p.relic?.awakened&&!p.relic.equipped?p.relic.item:null;
- const weapons=[p.weapon,...p.items.filter(i=>i.kind!=='Armor'),...(relic?[relic]:[])].map(i=>({
-   id:i.id,label:itemName(i)+(i.id===p.relic?.item?.id?' · Ancestral relic':'')+(i.id===p.weapon.id?' · Equipped':''),icon:i.kind==='Scepter'?'Staff':i.kind,available:true
+ const relic=p.relic?.awakened&&!p.relic.equipped&&p.backup_weapon.id!==p.relic.item.id?p.relic.item:null;
+ const weapons=[p.weapon,p.backup_weapon,...p.items.filter(i=>i.kind!=='Armor'),...(relic?[relic]:[])].map(i=>({
+   id:i.id,label:itemName(i)+(i.id===p.relic?.item?.id?' · Ancestral relic':'')+(i.id===p.weapon.id?' · Active '+p.active_weapon_slot:i.id===p.backup_weapon.id?' · '+(p.active_weapon_slot==='primary'?'Backup':'Primary'):''),icon:weaponIcon(i.kind),available:true
  }));
  const favoritesSet=new Set(favorites);
  if(quickTab==='favorites'||quickTab==='inventory'){
@@ -412,15 +417,17 @@ function renderQuick(){
        if(favorited)run=equip;
        else if(isPotion)run=()=>quickAction(entry.id);
        else if(entry.id===p.weapon.id)run=undefined;
+       else if(entry.id===p.backup_weapon.id)run=()=>quickAction('swap_weapon');
        else if(state.safe)run=entry.id===relic?.id?()=>quickAction('equip_relic'):()=>quickAction('equip',{item:entry.id});
      }
-     addQuickRow(entry.label,run,toggle,favorited,entry.icon);
+     const backup=quickTab==='inventory'&&state.safe&&p.items.some(i=>i.id===entry.id&&i.kind!=='Armor')?()=>queue('assign_backup',{item:entry.id}):null;
+     addQuickRow(entry.label,run,toggle,favorited,entry.icon,backup);
    }
    if(!entries.length)rows.textContent='No favorites. Open Inventory and mark a weapon or potion with ★.';
    if(quickTab==='inventory'){
      for(const armor of p.items.filter(i=>i.kind==='Armor'))addQuickRow(itemName(armor),state.safe?()=>quickAction('equip',{item:armor.id}):undefined,null,false,'Helm');
      addQuickRow('Character, crafting & marketplace',openPanels);
-     $('quickHint').textContent='Mark up to 8 weapons or potion types with ★. Favorited weapons can be swapped during combat after recovery. Empty potions stay bookmarked.';
+     $('quickHint').textContent='Mark up to 8 weapons or potion types with ★. Favorited weapons can be swapped during combat after recovery. Empty potions stay bookmarked. Select a weapon and press B / Y or Set backup at the sanctuary.';
    }
  }else{
    if(state.safe){
@@ -435,8 +442,8 @@ function renderQuick(){
  }
  quickIndex=Math.max(0,Math.min(quickIndex,quickRows.length-1));markQuick();
 }
-function addQuickRow(label,run,toggle,favorited=false,icon){
- const index=quickRows.length;quickRows.push({run,toggle});
+function addQuickRow(label,run,toggle,favorited=false,icon,backup=null){
+ const index=quickRows.length;quickRows.push({run,toggle,backup});
  const row=document.createElement('div');row.className='quickRow';
  if(icon){
    const canvas=document.createElement('canvas');canvas.width=32;canvas.height=36;
@@ -450,6 +457,7 @@ function addQuickRow(label,run,toggle,favorited=false,icon){
    star.setAttribute('aria-pressed',String(favorited));star.setAttribute('aria-label',(favorited?'Remove favorite: ':'Favorite: ')+label);
    star.onclick=()=>{quickIndex=index;markQuick();toggle()};row.append(star);
  }
+ if(backup){const button=document.createElement('button');button.textContent='Set backup';button.onclick=()=>{quickIndex=index;backup()};row.append(button)}
  row.onclick=()=>{quickIndex=index;markQuick()};$('quickRows').append(row);
 }
 $('playFavorites').onclick=()=>openQuick('favorites');
@@ -473,7 +481,7 @@ function pollController(now){
  padState=document.hasFocus()?sampled:null;
  if(!padState||!state)return;
  const {edge,navigate}=padState;
- if(Math.abs(padState.forward)+Math.abs(padState.strafe)+Math.abs(padState.look)>.05||padState.attack||padState.guard||Array.from({length:17},(_,i)=>edge(i)).some(Boolean))inputMode='controller';
+ if(Math.abs(padState.forward)+Math.abs(padState.strafe)+Math.abs(padState.look)>.05||padState.attack||padState.guard||padState.swapWeapon||padState.secondaryPower||Array.from({length:17},(_,i)=>edge(i)).some(Boolean))inputMode='controller';
  if(!$('quickMenu').hidden){
    if(edge(1)||edge(9)){closeQuick();return}
    if(edge(4)||edge(14))cycleQuickTab(-1);
@@ -482,6 +490,7 @@ function pollController(now){
    if(quickTab==='controls'&&Math.abs(padState.lookY)>.1)$('quickCard').scrollBy(0,padState.lookY*300*dt);
    if(edge(0))activateQuick();
    if(edge(2))toggleQuickFavorite();
+   if(edge(3)){assignQuickBackup();controller.yStarted=null;controller.yLong=false}
    return;
  }
  if($('game').classList.contains('show-panels')){
@@ -495,7 +504,9 @@ function pollController(now){
  if(edge(8)){openQuick('controls');return}
  if(edge(12)){openQuick('favorites');return}
  a+=padState.look*inputPreferences.controllerLook*dt;
- const buttons={0:'interact',1:'dodge',2:'potion',3:'secondary_power',4:'power',5:'spell',10:'throw_pebble',11:'switch_stance',13:'greater_potion'};
+ if(padState.swapWeapon)queue('swap_weapon');
+ if(padState.secondaryPower)queue('secondary_power');
+ const buttons={0:'interact',1:'dodge',2:'potion',4:'power',5:'spell',10:'throw_pebble',11:'switch_stance',13:'greater_potion'};
  for(const [button,action] of Object.entries(buttons))if(edge(Number(button)))queue(action);
  if(edge(14))cycleSpell(-1);
  if(edge(15))cycleSpell(1);

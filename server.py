@@ -27,10 +27,9 @@ def profile(t):
     row=db.execute('SELECT data FROM profiles WHERE token=?',(t,)).fetchone()
     return json.loads(row[0]) if row else {}
 def persist(t,p):
+    sync_relic(p)
     prune_favorites(p)
-    if p.get('relic') and p['relic'].get('equipped'):
-        p['relic']['item']=copy.deepcopy(p['weapon'])
-    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites')
+    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot')
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
 def walk(r,x,y):
     return math.isfinite(x) and math.isfinite(y) and 0<=x<len(r['map'][0]) and 0<=y<len(r['map']) and r['map'][int(y)][int(x)]=='.'
@@ -109,6 +108,8 @@ def new_player(q,t):
            ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire=starter_grimoire(),lineage=[],talent='None',worthiness=0,circle_open=False,circle_rank=1,circle_uses=0,training_open=False,style_moves=[],augmentation='None',martial_hits=0,favorites=['potion','greater_potion'])
     stored=profile(t)
     p.update(stored)
+    if 'backup_weapon' not in p: p['backup_weapon']=item(p['cls'],kind=SIDEARMS[p['cls']])
+    p.setdefault('active_weapon_slot','primary')
     if stored and 'training_open' not in stored:p['training_open']=True
     # Existing spellbooks remain available after migration.
     if stored and 'circle_rank' not in stored:
@@ -256,7 +257,7 @@ def award(t,p,r,e):
     if p['xp']>=p['level']*25:
         p['xp']-=p['level']*25;level_up(p,heal=True)
     if len(p['items'])<capacity(p):
-        p['items'].append(item(p['cls'],rng.choice(['Iron','Steel','Silver']) if r['wave']>1 else 'Iron',kind=rng.choice([CLASSES[p['cls']][3], 'Armor'])))
+        p['items'].append(item(p['cls'],rng.choice(['Iron','Steel','Silver']) if r['wave']>1 else 'Iron',kind=rng.choice([CLASSES[p['cls']][3],CLASSES[p['cls']][3],SIDEARMS[p['cls']], 'Armor','Armor'])))
     if e['kind']=='Warden': p['worthiness']+=3
     if p['relic'] and p['level']>=3 and p['worthiness']>=5 and not p['relic'].get('awakened'):
         p['relic']['awakened']=True;p['notice']='Your ancestral relic awakens'
@@ -330,6 +331,8 @@ def death(t,p,r):
     p['lineage'].append(dict(generation=p['generation'],name=p['name'],ancestry=p['ancestry'],talent=p['talent'],level=p['level'],wave=r['wave']))
     p['lineage']=p['lineage'][-20:]
     p['weapon']=item(p['cls'])
+    p['backup_weapon']=item(p['cls'],kind=SIDEARMS[p['cls']])
+    p['active_weapon_slot']='primary'
     p['generation']+=1
     # Use one parent's existing lineage and a randomized second parent's ancestry.
     parent=rng.choice(p['ancestry'].split(' / '))
@@ -469,7 +472,7 @@ def refund_orders(r,p):
     r['orders']=[order for order in r['orders'] if order['requester']!=p['public_id']]
 
 def validate_recipe(p,recipe,slot):
-    if recipe not in RECIPES or slot not in ('weapon','armor'): raise ValueError('Unknown recipe or slot')
+    if recipe not in RECIPES or slot not in ('weapon','backup_weapon','armor'): raise ValueError('Unknown recipe or slot')
     if recipe in ('Greatsword','Warhammer') and len(p['items'])>=capacity(p): raise ValueError('Free an inventory slot')
     if recipe in ('Pack','Bag') and p['pack']>=(1 if recipe=='Pack' else 2): raise ValueError('Already upgraded')
     if recipe=='Rune Research' and not p['circle_open']: raise ValueError('Complete your first wave before rune research')
@@ -506,7 +509,7 @@ FAVORITE_LIMIT=8
 POTION_HEAL={'potion':('potions',45),'greater_potion':('greater_potions',85)}
 
 def favorite_candidates(p):
-    owned=[p['weapon'],*p['items']]
+    owned=[p['weapon'],p['backup_weapon'],*p['items']]
     if p['relic'] and p['relic'].get('awakened'): owned.append(p['relic']['item'])
     return set(POTION_HEAL)|{i['id'] for i in owned if i['kind'] in WEAPONS}
 
@@ -521,22 +524,69 @@ def consume_potion(p,action):
     p['hp']=min(p['maxhp'],p['hp']+heal)
     p['notice']='Healing potion consumed'
 
-def equip_item(p,i):
-    key='armor' if i['kind']=='Armor' else 'weapon'
-    p['items'].remove(i)
-    if key=='weapon' and p['relic'] and p['relic'].get('equipped'):
-        p['relic']['item']=copy.deepcopy(p['weapon'])
-        p['relic']['equipped']=False
+def sync_relic(p):
+    relic=p.get('relic')
+    if not relic: return
+    relic_id=relic['item']['id']
+    equipped=next((gear for gear in (p['weapon'],p['backup_weapon']) if gear['id']==relic_id),None)
+    if equipped: relic['item']=copy.deepcopy(equipped)
+    relic['equipped']=p['weapon']['id']==relic_id
+
+def replace_loadout_weapon(p,field,weapon):
+    previous=p[field]
+    if p['relic'] and previous['id']==p['relic']['item']['id']:
+        p['relic']['item']=copy.deepcopy(previous)
     else:
-        p['items'].append(p[key])
-    p[key]=i
+        p['items'].append(previous)
+    p[field]=weapon
+    sync_relic(p)
+
+def equip_item(p,i):
+    p['items'].remove(i)
+    if i['kind']=='Armor':
+        p['items'].append(p['armor'])
+        p['armor']=i
+    else:
+        replace_loadout_weapon(p,'weapon',i)
+
+def assign_backup(p,key):
+    weapon=next((i for i in p['items'] if i['id']==key and i['kind'] in WEAPONS),None)
+    if weapon is None: raise ValueError('Select an owned weapon from your inventory')
+    field='backup_weapon' if p['active_weapon_slot']=='primary' else 'weapon'
+    p['items'].remove(weapon)
+    replace_loadout_weapon(p,field,weapon)
+    p['notice']=weapon['material']+' '+weapon['kind']+' assigned as backup'
+
+def swap_weapon_slots(p):
+    p['weapon'],p['backup_weapon']=p['backup_weapon'],p['weapon']
+    p['active_weapon_slot']='backup' if p['active_weapon_slot']=='primary' else 'primary'
+    sync_relic(p)
+
+def check_weapon_swap(p,now,safe):
+    if p['hp']<=0: raise ValueError('Restore first')
+    if not safe and (p['strike'] or now<p['last']):
+        raise ValueError('Wait for attack recovery before swapping weapons')
+
+def finish_weapon_swap(p,now,safe):
+    p['queued_attack']=False
+    if not safe: p['last']=now+.5
+    p['event']+=1
+    p['animation']='swap'
+    p['notice']=p['weapon']['material']+' '+p['weapon']['kind']+' equipped'
+
+def swap_weapon(p,now,safe):
+    check_weapon_swap(p,now,safe)
+    swap_weapon_slots(p)
+    finish_weapon_swap(p,now,safe)
 
 def equip_ancestral_relic(p):
     relic=p['relic']
     if not relic or not relic['awakened'] or relic.get('equipped'): raise ValueError('Awaken the dormant relic first')
-    if len(p['items'])>=capacity(p): raise ValueError('Free one inventory slot')
-    p['items'].append(p['weapon'])
-    p['weapon']=copy.deepcopy(relic['item']);relic['equipped']=True
+    if p['backup_weapon']['id']==relic['item']['id']:
+        swap_weapon_slots(p)
+    else:
+        if len(p['items'])>=capacity(p): raise ValueError('Free one inventory slot')
+        replace_loadout_weapon(p,'weapon',copy.deepcopy(relic['item']))
     p['notice']='Ancestral relic equipped'
 
 def toggle_favorite(p,key):
@@ -555,16 +605,15 @@ def activate_favorite(p,key,now,safe):
         consume_potion(p,key)
         return
     if p['weapon']['id']==key: return
-    if not safe and (p['strike'] or now<p['last']):
-        raise ValueError('Wait for attack recovery before swapping weapons')
+    if p['backup_weapon']['id']==key:
+        swap_weapon(p,now,safe)
+        return
+    check_weapon_swap(p,now,safe)
     if p['relic'] and p['relic']['item']['id']==key:
         equip_ancestral_relic(p)
     else:
         equip_item(p,next(i for i in p['items'] if i['id']==key))
-    weapon=p['weapon']
-    p['queued_attack']=False
-    if not safe: p['last']=now+.5
-    p['notice']=weapon['material']+' '+weapon['kind']+' equipped'
+    finish_weapon_swap(p,now,safe)
 
 def sanctuary(action,q,t,p,r):
     if action=='start':
@@ -596,6 +645,7 @@ def sanctuary(action,q,t,p,r):
         if not row or row[0]==t or bank(t)<row[1] or len(p['items'])>=capacity(p): raise ValueError('Purchase unavailable')
         save(t,bank(t)-row[1]);save(row[0],bank(row[0])+row[1]);p['items'].append(json.loads(row[2]))
         db.execute('DELETE FROM market WHERE id=?',(q['item'],))
+    elif action=='assign_backup': assign_backup(p,q.get('item'))
     elif action=='profession':
         if q.get('value') not in PROFESSIONS: raise ValueError('Unknown profession')
         p['profession']=q['value']
@@ -631,7 +681,7 @@ def sanctuary(action,q,t,p,r):
         if not all(p['resources'][k]>=v for k,v in cost.items()): raise ValueError('Work orders require the listed raw materials')
         for k,v in cost.items(): p['resources'][k]-=v
         p['order_escrow']=dict(cost)
-        r['orders'].append(dict(id=secrets.token_hex(8),requester=p['public_id'],name=p['name'],recipe=recipe,slot=slot,cost=cost))
+        r['orders'].append(dict(id=secrets.token_hex(8),requester=p['public_id'],name=p['name'],recipe=recipe,slot=slot,cost=cost,target=p[slot]['id'] if recipe in (*MATERIALS,'Enchant','Frost Ward','Repair') else None))
         p['notice']='Work order posted'
     elif action in ('fulfill_order','cancel_order'):
         order=next((o for o in r['orders'] if o['id']==q.get('id')),None)
@@ -644,8 +694,12 @@ def sanctuary(action,q,t,p,r):
             for k,v in order['cost'].items(): p['resources'][k]+=v
         else:
             if hero is p or RECIPES[order['recipe']][0]!=p['profession']: raise ValueError('Requires another player with the matching profession')
-            validate_recipe(hero,order['recipe'],order['slot'])
-            apply_recipe(hero,order['recipe'],order['slot'])
+            slot=order['slot']
+            if order.get('target'):
+                slot=next((field for field in ('weapon','backup_weapon','armor') if hero[field]['id']==order['target']),None)
+                if slot is None: raise ValueError('Requester must equip the original work order target')
+            validate_recipe(hero,order['recipe'],slot)
+            apply_recipe(hero,order['recipe'],slot)
             advance_profession(p);p['gold']+=2
             persist(owner_token,hero)
         hero['order_escrow']={};persist(owner_token,hero)
@@ -681,7 +735,7 @@ def sanctuary(action,q,t,p,r):
         form=q.get('form',CLASSES[p['cls']][3])
         if form not in WEAPONS: raise ValueError('Unknown relic form')
         p['materials']-=5
-        gear=p['weapon'] if relic.get('equipped') else relic['item']
+        gear=next((weapon for weapon in (p['weapon'],p['backup_weapon']) if weapon['id']==relic['item']['id']),relic['item'])
         gear['kind']=form
         gear['durability']=MATERIALS[gear['material']][1]
         p['notice']='Relic reforged; ancestral identity preserved'
@@ -824,6 +878,8 @@ class Handler(SimpleHTTPRequestHandler):
                         interact_chest(r,t,p)
                     elif action in ('disarm_trap','throw_pebble'):
                         interact_trap(r,t,p,throw=action=='throw_pebble')
+                    elif action=='swap_weapon':
+                        swap_weapon(p,now,r['safe']);persist(t,p)
                     elif action=='toggle_favorite':
                         toggle_favorite(p,q.get('item'));persist(t,p)
                     elif action=='activate_favorite':

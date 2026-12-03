@@ -35,7 +35,8 @@ Enter fullscreen with the **Fullscreen** button, the ⛶ viewport button or **V*
 | Guard / parry | Right mouse / Shift | LT |
 | Cast spell | F | RB |
 | Class power | Q | LB |
-| Secondary power | E | Y |
+| Secondary power | E | Hold Y |
+| Swap primary / backup | B | Tap Y |
 | Interact / open chest | G | A |
 | Evade | R | B |
 | Healing potion | H | X |
@@ -50,6 +51,8 @@ Enter fullscreen with the **Fullscreen** button, the ⛶ viewport button or **V*
 | Fullscreen | V or ⛶ button | Use a mouse or keyboard to enter |
 
 Connect an Xbox-compatible controller before or after joining, then press a button so the browser exposes it. Standard-mapped controllers use the above layout. The Controls menu offers persistent mouse and controller turn sensitivity presets and controller dead zone presets. Use the D-pad or left stick to select items, A to activate, X to favorite/unfavorite, B to close and LB/RB to change tabs. In character and crafting panels, D-pad up/down moves focus, left/right adjusts a select or numeric field and A activates a button or expands a section. Text entry and color pickers may require a keyboard or mouse. On localhost, modern Chromium-based browsers generally expose the Gamepad API. On private LAN/VPN HTTP origins browser security policies may require HTTPS for gamepad access. Use keyboard/mouse if the API is unavailable. Physical controller and live Windows fullscreen verification remain pending.
+
+**Weapon loadouts:** Every class starts with a primary and a lightweight backup. Wizard, Sorcerer, Warlock, Necromancer, Summoner, Druid, Ranger and Monk receive a dagger; Warrior, Berserker, Paladin, Rogue, Cleric and Spellsword receive a short sword. A short sword deals 20 base damage with a 9 stamina cost, 140 ms windup and 480 ms recovery before component and character modifiers. Daggers are faster and consume less stamina. Backup attacks work even with empty mana. Swap with **B**, a tap of **Y**, or the viewport's weapon button (hold Y for a secondary class power). Both slots are equipped gear and do not occupy backpack inventory slots. The active slot and other weapon are displayed in the HUD and saved. At the sanctuary, select a backpack weapon and choose Set backup (B / Y in the quick inventory); the previous backup is returned to your inventory unless it is the ancestral relic, which returns to its relic record. Equip active replaces whichever slot is currently drawn. The crafting station can target the active or the other equipped weapon; appearance and assembly edits apply to the active weapon. During a wave, swapping requires attack recovery and adds a 500 ms delay. Each weapon independently retains its durability, evolution, materials, enchantment and cosmetics.
 
 **Favorites:** Open Inventory, mark a weapon or potion type with its star (or X on the controller), then open Favorites. Keep up to eight favorites, including an awakened ancestral relic. Select a favorite weapon to swap after attack recovery; select a potion to consume one from your actual stock. Bookmarking does not create inventory items or potions. Empty potion types remain bookmarked, and sold/lost weapons are automatically removed. Favorites persist with the character across server restarts. Menus leave the multiplayer simulation running, so open them somewhere safe.
 

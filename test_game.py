@@ -34,7 +34,12 @@ class Game(unittest.TestCase):
                 self.assertEqual(call('deposit',a)['bank'],8)
                 self.assertEqual(call('withdraw',a)['bank'],3)
                 self.assertEqual(call('state',a)['me']['grimoire']['1']['runes'],['Flame'])
-                sword=call('state',a)['me']['weapon']['id']
+                loadout=call('state',a)['me']
+                sword=loadout['weapon']['id']
+                sidearm=loadout['backup_weapon']['id']
+                self.assertEqual(loadout['backup_weapon']['kind'],'Short Sword')
+                self.assertEqual(call('swap_weapon',a)['me']['weapon']['id'],sidearm)
+                self.assertEqual(call('swap_weapon',a)['me']['weapon']['id'],sword)
                 self.assertIn(sword,call('toggle_favorite',a,item=sword)['me']['favorites'])
                 self.assertEqual(call('activate_favorite',a,item=sword)['me']['weapon']['id'],sword)
                 with self.assertRaises(urllib.error.HTTPError):call('activate_favorite',a,item='potion')
@@ -61,6 +66,7 @@ class Game(unittest.TestCase):
                 resumed=call('state',a)
                 self.assertFalse(resumed['safe']);self.assertEqual(resumed['wave'],original['wave']);self.assertEqual(resumed['seed'],original['seed'])
                 self.assertIn(sword,resumed['me']['favorites'])
+                self.assertEqual(resumed['me']['backup_weapon']['id'],sidearm)
                 self.assertEqual(call('join',b)['token'],b)
                 self.assertEqual(len(call('state',a)['others']),1)
                 self.assertEqual(call('state',a)['others'][0]['ancestry'],'Paloma')

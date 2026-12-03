@@ -9,6 +9,7 @@ CLASSES = {
     'Summoner': (95,130,17,'Staff'), 'Druid': (105,115,20,'Staff'),
     'Monk': (115,85,25,'Gauntlets'), 'Spellsword': (110,115,23,'Sword'),
 }
+SIDEARMS={cls:('Short Sword' if cls in ('Warrior','Berserker','Paladin','Rogue','Cleric','Spellsword') else 'Dagger') for cls in CLASSES}
 RUNES={'Flame':(24,15),'Frost':(19,12),'Storm':(28,20),'Light':(16,10)}
 MATERIALS={'Iron':(0,30),'Steel':(6,50),'Silver':(3,42),'Obsidian':(10,35)}
 PROFESSIONS=['Smithing','Enchanting','Alchemy','Runecrafting','Tailoring']
@@ -138,7 +139,7 @@ POWERS = {
 FORMS = {'Bolt':(1,1,7,1), 'Cone':(.65,1.25,3.5,3), 'Nova':(.55,1.5,2.6,5)}
 MODIFIERS = {'None':(1,1),'Focus':(1.3,1.3),'Lingering':(.85,1.25),'Efficient':(.85,.72),'Quickening':(.90,1.15)}
 WEAPONS = {
-    'Sword':(24,1.8,12,.19,.65), 'Axe':(32,1.8,19,.34,.9),
+    'Sword':(24,1.8,12,.19,.65), 'Short Sword':(20,1.55,9,.14,.48), 'Axe':(32,1.8,19,.34,.9),
     'Mace':(26,1.7,15,.27,.75),'Dagger':(17,1.3,8,.11,.38),
     'Bow':(22,8,15,.32,.9),'Staff':(19,2.2,11,.22,.65),
     'Scepter':(18,1.7,10,.17,.55),'Gauntlets':(20,1.4,9,.12,.42),

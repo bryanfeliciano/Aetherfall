@@ -90,3 +90,9 @@ Fixed map, initial polling server, basic attacks, loot and bank.
 - Standard Xbox-style controller mapping, menu navigation and persistent sensitivity/dead-zone presets.
 - Eight persistent favorite slots for owned weapons, awakened relics and healing potion types, with combat recovery and stock enforcement.
 - 28 Python tests and Node controller mapping test passed. Physical-controller and live fullscreen testing remain pending.
+
+### Unreleased — Primary / backup loadouts
+- Class-appropriate starter daggers and short swords, with independently persistent gear and combat stats.
+- B / tap Y quick swap, separate hold-Y ability, sanctuary backup assignment, quick favorites and equipped-weapon HUD.
+- Both loadout slots work with crafting, equipment evolution, favorites and ancestral relics.
+- 31 gameplay tests and synthetic controller gesture tests passed.
