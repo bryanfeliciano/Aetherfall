@@ -708,7 +708,7 @@ def combat_action(action,p,r,now):
             strike['style_next']=(index+1)%len(p['style_moves'])
         key='stamina'
     if p[key]<cost: p['attack_feedback']='Insufficient '+key;return
-    p['attack_feedback']='Windup';p['animation']=action;p[key]-=cost;p['last']=now+recovery;p['event']+=1
+    p['attack_feedback']='Windup';p['animation']=action;p['animation_windup']=delay;p['animation_duration']=max(delay+.14,recovery);p[key]-=cost;p['last']=now+recovery;p['event']+=1
     strike['damage']*=factor*(1+min(.2,p['mastery'].get(strike['signature'],0)*.005))
     p['strike']=dict(strike,at=now+delay,aim=p['a'])
     if 'style_next' in strike:
@@ -765,7 +765,7 @@ class Handler(SimpleHTTPRequestHandler):
                             if p['hp']<=0 or p[key]<=0: raise ValueError('No healing potion available')
                             p[key]-=1;p['hp']=min(p['maxhp'],p['hp']+(45 if action=='potion' else 85));persist(t,p)
                         elif action=='attack' and r['safe'] and p['hp']>0:
-                            if now>=p['last']: p['event']+=1;p['last']=now+.5;p['attack_feedback']='Practice swing';p['animation']='attack'
+                            if now>=p['last']: p['event']+=1;p['last']=now+.5;p['attack_feedback']='Practice swing';p['animation']='attack';p.pop('animation_windup',None);p.pop('animation_duration',None)
                         elif not r['safe'] and p['hp']>0:
                             combat_action(action,p,r,now)
                             persist(t,p)

@@ -72,6 +72,15 @@ atlas('view_sword',[(f'SwordPose:{i}',img) for i,img in enumerate(cells(K1/'firs
 hammer=list(cells(ROOT/'art_sources'/'warhammer'/'warhammer.png',4,2))
 atlas('warhammer',[(name,img) for name,img in zip(['Warhammer','Warhammer:Right','Warhammer:Rear','Warhammer:Left'],hammer[:4])],(112,160),4)
 atlas('view_warhammer',[(f'WarhammerPose:{i}',img) for i,img in enumerate(hammer[4:])],(208,240),4,False)
+expansion=ROOT/'art_sources'/'expansion'
+for filename,subjects in [
+    ('axe_mace_viewmodels.png',('Axe','Mace')),
+    ('bow_dagger_viewmodels.png',('Bow','Dagger')),
+    ('staff_gauntlet_viewmodels.png',('Staff','Gauntlets')),
+    ('greatsword_shield_viewmodels.png',('Greatsword','Shield')),
+]:
+    atlas('view_'+subjects[0].lower(),[(f'{subjects[i//4]}Pose:{i%4}',img)
+          for i,img in enumerate(cells(expansion/filename,4,2))],(208,240),4,False)
 atlas('view_magic',[(f'MagicPose:{i}',img) for i,img in enumerate(cells(K2/'first_person_magic.png',4,2))],(220,220),4,False)
 classes=['Warrior','Berserker','Paladin','Rogue','Ranger','Wizard','Sorcerer','Warlock','Cleric','Necromancer','Summoner','Druid','Monk','Spellsword']
 atlas('classes',list(zip(classes,cells(K2/'class_silhouettes.png',7,2))),(88,112),7)

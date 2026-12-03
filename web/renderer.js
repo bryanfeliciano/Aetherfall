@@ -177,23 +177,26 @@
        if(e.windup){g.fillStyle='#f6ce7c';g.fillText('!',cx-3,top-11)}
      }
    }
-   const gear=p.weapon,attack=flashType==='attack'&&elapsed<(gear.kind==='Warhammer'?800:420),cast=flashType==='spell'&&elapsed<450;
-   if(cast){
-     const frame=elapsed<95?1:elapsed<220?2:3;drawAsset(g,'MagicPose:'+frame,W*.13,H*.13,W*.74,H*.87);
-   }else if(gear.kind==='Warhammer'){
-     const frame=!attack?0:elapsed<500?1:elapsed<650?2:3;
-     drawWeapon(g,'WarhammerPose:'+frame,gear,W*.22,H*.06,W*.78,H*.94);
-   }else if(gear.kind==='Sword'){
-     const frame=!attack?0:elapsed<120?1:elapsed<260?2:3;
+   const gear=p.weapon, kind=gear.kind==='Scepter'?'Staff':gear.kind;
+   const timings={Sword:[190,650],Axe:[340,900],Mace:[270,750],Dagger:[110,380],Bow:[320,900],Staff:[220,650],Gauntlets:[120,420],Greatsword:[480,1200],Warhammer:[500,1350]};
+   const [defaultWindup,defaultDuration]=timings[kind]||timings.Sword;
+   const windup=(p.animation_windup??defaultWindup/1000)*1000;
+   const duration=(p.animation_duration??defaultDuration/1000)*1000;
+   const attack=flashType==='attack'&&elapsed<duration,cast=flashType==='spell'&&elapsed<duration;
+   const frame=!attack?0:elapsed<windup?1:elapsed<windup+Math.min(140,(duration-windup)/2)?2:3;
+   if(p.guard&&!attack&&!cast){
+     const height=H*.76;drawAsset(g,'ShieldPose:1',-height*.08,H-height,height*208/240,height);
+   }else if(cast){
+     const castFrame=elapsed<windup?1:elapsed<windup+110?2:3;
+     drawAsset(g,'MagicPose:'+castFrame,W*.13,H*.13,W*.74,H*.87);
+   }else if(kind==='Sword'){
      drawWeapon(g,'SwordPose:'+frame,gear,W*.48,H*.15,W*.52,H*.85);
+   }else if(atlas[kind+'Pose:0']){
+     const height=H*.94,width=height*208/240;
+     drawWeapon(g,kind+'Pose:'+frame,gear,W-width,H-height,width,height);
    }else{
-     const id=gear.kind==='Scepter'?'Staff':gear.kind;
-     g.save();g.translate(W*.82,H*.99);g.rotate(attack?-.2-Math.sin(elapsed/420*Math.PI)*1.2:-.22);
-     if(id==='Gauntlets')drawAsset(g,'Gauntlets',-65,-110,120,110);
-     else {g.rotate(Math.PI);drawWeapon(g,id,gear,-65,-5,130,gear.kind==='Greatsword'?320:240);g.rotate(-Math.PI);drawAsset(g,'Gauntlets',-52,-60,104,75)}
-     g.restore();
+     drawWeapon(g,kind,gear,W*.60,H*.30,W*.40,H*.70);
    }
-   if(p.guard){drawAsset(g,'Shield',-18,H*.46,W*.32,H*.57)}
    if(!cast&&p.ward_until>p.seen){g.strokeStyle='rgba(216,189,100,.35)';g.lineWidth=3;g.strokeRect(4,4,W-8,H-8)}
    g.fillStyle='#e8d8b0';g.fillRect(W/2-5,H/2,10,1);g.fillRect(W/2,H/2-5,1,11);
    hud(g,state);
