@@ -8,3 +8,5 @@
 - Windows browser and physical controller verification remain pending; the local Chromium executable is unavailable.
 
 Reproduce: python -m unittest -v test_game test_simulation; node tools/test_runes.js; node tools/test_input.js. No user save data was modified.
+
+Extracted ZIP verification: all 45 tests and both Node checks passed from the packaged source. An actual Alpha 0.8 profile with a two-rune legacy grimoire entry migrated into the extracted 0.8.1 HTTP server with Direct links. Named spell inscription, conditional style training, brewing, tempering, word inscription and appearance actions were verified over HTTP. The glyph script served successfully.
