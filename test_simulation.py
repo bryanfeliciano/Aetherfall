@@ -56,6 +56,7 @@ class AdvancedCombat(unittest.TestCase):
         self.assertEqual(sum(e['hp']<100 for e in enemies),3)
         self.assertEqual(sum('slow_until' in e for e in enemies),3)
         self.assertEqual(p['mastery']['Cone:Focus:Frost:Storm'],3)
+        self.assertEqual(p['circle_uses'],1)
         with self.assertRaises(ValueError):s.compile_spell(['Flame'],'Unbounded','None')
     def test_powers_and_cooldown(self):
         r,p=self.make('Cleric');ally=s.new_player({'cls':'Warrior'},'ally')
@@ -130,7 +131,7 @@ class CraftAndAttack(unittest.TestCase):
         self.assertEqual(restored['resources']['ore'],3);self.assertEqual(restored['order_escrow'],{})
         s.refund_orders(r,buyer);self.assertEqual(buyer['resources']['ore'],3)
     def test_crafting_and_rune_research(self):
-        r=s.new_room();p=s.new_player({},'crafter');p['materials']=30
+        r=s.new_room();p=s.new_player({},'crafter');p['materials']=30;p['circle_open']=True
         with self.assertRaises(ValueError):s.sanctuary('spellbook',{'runes':['Void']},'crafter',p,r)
         p['profession']='Runecrafting'
         s.sanctuary('craft',{'value':'Rune Research'},'crafter',p,r)
@@ -269,4 +270,88 @@ class ExplorationTests(unittest.TestCase):
         hp,mana=p['hp'],p['mana']
         p['x']=4.5;s.sanctuary('return_sanctuary',{},'exploration',p,r)
         self.assertEqual((p['x'],p['y']),(2.5,2.5));self.assertEqual((p['hp'],p['mana']),(hp,mana))
+
+
+class CircleTrapAndStyleTests(unittest.TestCase):
+    def test_circle_unlock_and_efficiency(self):
+        r=s.new_room();p=s.new_player({'cls':'Wizard'},'circle');r['players']={'circle':p}
+        self.assertEqual(p['circle_rank'],1);self.assertFalse(p['circle_open'])
+        with self.assertRaises(ValueError):s.validate_circle(p,['Flame'],'Bolt','None')
+        r.update(safe=False,wave=1,enemies=[])
+        s.update(r,time.monotonic(),.05);self.assertTrue(p['circle_open'])
+        for _ in range(4):s.study_cast(p)
+        self.assertEqual(p['circle_rank'],2)
+        with self.assertRaises(ValueError):s.validate_circle(p,['Flame','Frost','Storm'],'Bolt','None')
+        neutral=s.validate_circle(p,['Flame','Frost'],'Bolt','None')
+        efficient=s.validate_circle(p,['Flame','Frost'],'Bolt','Efficient')
+        fast=s.validate_circle(p,['Flame','Frost'],'Bolt','Quickening')
+        self.assertLess(efficient['cost'],neutral['cost'])
+        self.assertLess(fast['cast_time'],neutral['cast_time'])
+        s.sanctuary('spellbook',{'runes':['Flame','Frost'],'form':'Cone','modifier':'Efficient','slot':'1'},'circle',p,r)
+        self.assertEqual(p['grimoire']['1']['modifier'],'Efficient')
+        for _ in range(21):s.study_cast(p)
+        self.assertEqual(p['circle_rank'],4)
+        self.assertEqual(len(['Flame','Frost','Storm','Light']),p['circle_rank'])
+    def test_magic_trap_counterplay(self):
+        r=s.new_room();r.update(safe=False,wave=2,traps=[dict(id=0,x=4.5,y=2.5,rune='Flame',state='armed')])
+        wizard=s.new_player({'cls':'Wizard'},'mage');wizard.update(x=3.2,y=2.5,a=0)
+        r['players']={'mage':wizard}
+        mana=wizard['mana'];s.interact_trap(r,'mage',wizard)
+        self.assertEqual(wizard['mana'],mana-15);self.assertEqual(r['traps'][0]['state'],'dispelled')
+        r['traps'][0]['state']='armed'
+        rogue=s.new_player({'cls':'Rogue'},'rogue');rogue.update(x=3.2,y=2.5,a=0)
+        r['players']={'rogue':rogue}
+        s.interact_trap(r,'rogue',rogue);self.assertEqual(r['traps'][0]['state'],'disarmed')
+        r['traps'][0]['state']='armed'
+        warrior=s.new_player({'cls':'Warrior'},'warrior');warrior.update(x=2.5,y=2.5,a=0)
+        r['players']={'warrior':warrior}
+        hp=warrior['hp'];s.interact_trap(r,'warrior',warrior,throw=True)
+        self.assertEqual(warrior['hp'],hp);self.assertEqual(warrior['stones'],2)
+        self.assertEqual(r['traps'][0]['state'],'spent')
+        r['traps'][0]['state']='armed';warrior['x']=4.45
+        r['enemies']=[dict(id=1,x=6.5,y=5.5,a=0,hp=100,maxhp=100,kind='Skeleton',windup=0,next=0,learn={})]
+        s.update(r,time.monotonic(),.05)
+        self.assertLess(warrior['hp'],hp)
+        s.checkpoint('TRAPTEST',r);s.db.commit()
+        self.assertEqual(s.new_room('TRAPTEST')['traps'][0]['state'],'spent')
+    def test_style_sequences_and_augmentation(self):
+        r=s.new_room();p=s.new_player({'cls':'Monk'},'style');r['players']={'style':p}
+        with self.assertRaises(ValueError):s.validate_style(p,['Quick Strike'],'None')
+        p['training_open']=True;p['level']=3;p['materials']=4
+        s.sanctuary('train_style',{'moves':['Quick Strike','Power Strike'],'augmentation':'Emberheart'},'style',p,r)
+        self.assertEqual(p['materials'],0);self.assertEqual(p['augmentation'],'Emberheart')
+        now=time.monotonic();s.combat_action('attack',p,r,now)
+        self.assertEqual(p['strike']['signature'],'Quick Strike');self.assertEqual(p['strike']['effect'],'burn')
+        first=p['strike']['damage'];s.hit(r,'style',p,now+1)
+        s.combat_action('attack',p,r,now+1)
+        self.assertEqual(p['strike']['signature'],'Power Strike');self.assertGreater(p['strike']['damage'],first)
+        with self.assertRaises(ValueError):s.validate_style(p,['Quick Strike']*3,'None')
+        p['martial_hits']=6;s.validate_style(p,['Quick Strike']*3,'None')
+        s.sanctuary('clear_style',{},'style',p,r);self.assertEqual(p['style_moves'],[]);self.assertEqual(p['augmentation'],'None')
+
+
+
+class ComponentAndMigrationTests(unittest.TestCase):
+    def test_components_are_functional_and_conserve_materials(self):
+        r=s.new_room();p=s.new_player({'ancestry':'Human'},'assembler');p['materials']=3
+        self.assertEqual(s.component_factors(p['weapon'],'weapon'),[1,1,1])
+        s.sanctuary('assemble_equipment',{'slot':'weapon','components':{'profile':'Heavy','balance':'Neutral','pommel':'Weighted'}},'assembler',p,r)
+        self.assertEqual(p['materials'],1)
+        self.assertGreater(s.component_factors(p['weapon'],'weapon')[0],1)
+        with self.assertRaises(ValueError):s.sanctuary('assemble_equipment',{'slot':'armor','components':{'chest':'Reinforced','pauldrons':'Reinforced','greaves':'Reinforced'}},'assembler',p,r)
+        self.assertEqual(p['materials'],1)
+        s.sanctuary('assemble_equipment',{'slot':'armor','components':{'chest':'Reinforced','pauldrons':'Balanced','greaves':'Balanced'}},'assembler',p,r)
+        self.assertEqual(p['materials'],0);self.assertLess(s.component_factors(p['armor'],'armor')[0],1)
+    def test_legacy_grimoire_survives_migration(self):
+        p=s.new_player({'cls':'Wizard'},'old-circle')
+        p.update(runes=['Flame','Frost','Storm'],spell_form='Nova',spell_modifier='Focus')
+        s.persist('old-circle',p)
+        stored=s.profile('old-circle')
+        for field in ('circle_rank','circle_open','circle_uses','training_open','style_moves','augmentation','martial_hits'):stored.pop(field)
+        s.db.execute('UPDATE profiles SET data=? WHERE token=?',(s.json.dumps(stored),'old-circle'))
+        restored=s.new_player({'cls':'Wizard'},'old-circle')
+        self.assertEqual(restored['circle_rank'],3);self.assertTrue(restored['circle_open']);self.assertTrue(restored['training_open'])
+        self.assertEqual(restored['runes'],['Flame','Frost','Storm'])
+        s.validate_circle(restored,restored['runes'],restored['spell_form'],restored['spell_modifier'])
+
 if __name__=='__main__':unittest.main()

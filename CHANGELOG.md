@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased development
+- Procedural WebAudio footsteps with class/armor-dependent weight, nearby torch crackle, dripping water, combat cues and mute/volume settings.
+- Magical rune hazards with server-authoritative proximity effects, pebble activation, rogue disarming and arcane dispelling. Trap states and remaining pebbles persist through checkpoints.
+- Starter grimoire and progressive four-ring spell circles, gated after the first wave, with Efficient/Quickening modifiers and expertise-based cost/cast time reduction.
+- Custom martial sequences with 2–4 slots, training through landed attacks and optional magical body augmentations with tradeoffs.
+- Functional weapon profile/balance/pommel and armor chest/pauldron/greave assembly, with resource costs and stat previews.
+- Proposals for original region-specific enemies and bosses.
+- 25 automated gameplay test methods passing; rune hazard renderer fixture checked. Live WebAudio playback and new editor interactions remain to be verified.
+
 - Versioned 31x23 procedural maps with six varied chambers, connected corridors, loops and alcoves. Existing version-one checkpoints retain their original layouts.
 - Better-spaced chest locations and initial encounter positions.
 - Locally remembered exploration minimap, player heading, and discovered chest markers.

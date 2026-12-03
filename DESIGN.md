@@ -212,3 +212,25 @@ Persistent seed-generated Daggerfall-scale world with chunk streaming, fast trav
 ## Work handoff instruction
 
 Use this document as a starting specification, not as proof of completed implementation. Create a real repository in the working environment; start with milestone 1, fix compilation issues, report actual results and package artifacts. Do not attempt all milestones in one unverified build. Keep a decision log and update this specification as the user approves changes. No paid services without approval. Preserve the sprite aesthetic and deferred standalone scope. Ask only when a decision materially blocks progress; otherwise use documented provisional defaults.
+
+## Unreleased browser edition expansion — regional enemy concepts
+These are original concepts for future encounters. They are design proposals, not currently spawned enemy types.
+
+| Region | Enemy | Encounter role |
+|---|---|---|
+| Crypt of Embers | Cinder Husk | Undead creature that leaves brief magical ember zones, forcing repositioning. |
+| Glacial Catacombs | Rimebound Guardian | Heavy frost construct whose temporary ward weakens after different rune effects. |
+| Scholastic Undercroft | Inkbound Familiar | Animated book-and-ink creature that disrupts a spell circle briefly. |
+| Scholastic Undercroft | Failed Conjuration | Unstable magical familiar that splits into weaker echoes once. |
+| Serpent Cistern | Jade Serpent | Ancient carved serpent animated by magic, which changes between coiled defensive and exposed offensive states. |
+| Serpent Cistern | Drowned Custodian | Slow spectral guardian that emerges near cistern water and retreats into a ward. |
+| Veiled Archive | Hourglass Revenant | Temporarily alters recovery timing with a conspicuous arcane effect. |
+| Veiled Archive | Silent Archivist | Observes repeated spell signatures and changes its magical resistance. |
+| All regions | Mimic | Already implemented chest encounter; later variants may use original regional chest skins. |
+
+Proposed rare regional bosses: Ashen Castellan, Rimebound Colossus, The Unwritten Lecturer, Emerald Coil, and Keeper of the Unseen Hour. Bosses should combine the region's mechanics and adaptive behavior; avoid making every enemy simply a higher-health pursuer. The Warden remains the initial adaptive boss.
+
+## Unreleased spell circle and martial progression
+A new character has three basic elemental Bolt spells in grimoire slots. Clear the first wave to unlock inscription and custom style training. Successful casts advance the circle from one to four rings at 4, 12 and 25 uses. Form and modifier requirements prevent early access to complex graphs. Each ring holds one typed rune, with the first rune determining the core effect. Efficient and Quickening modifiers trade raw output against resource use or activation time. Repeated successful casting also improves mastery. This is a bounded ring-slot editor; freehand rune recognition and connected graph compilation remain planned.
+
+Custom martial training starts with two move slots, expanding to three and four after 6 and 15 landed melee attacks. A sequence cycles through abstract moves, with recovery and resource costs enforced server-side. At level three optional fantasy augmentations give tradeoffs: Stonehide, Quickstep, Emberheart. Further advancement can add conditional transitions, schools, class affinities and visual pose sets.

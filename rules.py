@@ -114,8 +114,8 @@ def item(cls, material='Iron', kind=None):
 def value(i): return 5+MATERIALS[i['material']][0]+i['ep']//5
 def capacity(p): return 12+p['pack']*6
 def spell(runes):
-    if not isinstance(runes,list) or not 1<=len(runes)<=3 or any(r not in RUNES for r in runes):
-        raise ValueError('Choose one to three known runes')
+    if not isinstance(runes,list) or not 1<=len(runes)<=4 or any(r not in RUNES for r in runes):
+        raise ValueError('Choose one to four known runes')
     return sum(RUNES[r][0] for r in runes),sum(RUNES[r][1] for r in runes)
 
 # Class powers use only bounded server-side effects.
@@ -136,7 +136,7 @@ POWERS = {
     'Spellsword': ('Arcane Edge', 'mana', 25, 6, 'pierce', 38),
 }
 FORMS = {'Bolt':(1,1,7,1), 'Cone':(.65,1.25,3.5,3), 'Nova':(.55,1.5,2.6,5)}
-MODIFIERS = {'None':(1,1),'Focus':(1.3,1.3),'Lingering':(.85,1.25)}
+MODIFIERS = {'None':(1,1),'Focus':(1.3,1.3),'Lingering':(.85,1.25),'Efficient':(.85,.72),'Quickening':(.90,1.15)}
 WEAPONS = {
     'Sword':(24,1.8,12,.19,.65), 'Axe':(32,1.8,19,.34,.9),
     'Mace':(26,1.7,15,.27,.75),'Dagger':(17,1.3,8,.11,.38),
@@ -151,6 +151,8 @@ def compile_spell(runes, form='Bolt', modifier='None'):
     strength,extra=MODIFIERS[modifier]
     return dict(damage=round(damage*scale*strength),cost=math.ceil(cost*energy*extra),
                 range=reach,targets=targets,angle=math.pi if form=='Nova' else .75 if form=='Cone' else .35,
+                cast_time=.12 if modifier=='Quickening' else .22+.04*(len(runes)-1),
+                recovery=.54 if modifier=='Quickening' else .75+.07*(len(runes)-1),
                 form=form,modifier=modifier,element=runes[0],signature=':'.join([form,modifier,*runes]))
 
 # Recipes are shared by NPC stations and specialist work orders.
@@ -187,3 +189,72 @@ PALETTES={
     'Verdant':('#365c35','#bc9452'),'Ivory':('#eee3c8','#555b66'),'Silver Ward':('#69252a','#c9ced6'),
     'Golden Court':('#76262c','#d7b05a'),'Black Iron':('#35343b','#777780'),'Forest Watch':('#344c2e','#ab8652'),
 }
+
+CIRCLE_THRESHOLDS=(0,4,12,25)
+FORM_RANK={'Bolt':1,'Cone':2,'Nova':3}
+
+def starter_grimoire():
+    return {str(i+1):dict(runes=[rune],form='Bolt',modifier='None') for i,rune in enumerate(('Flame','Frost','Light'))}
+
+def circle_rank(uses):
+    return sum(uses>=threshold for threshold in CIRCLE_THRESHOLDS)
+
+def validate_circle(p,runes,form,modifier):
+    compiled=compile_spell(runes,form,modifier)
+    if not p['circle_open']: raise ValueError('Complete your first wave to unlock the spell circle')
+    if len(runes)>p['circle_rank']: raise ValueError('Unlock another ring through successful casts')
+    if FORM_RANK[form]>p['circle_rank']: raise ValueError('This form needs more rings')
+    if modifier!='None' and p['circle_rank']<2: raise ValueError('Modifiers require the second ring')
+    if any(rune not in p['known_runes'] for rune in runes): raise ValueError('Discover that rune through research first')
+    return compiled
+
+def study_cast(p):
+    p['circle_uses']+=1
+    if p['circle_open']:
+        previous=p['circle_rank'];p['circle_rank']=circle_rank(p['circle_uses'])
+        if p['circle_rank']>previous:p['notice']='Spell circle expanded to ring '+str(p['circle_rank'])
+
+# Fantasy game actions are abstract timing and resource profiles.
+MARTIAL_MOVES={
+    'Quick Strike':(.72,.70,.70,0,1,None),
+    'Power Strike':(1.45,1.50,1.35,0,1,None),
+    'Guard Break':(.95,1.2,1.0,.1,1,'stun'),
+    'Sweep':(.72,1.40,1.10,.2,3,None),
+    'Focus Strike':(1.12,.95,1.15,.3,1,None),
+}
+AUGMENTS=('None','Stonehide','Quickstep','Emberheart')
+
+def martial_slots(hits):
+    return 2+(hits>=6)+(hits>=15)
+
+def validate_style(player,moves,augment):
+    if not player['training_open']: raise ValueError('Complete your first wave to unlock style training')
+    if not isinstance(moves,list) or not 1<=len(moves)<=martial_slots(player['martial_hits']) or any(move not in MARTIAL_MOVES for move in moves):
+        raise ValueError('Choose trained moves within your style slot limit')
+    if augment not in AUGMENTS: raise ValueError('Unknown augmentation')
+    if augment!='None' and augment!=player['augmentation']:
+        if player['level']<3 or player['materials']<4: raise ValueError('Augmentation requires level 3 and four materials')
+
+# Game-defined modular equipment choices. Defaults preserve earlier balance.
+COMPONENTS={
+    'weapon':{
+        'profile':{'Balanced':(1,1,1),'Light':(.9,.85,.85),'Heavy':(1.15,1.2,1.15)},
+        'balance':{'Neutral':(1,1,1),'Quick':(.95,1,.92),'Guarded':(1,.95,1.05)},
+        'pommel':{'Plain':(1,1,1),'Weighted':(1.06,1.06,1.04),'Decorated':(1,1,1)},
+    },
+    'armor':{
+        'chest':{'Balanced':(1,1),'Light':(1.1,1.06),'Reinforced':(.88,.94)},
+        'pauldrons':{'Balanced':(1,1),'Light':(1.04,1.02),'Reinforced':(.95,.98)},
+        'greaves':{'Balanced':(1,1),'Light':(1.04,1.04),'Reinforced':(.95,.97)},
+    }
+}
+
+def equipment_components(gear,slot):
+    return {name:gear.get('components',{}).get(name,next(iter(choices))) for name,choices in COMPONENTS[slot].items()}
+
+def component_factors(gear,slot):
+    result=[1.0]*(3 if slot=='weapon' else 2)
+    for name,value in equipment_components(gear,slot).items():
+        factors=COMPONENTS[slot][name][value]
+        result=[a*b for a,b in zip(result,factors)]
+    return result

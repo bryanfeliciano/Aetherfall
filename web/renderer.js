@@ -137,12 +137,13 @@
       ...state.enemies.map(e=>({...e,type:'enemy',size:e.kind==='Warden'?1.05:e.kind==='Mimic'?.62:.84})),
       ...state.others.filter(e=>e.hp>0).map(e=>({...e,kind:'ally',type:'ally',size:.85})),
       ...(state.chests||[]).filter(e=>e.state!=='revealed').map(e=>({...e,kind:e.state==='defeated'?'Mimic:7':e.state==='opened'?'OpenChest':'Mimic:0',type:'prop',size:.42})),
+      ...(state.traps||[]).filter(t=>t.state==='armed').map(t=>({...t,kind:'icon:'+t.rune,type:'trap',size:.30})),
       ...props.map(e=>({...e,type:'prop'}))
    ].map(e=>({...e,depth:(e.x-p.x)*fx+(e.y-p.y)*fy,lateral:(e.x-p.x)*rx+(e.y-p.y)*ry})).sort((a,b)=>b.depth-a.depth);
    for(const e of things){
      if(e.depth<=.09||Math.abs(e.lateral/e.depth)>1.5)continue;
      let sprite;
-     if(e.type==='prop')sprite=asset(e.kind);
+     if(e.type==='prop'||e.type==='trap')sprite=asset(e.kind);
      else if(e.kind==='Mimic')sprite=asset('Mimic:'+(e.reveal_until>p.seen?3:e.windup?5:4));
      else{
        const toward=Math.atan2(p.y-e.y,p.x-e.x),dir=((Math.round(angle(e.a-toward)/(Math.PI/4))%8)+8)%8;
@@ -156,7 +157,9 @@
      for(let x=Math.max(0,Math.ceil(left/2)*2);x<Math.min(W,left+w);x+=2){
        if(e.depth>=z[x])continue;
        const u=Math.max(0,Math.min(sprite.w-1,Math.floor((x-left)/w*sprite.w)));
-       g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,top,2,h);
+       if(e.type==='trap'){
+         g.save();g.globalAlpha=.86;g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,base-h*.32,2,h*.32);g.restore()
+       }else g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,top,2,h);
      }
      const cx=Math.floor(center);if(e.type==='enemy'&&cx>=0&&cx<W&&e.depth<z[cx]){
        g.fillStyle='#281c20';g.fillRect(cx-17,top-8,34,4);
@@ -182,6 +185,8 @@
    g.fillStyle='#e8d8b0';g.fillRect(W/2-5,H/2,10,1);g.fillRect(W/2,H/2-5,1,11);
    hud(g,state);
    const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);
+   const rune=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<5&&Math.abs(angle(Math.atan2(t.y-p.y,t.x-p.x)-a))<.65);
+   if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText('Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}
    if(target){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#e9d7aa';g.fillText('G · Open chest',W/2,H*.72);g.textAlign='start'}
  
  }
