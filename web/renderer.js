@@ -184,7 +184,9 @@
    const duration=(p.animation_duration??defaultDuration/1000)*1000;
    const attack=flashType==='attack'&&elapsed<duration,cast=flashType==='spell'&&elapsed<duration;
    const frame=!attack?0:elapsed<windup?1:elapsed<windup+Math.min(140,(duration-windup)/2)?2:3;
-   if(p.guard&&!attack&&!cast){
+   if(p.warding&&!attack&&!cast){
+     drawAsset(g,'MagicPose:0',W*.10,H*.15,W*.8,H*.85);
+   }else if(p.guard&&!attack&&!cast){
      const height=H*.76;drawAsset(g,'ShieldPose:1',-height*.08,H-height,height*208/240,height);
    }else if(cast){
      const castFrame=elapsed<windup?1:elapsed<windup+110?2:3;
@@ -198,13 +200,18 @@
    }else{
      drawWeapon(g,kind,gear,W*.60,H*.30,W*.40,H*.70);
    }
+   if(p.warding){
+     g.save();g.strokeStyle='rgba(110,199,245,.65)';g.lineWidth=2;
+     g.beginPath();g.arc(W/2,H/2,H*.43,0,Math.PI*2);g.stroke();
+     g.strokeStyle='rgba(110,199,245,.24)';g.lineWidth=5;g.strokeRect(3,3,W-6,H-6);g.restore();
+   }
    if(!cast&&p.ward_until>p.seen){g.strokeStyle='rgba(216,189,100,.35)';g.lineWidth=3;g.strokeRect(4,4,W-8,H-8)}
    g.fillStyle='#e8d8b0';g.fillRect(W/2-5,H/2,10,1);g.fillRect(W/2,H/2-5,1,11);
    hud(g,state,inputMode);
    const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);
    const rune=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<5&&Math.abs(angle(Math.atan2(t.y-p.y,t.x-p.x)-a))<.65);
-   if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText(inputMode==='controller'?'Rune hazard · A disarm/dispel · LS throw pebble':'Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}
-   if(target){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#e9d7aa';g.fillText((inputMode==='controller'?'A':'G')+' · Open chest',W/2,H*.72);g.textAlign='start'}
+   if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText(inputMode==='controller'?'Rune hazard · ↑ disarm/dispel · LS throw pebble':'Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}
+   if(target){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#e9d7aa';g.fillText((inputMode==='controller'?'↑':'G')+' · Open chest',W/2,H*.72);g.textAlign='start'}
  
  }
  function hud(g,state,inputMode){
@@ -219,7 +226,7 @@
      g.fillStyle='#f4ddb2';g.font='10px Georgia';g.fillText(p.weapon.kind,x+32,y+13,68);
      g.fillStyle='#b6a990';g.fillText((inputMode==='controller'?'Y':'B')+' ⇄ '+p.backup_weapon.kind,x+32,y+26,68);
    }
-   const slots=[...['1','2','3'].map(n=>({key:n,icon:p.grimoire[n]?.runes[0],active:p.grimoire[n]?.runes.join(',')===p.runes.join(',')})),{key:inputMode==='controller'?'X':'H',icon:'Potion',count:p.potions},{key:inputMode==='controller'?'↓':'J',icon:'GreaterPotion',count:p.greater_potions}];
+   const slots=[...['1','2','3'].map(n=>({key:n,icon:p.grimoire[n]?.runes[0],active:p.grimoire[n]?.runes.join(',')===p.runes.join(',')})),{key:inputMode==='controller'?'↓':'H',icon:'Potion',count:p.potions},{key:inputMode==='controller'?'X':'J',icon:'GreaterPotion',count:p.greater_potions}];
    const start=W/2-80;slots.forEach((slot,i)=>{let x=start+i*32,y=H-35;g.fillStyle='#211c20';g.fillRect(x,y,31,31);g.strokeStyle=slot.active?'#f3cd76':'#927447';g.strokeRect(x+.5,y+.5,30,30);if(slot.icon)drawAsset(g,'icon:'+slot.icon,x+2,y+2,27,27);g.fillStyle='#f4ddb2';g.fillText(slot.key,x+3,y+11);if(slot.count!==undefined)g.fillText(String(slot.count),x+19,y+28)});
  }
  window.AetherRenderer={draw,drawAsset,loaded,makeProps};

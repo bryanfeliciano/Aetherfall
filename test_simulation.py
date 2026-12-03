@@ -501,4 +501,49 @@ class SidearmTests(unittest.TestCase):
         self.assertNotEqual(p['backup_weapon']['id'],old_dagger)
         self.assertEqual(p['relic']['item']['id'],relic)
         self.assertEqual(p['relic']['item']['material'],'Steel')
+class SprintWardTests(unittest.TestCase):
+    def test_sprint_speed_cost_recovery_and_guard_priority(self):
+        now=time.monotonic()
+        r=s.new_room();p=s.new_player({'cls':'Warrior','ancestry':'Human'},'sprint-test')
+        r['players']={'sprint-test':p}
+        p.update(x=2.5,y=2.5,move=now,seen=now)
+        s.move_player(r,p,dict(a=0,dx=1,dy=0,sprint=True),now+.1)
+        self.assertAlmostEqual(p['x'],2.98,places=6)
+        self.assertAlmostEqual(p['stamina'],98.2,places=5)
+        self.assertTrue(p['sprinting'])
+        s.update(r,now+.15,.05)
+        self.assertAlmostEqual(p['stamina'],98.2,places=5)
+        s.move_player(r,p,dict(a=0,dx=1,dy=0,sprint=True,guard=True),now+.2)
+        self.assertFalse(p['sprinting'])
+        self.assertAlmostEqual(p['x'],3.15,places=6)
+        s.update(r,now+.25,.05)
+        self.assertGreater(p['stamina'],98.2)
+        p.update(stamina=2,move=now+.3,x=2.5,y=2.5)
+        s.move_player(r,p,dict(a=0,dx=1,dy=0,sprint=True),now+.4)
+        self.assertTrue(p['sprint_exhausted'])
+        s.move_player(r,p,dict(a=0,dx=0,dy=0,sprint=False),now+.5)
+        self.assertFalse(p['sprint_exhausted'])
+
+    def test_staff_ward_consumes_mana_and_blocks_damage(self):
+        now=time.monotonic()
+        r=s.new_room();r['safe']=False;r['wave']=1
+        p=s.new_player({'cls':'Wizard','ancestry':'Human'},'ward-test')
+        r['players']={'ward-test':p}
+        p.update(x=2.5,y=2.5,move=now,seen=now,mana=30)
+        r['enemies']=[dict(id=1,x=3.2,y=2.5,a=0,hp=100,maxhp=100,kind='Skeleton',windup=now+.15,next=0,learn={})]
+        s.move_player(r,p,dict(a=0,dx=0,dy=0,guard=True),now+.1)
+        self.assertTrue(p['warding'])
+        hp=p['hp']
+        s.update(r,now+.15,.05)
+        self.assertEqual(p['hp'],hp)
+        self.assertAlmostEqual(p['mana'],21.5)
+        self.assertEqual(p['stamina'],100)
+        p.update(mana=7,move=now+.15)
+        s.move_player(r,p,dict(a=0,dx=0,dy=0,guard=True),now+.2)
+        self.assertFalse(p['warding'])
+        self.assertTrue(p['ward_exhausted'])
+        s.swap_weapon(p,now+.2,True)
+        s.move_player(r,p,dict(a=0,dx=0,dy=0,guard=True),now+.3)
+        self.assertTrue(p['guard'])
+        self.assertFalse(p['warding'])
 if __name__=='__main__':unittest.main()

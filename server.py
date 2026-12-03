@@ -120,7 +120,7 @@ def new_player(q,t):
     p['order_escrow']={}
     hp,mana=resource_limits(p)
     p.update(name=str(q.get('name','Adventurer'))[:20],x=2.5,y=2.5,a=0,hp=hp,mana=mana,stamina=100,
-             seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,ready=False,
+             seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,warding=False,ward_exhausted=False,sprinting=False,sprint_exhausted=False,ready=False,
              strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8),stones=3,style_index=0,style_last=0)
     return p
 def spawn(r):
@@ -330,6 +330,7 @@ def death(t,p,r):
         p['relic']['item']=copy.deepcopy(p['weapon']);p['relic']['equipped']=False
     p['lineage'].append(dict(generation=p['generation'],name=p['name'],ancestry=p['ancestry'],talent=p['talent'],level=p['level'],wave=r['wave']))
     p['lineage']=p['lineage'][-20:]
+    p['guard']=False;p['warding']=False;p['ward_exhausted']=False;p['sprinting']=False;p['sprint_exhausted']=False
     p['weapon']=item(p['cls'])
     p['backup_weapon']=item(p['cls'],kind=SIDEARMS[p['cls']])
     p['active_weapon_slot']='primary'
@@ -354,7 +355,16 @@ def update(r,now,dt):
     for t,p in r['players'].items():
         if p['hp']>0 and now-p['seen']<25:
             factor=ancestry_multiplier(p)
-            p['stamina']=min(100,p['stamina']+dt*14*factor*(.9 if p['augmentation']=='Quickstep' else 1));p['mana']=min(p['maxmana'],p['mana']+dt*7*factor)
+            if now-p['move']>.5:
+                p['sprinting']=False
+                if p['warding']: p['warding']=False;p['guard']=False
+            if not p['sprinting']:
+                p['stamina']=min(100,p['stamina']+dt*14*factor*(.9 if p['augmentation']=='Quickstep' else 1))
+            if p['warding']:
+                p['mana']=max(0,p['mana']-dt*10)
+                if p['mana']<8: p['warding']=False;p['guard']=False;p['ward_exhausted']=True;p['notice']='Ward depleted'
+            else:
+                p['mana']=min(p['maxmana'],p['mana']+dt*7*factor)
             if not r['safe']:
                 hit(r,t,p,now)
                 if p['queued_attack'] and not p['strike'] and now>=p['last']:
@@ -422,7 +432,11 @@ def update(r,now,dt):
                 if p['augmentation']=='Stonehide': damage*=.85
                 damage*=component_factors(p['armor'],'armor')[0]
                 if p['talent']=='Resolve' and p['guard']: damage*=.85
-                if p['guard'] and p['stamina']>=8:
+                if p['guard'] and p['warding'] and p['mana']>=8:
+                    p['mana']-=8;damage=0 if parry else damage*.25
+                    p['notice']='Ward deflection!' if parry else 'Ward absorbed damage'
+                    if parry: p['worthiness']+=1;persist(next(t for t,v in r['players'].items() if v is p),p)
+                elif p['guard'] and not p['warding'] and p['stamina']>=8:
                     p['stamina']-=8;damage=0 if parry else damage*.25
                     if parry: p['notice']='Parry!';p['worthiness']+=1;persist(next(t for t,v in r['players'].items() if v is p),p)
                 p['hp']=max(0,p['hp']-damage)
@@ -569,6 +583,7 @@ def check_weapon_swap(p,now,safe):
 
 def finish_weapon_swap(p,now,safe):
     p['queued_attack']=False
+    p['guard']=False;p['warding']=False
     if not safe: p['last']=now+.5
     p['event']+=1
     p['animation']='swap'
@@ -829,6 +844,34 @@ def snapshot(r,t,p):
                 bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],
                 archive=[dict(id=i,kind=kind,data=json.loads(data)) for i,kind,data in db.execute('SELECT id,kind,data FROM archive ORDER BY id DESC LIMIT 30')] if r['safe'] else [])
+def move_player(r,p,q,now):
+    dt=min(.15,max(0,now-p['move']));p['move']=now
+    p['a']=number(q['a'])%(2*math.pi)
+    dx=max(-1,min(1,number(q['dx'])));dy=max(-1,min(1,number(q['dy'])))
+    norm=max(1,math.hypot(dx,dy))
+    arcane=p['weapon']['kind'] in ('Staff','Scepter')
+    guard_requested=bool(q.get('guard'))
+    if not guard_requested or not arcane or p['mana']>=20: p['ward_exhausted']=False
+    if guard_requested and arcane and p['mana']<8: p['ward_exhausted']=True
+    guard=guard_requested and p['hp']>0 and (not arcane or (p['mana']>=8 and not p['ward_exhausted']))
+    if guard and not p['guard']: p['guard_at']=now
+    p['guard']=guard;p['warding']=guard and arcane
+    requested=bool(q.get('sprint'))
+    if not requested or p['stamina']>=20: p['sprint_exhausted']=False
+    p['sprinting']=False
+    if p['hp']<=0: return
+    sprint=requested and not guard and not p['strike'] and not p['sprint_exhausted'] and p['stamina']>=18*dt and (dx or dy)
+    speed=(1.7 if guard else 4.8 if sprint else 3)*ancestry_multiplier(p)*component_factors(p['armor'],'armor')[1]*(1.12 if p['augmentation']=='Quickstep' else .9 if p['augmentation']=='Stonehide' else 1)
+    x,y=p['x'],p['y']
+    nx=x+dx/norm*dt*speed;ny=y+dy/norm*dt*speed
+    if clear(r,nx,p['y']): p['x']=nx
+    if clear(r,p['x'],ny): p['y']=ny
+    if sprint:
+        distance=math.hypot(p['x']-x,p['y']-y)
+        if distance>0:
+            p['sprinting']=True;p['stamina']=max(0,p['stamina']-18*distance/speed)
+            if p['stamina']<2:p['sprint_exhausted']=True
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*a,**kw): super().__init__(*a,directory=str(ROOT/'web'),**kw)
     def reply(self,obj,status=200):
@@ -855,17 +898,7 @@ class Handler(SimpleHTTPRequestHandler):
                 else:
                     r=rooms[code];p=r['players'][t];now=time.monotonic();p['seen']=now
                     if action=='move':
-                        dt=min(.15,max(0,now-p['move']));p['move']=now
-                        p['a']=number(q['a'])%(2*math.pi)
-                        guard=bool(q.get('guard'))
-                        if guard and not p['guard']: p['guard_at']=now
-                        p['guard']=guard
-                        dx=max(-1,min(1,number(q['dx'])));dy=max(-1,min(1,number(q['dy'])));norm=max(1,math.hypot(dx,dy))
-                        if p['hp']>0:
-                            speed=(1.7 if guard else 3)*ancestry_multiplier(p)*component_factors(p['armor'],'armor')[1]*(1.12 if p['augmentation']=='Quickstep' else .9 if p['augmentation']=='Stonehide' else 1)
-                            nx=p['x']+dx/norm*dt*speed;ny=p['y']+dy/norm*dt*speed
-                            if clear(r,nx,p['y']): p['x']=nx
-                            if clear(r,p['x'],ny): p['y']=ny
+                        move_player(r,p,q,now)
                     elif action in ('attack','spell','power','secondary_power','dodge','potion','greater_potion'):
                         if action in ('potion','greater_potion'):
                             consume_potion(p,action);persist(t,p)

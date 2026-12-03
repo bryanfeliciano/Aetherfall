@@ -29,6 +29,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Xbox-compatible controller support | P | Synthetic input tests pass; standard mapping, sensitivity, dead zone and navigation implemented; hardware test and rebinding pending |
 | Persistent quick favorites | T | Ownership, recovery, potion inventory, eight-item limit, relic swap and restart tests |
 | Primary and backup weapon loadout | T | Empty-mana attack, heavy weapon recovery, assignment, favorites, relic identity, work-order target and restart tests |
+| Sprint and magical ward | T | Server movement/energy, guard priority, exhaustion, deflection and sidearm fallback tests; live controller verification pending |
 | Standalone design | T | Original DESIGN.md and handoff retained |
 | Artificing | Excluded | Future standalone only |
 

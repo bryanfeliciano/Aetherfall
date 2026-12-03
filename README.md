@@ -31,26 +31,29 @@ Enter fullscreen with the **Fullscreen** button, the ⛶ viewport button or **V*
 |---|---|---|
 | Move | WASD | Left stick |
 | Turn | Mouse / left and right arrows | Right stick (horizontal) |
-| Attack / repeat | Left mouse / Space | RT |
-| Guard / parry | Right mouse / Shift | LT |
-| Cast spell | F | RB |
-| Class power | Q | LB |
+| Attack / repeat | Left mouse / Space | RT (casts selected spell with staff/scepter in combat) |
+| Block / parry or ward | Right mouse / right Shift | LT |
+| Sprint (hold) | Left Shift | A |
+| Cast spell | F | D-pad left |
+| Class power | Q | D-pad right |
 | Secondary power | E | Hold Y |
 | Swap primary / backup | B | Tap Y |
-| Interact / open chest | G | A |
+| Interact / open chest | G | D-pad up |
 | Evade | R | B |
-| Healing potion | H | X |
-| Greater potion | J | D-pad down |
-| Grimoire selection | 1–3 | D-pad left/right |
+| Healing potion | H | D-pad down |
+| Greater potion | J | X → Favorites |
+| Grimoire selection | 1–3 | Inventory → Spells tab |
 | Cycle stance | T | Right stick click |
 | Throw pebble | X | Left stick click |
-| Favorites | Z | D-pad up |
-| Inventory | I | Menu → Inventory |
+| Favorites | Z | X |
+| Inventory / scroll items | I | LB / RB |
 | Expedition menu | Escape after releasing lock | Menu / Start |
 | Controls | C | View / Back |
 | Fullscreen | V or ⛶ button | Use a mouse or keyboard to enter |
 
-Connect an Xbox-compatible controller before or after joining, then press a button so the browser exposes it. Standard-mapped controllers use the above layout. The Controls menu offers persistent mouse and controller turn sensitivity presets and controller dead zone presets. Use the D-pad or left stick to select items, A to activate, X to favorite/unfavorite, B to close and LB/RB to change tabs. In character and crafting panels, D-pad up/down moves focus, left/right adjusts a select or numeric field and A activates a button or expands a section. Text entry and color pickers may require a keyboard or mouse. On localhost, modern Chromium-based browsers generally expose the Gamepad API. On private LAN/VPN HTTP origins browser security policies may require HTTPS for gamepad access. Use keyboard/mouse if the API is unavailable. Physical controller and live Windows fullscreen verification remain pending.
+Connect an Xbox-compatible controller before or after joining, then press a button so the browser exposes it. Standard-mapped controllers use the above layout. The Controls menu offers persistent mouse and controller turn sensitivity presets and controller dead zone presets. Use the bumpers, D-pad up/down or left stick to select items, A to activate, X to favorite/unfavorite, B to close and D-pad left/right to change tabs. In character and crafting panels, D-pad up/down moves focus, left/right adjusts a select or numeric field and A activates a button or expands a section. Text entry and color pickers may require a keyboard or mouse. On localhost, modern Chromium-based browsers generally expose the Gamepad API. On private LAN/VPN HTTP origins browser security policies may require HTTPS for gamepad access. Use keyboard/mouse if the API is unavailable. Physical controller and live Windows fullscreen verification remain pending.
+
+**Sprinting and guarding:** Hold A while moving to sprint. Base speed rises from 3 to 4.8 tile units/s and movement costs 18 stamina/s at full stick deflection. Sprinting stops during guard, attack windup or exhaustion, and stationary or blocked movement does not consume sprint stamina. LT raises a physical guard with melee weapons or a magical ward with staff/scepter. Wards consume 10 mana/s while held and 8 mana when absorbing a hit; a timed deflection negates the hit, while sustained warding absorbs 75% of incoming damage. Low mana drops the ward. Swapping to a sidearm restores access to physical guarding. RT casts with staff/scepter during combat and attacks with other weapons. D-pad left always casts the selected spell.
 
 **Weapon loadouts:** Every class starts with a primary and a lightweight backup. Wizard, Sorcerer, Warlock, Necromancer, Summoner, Druid, Ranger and Monk receive a dagger; Warrior, Berserker, Paladin, Rogue, Cleric and Spellsword receive a short sword. A short sword deals 20 base damage with a 9 stamina cost, 140 ms windup and 480 ms recovery before component and character modifiers. Daggers are faster and consume less stamina. Backup attacks work even with empty mana. Swap with **B**, a tap of **Y**, or the viewport's weapon button (hold Y for a secondary class power). Both slots are equipped gear and do not occupy backpack inventory slots. The active slot and other weapon are displayed in the HUD and saved. At the sanctuary, select a backpack weapon and choose Set backup (B / Y in the quick inventory); the previous backup is returned to your inventory unless it is the ancestral relic, which returns to its relic record. Equip active replaces whichever slot is currently drawn. The crafting station can target the active or the other equipped weapon; appearance and assembly edits apply to the active weapon. During a wave, swapping requires attack recovery and adds a 500 ms delay. Each weapon independently retains its durability, evolution, materials, enchantment and cosmetics.
 

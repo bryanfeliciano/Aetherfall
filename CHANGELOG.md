@@ -96,3 +96,9 @@ Fixed map, initial polling server, basic attacks, loot and bank.
 - B / tap Y quick swap, separate hold-Y ability, sanctuary backup assignment, quick favorites and equipped-weapon HUD.
 - Both loadout slots work with crafting, equipment evolution, favorites and ancestral relics.
 - 31 gameplay tests and synthetic controller gesture tests passed.
+
+### Unreleased — Revised Xbox controls
+- X Favorites; LB/RB inventory and list navigation; A sprint; B dodge; LT guard/ward; RT attack/cast.
+- Added grimoire quick-menu tab and reassigned D-pad combat actions.
+- Server-authoritative stamina sprint and mana-consuming magical ward with first-person visual feedback.
+- 33 gameplay tests and controller mapping tests passed.

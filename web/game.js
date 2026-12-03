@@ -83,8 +83,12 @@ setInterval(async()=>{
  if(!blocked)a+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.11;
  let f=blocked?0:Math.max(-1,Math.min(1,(keys.KeyW?1:0)-(keys.KeyS?1:0)+(padState?.forward||0)));
  let s=blocked?0:Math.max(-1,Math.min(1,(keys.KeyD?1:0)-(keys.KeyA?1:0)+(padState?.strafe||0)));
- const previousSeed=state.seed;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!blocked&&!!(keys.ShiftLeft||keys.ShiftRight||mouseGuard||padState?.guard)});
- if(!blocked&&(keys.Space||mouseHeld||padState?.attack)&&!state.me.strike&&state.me.last<=state.me.seen&&!pending.some(x=>x.action==='attack'))queue('attack');
+ const previousSeed=state.seed;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!blocked&&!!(keys.ShiftRight||mouseGuard||padState?.guard),sprint:!blocked&&!!(keys.ShiftLeft||padState?.sprint)});
+ if(!blocked&&(keys.Space||mouseHeld||padState?.attack)&&!state.me.strike&&state.me.last<=state.me.seen){
+   const focus=['Staff','Scepter'].includes(state.me.weapon.kind);
+   const action=padState?.attack&&!keys.Space&&!mouseHeld&&focus&&!state.safe?'spell':'attack';
+   if(!pending.some(x=>x.action===action))queue(action);
+ }
  let act=pending.shift();if(act)state=await api(act.action,act.extra);if(state.seed!==previousSeed||act?.action==='return_sanctuary')a=state.me.a;if(act?.action==='select_spell')loadEditor();
  updateUI();minimap();try{AetherAudio.tick(state,a,AetherRenderer.makeProps(state))}catch{};if(performance.now()>errorUntil){$('error').textContent='';$('gameError').textContent='';$('quickError').textContent=''}
  }catch(e){$('error').textContent=e.message;$('gameError').textContent=e.message;$('quickError').textContent=e.message;errorUntil=performance.now()+4500}
@@ -264,7 +268,7 @@ function updateUI(){
  $('meters').innerHTML=[['HP',p.hp,p.maxhp,''],['Mana',p.mana,p.maxmana,'mana'],['Stamina',p.stamina,100,'stamina']].map(([n,v,m,cls])=>n+' '+Math.floor(v)+' / '+m+'<div class="meter '+cls+'"><i style="width:'+Math.max(0,Math.min(100,v/m*100))+'%"></i></div>').join('');
  $('notice').textContent=p.notice;
  $('playStatus').textContent='Floor '+state.floor+' · Wave '+state.wave+' · '+state.enemies.length+' remaining · '+p.notice;
- $('playFeedback').textContent=(p.attack_feedback||'')+' · '+powers[p.cls]+(cooldown(p.power_at)?' '+cooldown(p.power_at)+'s':' ready');
+ $('playFeedback').textContent=(p.sprinting?'Sprinting · ':p.warding?'Ward · ':'')+(p.attack_feedback||'')+' · '+powers[p.cls]+(cooldown(p.power_at)?' '+cooldown(p.power_at)+'s':' ready');
  if(!$('quickMenu').hidden)renderQuick();
  $('safe').style.display=state.safe?'block':'none';
  $('character').textContent=p.name+' · '+p.ancestry+' · Gen '+p.generation+' · '+p.talent+' · '+p.cls+(p.secondary?' / '+p.secondary:'')+' Lv '+p.level+' · XP '+p.xp+' | Gold '+p.gold+' | Bank '+state.bank+' | Materials '+p.materials+' | '+p.profession+' '+p.skill+' | '+itemName(p.weapon)+' ('+p.active_weapon_slot+') | Other weapon '+itemName(p.backup_weapon)+' | Armor '+p.armor.material+' | Durability '+p.weapon.durability+' | '+p.runes.join(' + ')+' '+p.spell_form+' / '+p.spell_modifier+' | '+p.stance+' '+p.technique+(p.relic?' | Relic '+(p.relic.awakened?'awakened':'dormant'):'')+(p.ready?' | Ready':'');
@@ -321,19 +325,19 @@ function draw(now=performance.now()){
 }
 
 /* Quick-access menu. The network keeps running while a private overlay is open. */
-const quickTabs=['favorites','inventory','expedition','controls'];
+const quickTabs=['favorites','inventory','spells','expedition','controls'];
 let quickTab='favorites',quickIndex=0,quickRows=[],quickKey='';
 const controls=[
  ['Move','W A S D','Left stick'],['Look / turn','Mouse / ← →','Right stick'],
- ['Attack (hold to repeat)','Left mouse / Space','RT'],['Guard / timed parry','Right mouse / Shift','LT'],
- ['Cast selected spell','F','RB'],['Class power','Q','LB'],['Secondary power','E','Hold Y'],['Swap primary / backup','B','Tap Y'],
- ['Interact / open chest','G','A'],['Evade','R','B'],['Healing potion','H','X'],
- ['Greater potion','J','D-pad ↓'],['Spell slots','1 / 2 / 3','D-pad ← / →'],
+ ['Attack (staff casts on controller)','Left mouse / Space','RT'],['Block or magical ward','Right mouse / right Shift','LT'],['Sprint (hold)','Left Shift','A'],
+ ['Cast selected spell','F','D-pad ←'],['Class power','Q','D-pad →'],['Secondary power','E','Hold Y'],['Swap primary / backup','B','Tap Y'],
+ ['Interact / open chest','G','D-pad ↑'],['Evade','R','B'],['Healing potion','H','D-pad ↓'],
+ ['Greater potion','J','X → Favorites'],['Spell slots','1 / 2 / 3','Inventory → Spells'],
  ['Cycle stance','T','Right stick click'],['Throw pebble','X','Left stick click'],
- ['Favorites','Z','D-pad ↑'],['Inventory','I','Menu → Inventory'],
+ ['Favorites','Z','X'],['Inventory / scroll','I','LB / RB'],
  ['Expedition menu','Esc (after releasing mouse)','Menu / Start'],
  ['Controls','C','View / Back'],['Fullscreen','V / ⛶','⛶ (mouse or keyboard)'],
- ['Menu navigation','↑ ↓ / ← → tabs','D-pad / left stick · LB / RB tabs'],
+ ['Menu navigation','↑ ↓ / ← → tabs','LB / RB or D-pad ↑ ↓ · ← → tabs'],
  ['Crafting panels','Tab / mouse','D-pad ↑ ↓ focus · ← → adjust · A activate'],
  ['Activate / favorite / close','Enter / F / Esc','A / X / B']
 ];
@@ -373,14 +377,14 @@ function quickAction(action,extra={}){
 function renderQuick(){
  if(!state||$('quickMenu').hidden)return;
  const p=state.me,favorites=p.favorites||[];
- const key=JSON.stringify([quickTab,p.weapon,p.backup_weapon,p.active_weapon_slot,p.items,p.relic,p.potions,p.greater_potions,favorites,state.safe,p.ready,p.hp<=0,quickTab==='controls'?[padState?.id,inputPreferences]:null]);
+ const key=JSON.stringify([quickTab,p.weapon,p.backup_weapon,p.active_weapon_slot,p.items,p.relic,p.potions,p.greater_potions,favorites,p.grimoire,p.runes,p.spell_form,p.spell_modifier,state.safe,p.ready,p.hp<=0,quickTab==='controls'?[padState?.id,inputPreferences]:null]);
  if(key===quickKey)return;
  quickKey=key;
  const rows=$('quickRows');rows.replaceChildren();quickRows=[];
  $('quickTitle').textContent=quickTab[0].toUpperCase()+quickTab.slice(1);
  $('favoriteCount').textContent=(quickTab==='favorites'||quickTab==='inventory')?favorites.length+' / 8 favorites':'';
  document.querySelectorAll('[data-quick-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.quickTab===quickTab)));
- $('quickHint').textContent='↑ ↓ select · Enter / A activate · F / X favorite · ← → or LB / RB tabs · Esc / B close';
+ $('quickHint').textContent='↑ ↓ or LB / RB select · Enter / A activate · F / X favorite · ← → tabs · Esc / B close';
  if(quickTab==='controls'){
    const sensitivity=value=>['Low','Medium','High'][value];
    addQuickRow('Controller turn sensitivity · '+sensitivity(inputSettings.controllerLook.indexOf(inputPreferences.controllerLook)),()=>cycleInputSetting('controllerLook'));
@@ -394,6 +398,14 @@ function renderQuick(){
      table.append(tr);
    }
    rows.append(table);$('quickHint').textContent='Controller: '+(padState?.id||'Connect an Xbox-compatible controller and press a button.')+' · A / Enter changes sensitivity settings. Scroll the control list with the right stick or mouse. Gamepad access may require HTTPS or localhost.';
+   return;
+ }
+ if(quickTab==='spells'){
+   for(const [slot,spell] of Object.entries(p.grimoire)){
+     const active=spell.runes.join(',')===p.runes.join(',')&&spell.form===p.spell_form&&spell.modifier===p.spell_modifier;
+     addQuickRow('Slot '+slot+' · '+spell.runes.join(' + ')+' '+spell.form+(active?' · Active':''),()=>quickAction('select_spell',{slot}),null,false,'icon:'+spell.runes[0]);
+   }
+   quickIndex=Math.max(0,Math.min(quickIndex,quickRows.length-1));markQuick();
    return;
  }
  const potionRows=[
@@ -467,14 +479,6 @@ $('quickClose').onclick=closeQuick;
 $('quickCard').tabIndex=-1;
 document.querySelectorAll('[data-quick-tab]').forEach(button=>button.onclick=()=>setQuickTab(button.dataset.quickTab));
 
-function cycleSpell(direction){
- const p=state.me,slots=Object.keys(p.grimoire).sort();
- if(!slots.length)return;
- const current=slots.findIndex(key=>{
-   const s=p.grimoire[key];return s.form===p.spell_form&&s.modifier===p.spell_modifier&&s.runes.join(',')===p.runes.join(',');
- });
- queue('select_spell',{slot:slots[current<0?0:(current+direction+slots.length)%slots.length]});
-}
 function pollController(now){
  const dt=Math.min(.05,Math.max(0,(now-lastInputFrame)/1000));lastInputFrame=now;
  const sampled=controller.sample(now);
@@ -484,8 +488,9 @@ function pollController(now){
  if(Math.abs(padState.forward)+Math.abs(padState.strafe)+Math.abs(padState.look)>.05||padState.attack||padState.guard||padState.swapWeapon||padState.secondaryPower||Array.from({length:17},(_,i)=>edge(i)).some(Boolean))inputMode='controller';
  if(!$('quickMenu').hidden){
    if(edge(1)||edge(9)){closeQuick();return}
-   if(edge(4)||edge(14))cycleQuickTab(-1);
-   if(edge(5)||edge(15))cycleQuickTab(1);
+   if(edge(14))cycleQuickTab(-1);
+   if(edge(15))cycleQuickTab(1);
+   if(padState.inventoryStep)navigateQuick(padState.inventoryStep);
    if(navigate)navigateQuick(navigate);
    if(quickTab==='controls'&&Math.abs(padState.lookY)>.1)$('quickCard').scrollBy(0,padState.lookY*300*dt);
    if(edge(0))activateQuick();
@@ -495,6 +500,7 @@ function pollController(now){
  }
  if($('game').classList.contains('show-panels')){
    if(edge(1)||edge(9)){$('panelClose').click();return}
+   if(padState.inventoryStep)focusPanel(padState.inventoryStep);
    if(navigate)focusPanel(navigate);
    if(edge(14)||edge(15))adjustPanel(edge(14)?-1:1);
    if(edge(0))activatePanel();
@@ -502,14 +508,13 @@ function pollController(now){
  }
  if(edge(9)){openQuick('expedition');return}
  if(edge(8)){openQuick('controls');return}
- if(edge(12)){openQuick('favorites');return}
+ if(padState.favorites){openQuick('favorites');return}
+ if(padState.inventoryStep){openQuick('inventory');return}
  a+=padState.look*inputPreferences.controllerLook*dt;
  if(padState.swapWeapon)queue('swap_weapon');
  if(padState.secondaryPower)queue('secondary_power');
- const buttons={0:'interact',1:'dodge',2:'potion',4:'power',5:'spell',10:'throw_pebble',11:'switch_stance',13:'greater_potion'};
- for(const [button,action] of Object.entries(buttons))if(edge(Number(button)))queue(action);
- if(edge(14))cycleSpell(-1);
- if(edge(15))cycleSpell(1);
+ for(const action of padState.gameplayActions)queue(action);
+
 }
 
 function panelControls(){

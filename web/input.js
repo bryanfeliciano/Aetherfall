@@ -23,9 +23,13 @@
      }
      this.direction=vertical;
      const input={forward:-forward||0,strafe:readAxis(0),look:readAxis(2),lookY:readAxis(3),
-       attack:current[7],guard:current[6],navigate,id:pad.id};
+       attack:current[7],guard:current[6],sprint:current[0],navigate,id:pad.id};
      // Keep the edge closure independent of the saved state after this sample.
      const old=this.previous;input.edge=i=>current[i]&&!old[i];
+     input.favorites=input.edge(2);
+     input.inventoryStep=Number(input.edge(5))-Number(input.edge(4));
+     const actions={1:'dodge',10:'throw_pebble',11:'switch_stance',12:'interact',13:'potion',14:'spell',15:'power'};
+     input.gameplayActions=Object.entries(actions).filter(([button])=>input.edge(Number(button))).map(([,action])=>action);
      input.swapWeapon=false;input.secondaryPower=false;
      if(input.edge(3)){this.yStarted=now;this.yLong=false}
      if(current[3]&&this.yStarted!==null&&!this.yLong&&now-this.yStarted>=400){
