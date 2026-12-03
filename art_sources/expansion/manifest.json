@@ -1,0 +1,132 @@
+{
+  "status": "source art",
+  "direction_order": [
+    "Front",
+    "Right",
+    "Rear",
+    "Left"
+  ],
+  "sheets": [
+    {
+      "file": "regional_enemies.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "CinderHusk",
+        "RimeboundGuardian",
+        "InkboundFamiliar",
+        "FailedConjuration",
+        "JadeSerpent",
+        "DrownedCustodian",
+        "HourglassRevenant",
+        "SilentArchivist"
+      ]
+    },
+    {
+      "file": "cinder_rime_directions.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "CinderHusk",
+        "RimeboundGuardian"
+      ]
+    },
+    {
+      "file": "undercroft_directions.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "InkboundFamiliar",
+        "FailedConjuration"
+      ]
+    },
+    {
+      "file": "cistern_directions.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "JadeSerpent",
+        "DrownedCustodian"
+      ]
+    },
+    {
+      "file": "archive_directions.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "HourglassRevenant",
+        "SilentArchivist"
+      ]
+    },
+    {
+      "file": "doors_and_runes.png",
+      "columns": 4,
+      "rows": 3,
+      "subjects": [
+        "DoorClosed",
+        "DoorOpen",
+        "PortcullisClosed",
+        "PortcullisOpen",
+        "ArcaneDoorClosed",
+        "ArcaneDoorOpen",
+        "Lever",
+        "PuzzleLock",
+        "RuneInactive",
+        "RuneArmed",
+        "RuneBurst",
+        "RuneSpent"
+      ]
+    },
+    {
+      "file": "skeleton_motion.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "Walk1",
+        "Walk2",
+        "Walk3",
+        "Walk4",
+        "Ready",
+        "Windup",
+        "Strike",
+        "Recovery"
+      ]
+    },
+    {
+      "file": "axe_mace_viewmodels.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "Axe",
+        "Mace"
+      ]
+    },
+    {
+      "file": "bow_dagger_viewmodels.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "Bow",
+        "Dagger"
+      ]
+    },
+    {
+      "file": "staff_gauntlet_viewmodels.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "Staff",
+        "Gauntlets"
+      ]
+    },
+    {
+      "file": "greatsword_shield_viewmodels.png",
+      "columns": 4,
+      "rows": 2,
+      "subjects": [
+        "Greatsword",
+        "Shield"
+      ]
+    }
+  ]
+}
