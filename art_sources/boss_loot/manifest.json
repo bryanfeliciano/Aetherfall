@@ -1,0 +1,73 @@
+{
+  "status": "source art, not yet integrated",
+  "sheets": [
+    {
+      "file": "dragon_drops.png",
+      "columns": 4,
+      "rows": 3,
+      "cells": [
+        "FlameScale",
+        "DragonFang",
+        "DragonClaw",
+        "DragonHorn",
+        "FrostScale",
+        "StormScale",
+        "VenomScale",
+        "RadiantScale",
+        "VoidScale",
+        "DragonBone",
+        "DragonEssence",
+        "ScaleBundle"
+      ]
+    },
+    {
+      "file": "manticore_hydra_drops.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "ManticoreClaw",
+        "ManticoreFang",
+        "ManticoreStinger",
+        "VenomEssence",
+        "HydraScale",
+        "HydraFang",
+        "HydraClaw",
+        "HydraEssence"
+      ]
+    },
+    {
+      "file": "lich_drops.png",
+      "columns": 4,
+      "rows": 3,
+      "cells": [
+        "LichGrimoire",
+        "LichStaff",
+        "PhylacteryShard",
+        "LichCrown",
+        "LichRobe",
+        "LichAmulet",
+        "LichRing",
+        "AncientScroll",
+        "RecoveredSword",
+        "RecoveredShield",
+        "RecoveredHelm",
+        "RecoveredPack"
+      ]
+    },
+    {
+      "file": "mythic_equipment.png",
+      "columns": 4,
+      "rows": 2,
+      "cells": [
+        "DragonScaleSword",
+        "DragonScaleCuirass",
+        "DragonScaleStaff",
+        "DragonClawGauntlet",
+        "HydraScaleCuirass",
+        "HydraScaleBlade",
+        "ManticoreFangDagger",
+        "ManticoreFocus"
+      ]
+    }
+  ]
+}

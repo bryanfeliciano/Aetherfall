@@ -47,3 +47,6 @@ Dragon scales carry unusually high magical saturation and excellent responsivene
 - Channeling implements use scales to increase magical capacity, improve spell stability and potentially reduce casting cost or recovery time.
 - Preserve elemental provenance (Flame, Frost, Storm, Venom, Radiance or Void), rarity, item identity and creator attribution. A scale of one element may behave differently from a scale of another.
 - Dragon scale rewards must be server-authoritative and finite per encounter. Crafting requires appropriate profession skill and materials; full balance, recipes, visual overlays and boss loot integration remain pending.
+
+## Expanded boss drops
+Dragon fangs, claws, horns and bones retain elemental affinity along with scales. Manticore claws, fangs and stinger support fictional venom-affinity equipment and alchemy. Hydra scales approach dragon-scale physical quality but have narrower magic capacity and versatility; its fangs/claws/essence share venom affinity. Lich drops caster equipment and may contain one-time recoverable items from vanquished parties. See ../boss_loot/LOOT_DESIGN.md.
