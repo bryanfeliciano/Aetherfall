@@ -1246,6 +1246,7 @@ class Handler(SimpleHTTPRequestHandler):
                         if len(r['players'])>=4 or (not r['safe'] and t not in r['resume_slots']): raise ValueError('Room full or wave active')
                         r['players'][t]=restore_player(r,t,new_player(q,t));persist(t,r['players'][t])
                     r['players'][t]['seen']=time.monotonic()
+                    r['players'][t]['station']=None
                     checkpoint(code,r);db.commit()
                     result=dict(token=t)
                 else:

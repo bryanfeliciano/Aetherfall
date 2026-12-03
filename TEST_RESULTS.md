@@ -14,3 +14,5 @@ Extracted ZIP verification: all 45 tests and both Node checks passed from the pa
 Hotfix: fixed arch projection assertions and 45 native crossing/turning renders (6.59 ms/frame development average) passed. Right-mouse input policy assertions passed for fullscreen, Opera and pointer-lock cases. The optional browser smoke includes keyboard C guard while fullscreen; actual Opera/Windows testing remains pending.
 
 Station milestone: 47 tests pass, including HTTP rejection of banking outside a station, wrong-station crafting and distant entry, independent player sessions, recipe filtering, and defeated-player restoration. Native station fixture rendered at 11.42 ms/frame average. Actual Windows/browser station interaction remains pending.
+
+Extracted 0.8.3 archive passed all 47 tests and the controller/glyph checks. A real 0.8.2 profile created at the forge migrated successfully; remote crafting was rejected, physical forge entry exposed only smithing recipes, and Steel crafting succeeded through HTTP. Station access closed successfully.
