@@ -209,6 +209,8 @@ class ChestAndEquipment(unittest.TestCase):
         s.sanctuary('equip',{'item':weapon['id']},'gear-test',p,r)
         s.sanctuary('appearance',{'slot':'armor','palette':'Verdant','cloth_color':'#345678','metal_color':'#99aaaa'},'gear-test',p,r)
         self.assertEqual(p['armor']['cloth_color'],'#345678')
+        s.sanctuary('appearance',{'slot':'armor','style':'Royal Plate'},'gear-test',p,r)
+        self.assertEqual(p['armor']['style'],'Royal Plate')
         s.sanctuary('appearance',{'slot':'armor','palette':'Azure','reset_colors':True},'gear-test',p,r)
         self.assertNotIn('cloth_color',p['armor'])
         r['safe']=False;s.combat_action('attack',p,r,time.monotonic())

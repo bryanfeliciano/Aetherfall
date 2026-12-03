@@ -599,7 +599,7 @@ def sanctuary(action,q,t,p,r):
         if cost>p['materials']: raise ValueError('Insufficient materials for assembly')
         p['materials']-=cost;gear['components']=dict(chosen);p['notice']='Equipment components assembled'
     elif action=='appearance':
-        choices={'trim':['Bronze','Silver','Gold'],'palette':list(PALETTES),'heraldry':['None','Sun','Raven','Cross','Star','Diamond'],'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished'],'style':['Plate','Cloth']}
+        choices={'trim':['Bronze','Silver','Gold'],'palette':list(PALETTES),'heraldry':['None','Sun','Raven','Cross','Star','Diamond'],'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished'],'style':['Plate','Cloth','Royal Plate']}
         gear=p['armor'] if q.get('slot')=='armor' else p['weapon']
         for k,values in choices.items():
             if q.get(k) in values: gear[k]=q[k]

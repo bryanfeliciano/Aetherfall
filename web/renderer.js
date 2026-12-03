@@ -35,6 +35,16 @@
    for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++){
      let i=(y*a.w+x)*4;if(!d[i+3])continue;
      let lum=(d[i]+d[i+1]+d[i+2])/3,neutral=Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])<38;
+     if(id.startsWith('RoyalPlate')){
+       let channel=null;
+       const redCloth=d[i]>d[i+1]*1.45&&d[i]>d[i+2]*1.3;
+       const goldTrim=d[i]>d[i+1]&&d[i+1]>d[i+2]*1.25&&!redCloth;
+       if(redCloth&&(armor.cloth_color||armor.palette!=='Ash'))channel=cloth;
+       else if(goldTrim&&armor.trim_color)channel=trim;
+       else if(neutral&&metal)channel=metal;
+       if(channel){let shade=lum/100;for(let k=0;k<3;k++)d[i+k]=Math.min(255,channel[k]*shade)}
+       continue;
+     }
      if(!neutral||(id.startsWith('Paloma')&&y<a.h*.22))continue;
      const center=Math.abs(x-a.w/2)<a.w*.17;
      let channel=(center&&y>a.h*.47&&y<a.h*.77)?cloth:metal;
@@ -42,7 +52,7 @@
      if(channel){let shade=lum/128;for(let k=0;k<3;k++)d[i+k]=Math.min(255,channel[k]*shade)}
    }
    g.putImageData(data,0,0);
-   if(armor.heraldry&&armor.heraldry!=='None'&&[0,1,7].includes(Number(id.split(':')[1]))){
+   if(!id.startsWith('RoyalPlate')&&armor.heraldry&&armor.heraldry!=='None'&&[0,1,7].includes(Number(id.split(':')[1]))){
      g.fillStyle=armor.trim_color||palette[1];const x=a.w/2,y=a.h*.32;
      if(armor.heraldry==='Cross'){g.fillRect(x-1,y-4,2,8);g.fillRect(x-4,y-1,8,2)}
      else if(armor.heraldry==='Diamond'){g.beginPath();g.moveTo(x,y-4);g.lineTo(x+4,y);g.lineTo(x,y+4);g.lineTo(x-4,y);g.fill()}
@@ -148,7 +158,7 @@
      else{
        const toward=Math.atan2(p.y-e.y,p.x-e.x),dir=((Math.round(angle(e.a-toward)/(Math.PI/4))%8)+8)%8;
        const isPaloma=e.ancestry?.split(' / ')[0]==='Paloma';
-       const base=isPaloma?(e.armor?.style==='Cloth'?'PalomaCloth':'PalomaPlate'):(e.armor?.style==='Cloth'?'adventurer':'ally');
+       const base=isPaloma?(e.armor?.style==='Cloth'?'PalomaCloth':'PalomaPlate'):(e.armor?.style==='Royal Plate'?'RoyalPlate':e.armor?.style==='Cloth'?'adventurer':'ally');
        sprite=e.kind==='ally'?ally(base+':'+dir,e.armor):asset(e.kind+':'+dir);
      }
      if(!sprite)continue;

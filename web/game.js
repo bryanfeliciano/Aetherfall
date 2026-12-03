@@ -62,7 +62,7 @@ const martialMoves={'Quick Strike':'Fast, lower damage and stamina','Power Strik
 for(let i=1;i<=4;i++)options('move'+i,[...(i===1?[]:['']),...Object.keys(martialMoves)]);
 $('trainStyle').onclick=()=>queue('train_style',{moves:[1,2,3,4].filter(i=>!$('move'+i).disabled).map(i=>$('move'+i).value).filter(Boolean),augmentation:$('augmentation').value});
 for(const id of ['move1','move2','move3','move4','augmentation'])$(id).onchange=previewStyle;
-const cosmetics={trim:['Bronze','Silver','Gold'],palette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],heraldry:['None','Sun','Raven','Cross','Star','Diamond'],guard:['Cross','Ring','Wing'],grip:['Leather','Cloth'],finish:['Matte','Polished'],style:['Plate','Cloth']};
+const cosmetics={trim:['Bronze','Silver','Gold'],palette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],heraldry:['None','Sun','Raven','Cross','Star','Diamond'],guard:['Cross','Ring','Wing'],grip:['Leather','Cloth'],finish:['Matte','Polished'],style:['Plate','Cloth','Royal Plate']};
 for(const [key,values] of Object.entries(cosmetics)){let el=document.createElement('select');el.id=key;el.title=key;$('cosmetics').append(el);options(key,values)}
 $('reforgeRelic').onclick=()=>queue('reforge',{form:$('relicForm').value});
 $('professionSave').onclick=()=>queue('profession',{value:$('profession').value});
@@ -71,8 +71,8 @@ $('workOrder').onclick=()=>queue('order',{value:$('recipe').value,slot:$('craftS
 $('spellSave').onclick=()=>queue('spellbook',{runes:[1,2,3,4].filter(i=>!$('rune'+i).disabled).map(i=>$('rune'+i).value).filter(Boolean),form:$('spellForm').value,modifier:$('spellModifier').value,slot:$('spellSlot').value});
 $('stanceSave').onclick=()=>queue('stance',{value:$('stance').value,technique:$('technique').value});
 $('multiSave').onclick=()=>queue('multiclass',{value:$('multiclass').value});
-function paintArmor(){const presets={Ash:0,Crimson:0,Verdant:1,Ivory:2,Azure:3,'Silver Ward':4,'Golden Court':5,'Black Iron':6,'Forest Watch':7};let canvas=$('armorPreview'),g=canvas.getContext('2d');g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,'armor:'+(presets[$('palette').value]??0),0,0,canvas.width,canvas.height)}
-$('palette').onchange=paintArmor;AetherRenderer.loaded.then(paintArmor);
+function paintArmor(){const presets={Ash:0,Crimson:0,Verdant:1,Ivory:2,Azure:3,'Silver Ward':4,'Golden Court':5,'Black Iron':6,'Forest Watch':7};let canvas=$('armorPreview'),g=canvas.getContext('2d');g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,$('style').value==='Royal Plate'?'RoyalPlate:0':'armor:'+(presets[$('palette').value]??0),0,0,canvas.width,canvas.height)}
+$('palette').onchange=paintArmor;$('style').onchange=paintArmor;AetherRenderer.loaded.then(paintArmor);
 $('appearance').onclick=()=>queue('appearance',{slot:$('slot').value,...Object.fromEntries(Object.keys(cosmetics).map(k=>[k,$(k).value])),...($('customColors').checked?{cloth_color:$('clothColor').value,trim_color:$('trimColor').value,metal_color:$('metalColor').value}:{reset_colors:true})});
 const componentChoices={
  weapon:{profile:{Balanced:[1,1,1],Light:[.9,.85,.85],Heavy:[1.15,1.2,1.15]},balance:{Neutral:[1,1,1],Quick:[.95,1,.92],Guarded:[1,.95,1.05]},pommel:{Plain:[1,1,1],Weighted:[1.06,1.06,1.04],Decorated:[1,1,1]}},

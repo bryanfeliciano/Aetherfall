@@ -90,3 +90,5 @@ Preserved 11 additional source sheets under art_sources/expansion: regional enem
 Added an original royal-inspired heavy Warhammer as a craftable and reforgable equipment archetype, with a short stun effect, distinct combat timings and dedicated first-person pose sprites. Source art and optimized atlas are committed; native renderer fixture and the new craft/attack test pass. No release generated.
 
 Corrected the Royal Warhammer to a long two-handed silhouette and adjusted its abstract in-game reach. Rebuilt the inventory and first-person pose atlas; renderer fixture and all 26 tests passed.
+
+Added Royal Plate appearance style with eight directional sprites, original black/gold/red stag-inspired motif and adjustable cloth/metal/custom trim. Source is under art_sources/royal_plate; dark metal masking refined for the warhammer and Royal Plate. The original motif remains baked into this specific style until separate heraldry overlays are authored. Paloma continues to use its own unique silhouette. Renderer fixture and all 26 tests passed.

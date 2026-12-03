@@ -22,13 +22,13 @@ def cells(path,columns,rows):
             yield img.crop((round(col*img.width/columns),round(row*img.height/rows),
                             round((col+1)*img.width/columns),round((row+1)*img.height/rows)))
 
-def transparent(cell):
+def transparent(cell,tolerance=19):
     rgb=np.array(cell,dtype=np.int16)
     # Artwork uses a near-neutral charcoal backing. Flood from the boundary so
     # dark regions inside equipment remain opaque.
     border=np.concatenate([rgb[0],rgb[-1],rgb[:,0],rgb[:,-1]])
     bg=np.median(border,axis=0)
-    eligible=(np.max(np.abs(rgb-bg),axis=2)<19)
+    eligible=(np.max(np.abs(rgb-bg),axis=2)<tolerance)
     seed=np.zeros(eligible.shape,bool)
     seed[0]=eligible[0];seed[-1]=eligible[-1];seed[:,0]=eligible[:,0];seed[:,-1]=eligible[:,-1]
     mask=binary_propagation(seed,mask=eligible)
@@ -41,7 +41,7 @@ def atlas(name,entries,cellsize,columns=8,trim=True):
     rows=(len(entries)+columns-1)//columns
     sheet=Image.new('RGBA',(w*columns,h*rows))
     for i,(key,source) in enumerate(entries):
-        img=transparent(source)
+        img=transparent(source,9 if key.startswith(('RoyalPlate','Warhammer')) else 19)
         if trim:
             bbox=img.getbbox()
             if bbox: img=img.crop(bbox)
@@ -60,6 +60,8 @@ for path,subjects in [(K1/'character_directions.png',['ally','adventurer']),
 paloma=ROOT/'art_sources'/'paloma'
 for i,img in enumerate(cells(paloma/'directions.png',8,2)):
     actors.append((('PalomaPlate' if i<8 else 'PalomaCloth')+':'+str(i%8),img))
+for i,img in enumerate(cells(ROOT/'art_sources'/'royal_plate'/'royal_plate.png',4,2)):
+    actors.append((f'RoyalPlate:{i}',img))
 atlas('actors',actors,(80,112))
 atlas('mimics',[(f'Mimic:{i}',img) for i,img in enumerate(cells(K2/'mimic_states.png',4,2))],(128,96),4)
 props=['Chest','OpenChest','Barrels','Crate','Anvil','Forge','AlchemyBench','RuneLectern','Torch','Brazier','Altar','MerchantTable']
