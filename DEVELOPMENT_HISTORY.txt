@@ -1,3 +1,7 @@
+7d2498a Document Alpha 0.5 checkpoints and known limitations
+1556c22 Persist expedition rooms and runtime checkpoints, add dungeon floors and lineage relic mechanics
+d84efe7 Document Alpha 0.4 upgrade and verified regression fixes
+e6f61b2 Restore buffered combat input, add resource crafting, specialist orders and spell slots
 92f800a Document Alpha 0.3 and verify upgraded network flow
 9acdce6 Expand enemy tactics, stance switching, ally rewards and combat tests
 d2240a1 Add class powers, bounded spell forms, weapon combat profiles and combat HUD

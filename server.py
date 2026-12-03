@@ -41,13 +41,13 @@ def sight(r,x,y,xx,yy):
     return all(walk(r,x+(xx-x)*i/n,y+(yy-y)*i/n) for i in range(n+1))
 def active(r):
     return [p for p in r['players'].values() if time.monotonic()-p['seen']<25 and p['hp']>0]
-ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme')
+ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests')
 RUNTIME_FIELDS=('name','x','y','a','hp','mana','stamina')
 THEMES=('Crypt of Embers','Glacial Catacombs','Silver Ossuary','Obsidian Halls')
 
 def new_room(code=None):
     seed=rng.randrange(2**31)
-    r=dict(seed=seed,map=dungeon(seed),wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0)
+    r=dict(seed=seed,map=dungeon(seed),wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0,chests=[])
     if code:
         row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
         if row:
@@ -55,7 +55,7 @@ def new_room(code=None):
             r['map']=dungeon(r['seed'])
             for e in r['enemies']:
                 e.update(windup=0,next=0)
-                for key in ('burn_until','burn_next','burn_owner','slow_until'): e.pop(key,None)
+                for key in ('burn_until','burn_next','burn_owner','slow_until','reveal_until'): e.pop(key,None)
             r['status']='Expedition restored' if not r['safe'] else r['status']
     return r
 
@@ -110,6 +110,13 @@ def spawn(r):
     rng.shuffle(cells)
     count=min(22,2+r['wave']+2*(len(party)-1))
     r['enemies']=[]
+    # Hidden chest identity is server-owned and never included in a client snapshot.
+    r['chests']=[]
+    chest_cells=[(x+.5,y+.5) for y,row in enumerate(r['map']) for x,c in enumerate(row)
+                 if c=='.' and x+y>7 and sum(walk(r,x+.5+dx,y+.5+dy) for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))<=2]
+    rng.shuffle(chest_cells)
+    for i,(x,y) in enumerate(chest_cells[:2]):
+        r['chests'].append(dict(id=i,x=x,y=y,state='closed',mimic=(r['wave']>=2 and i==1 and r['wave']%3==2)))
     for i,(x,y) in enumerate(cells[:count]):
         kind='Warden' if r['wave']%3==0 and i==0 else ('Archer' if r['wave']>=2 and i%4==2 else 'Sentinel' if r['wave']>=4 and i%4==3 else 'Stalker' if i%3==1 else 'Skeleton')
         hp=22+r['wave']*6+(65 if kind=='Warden' else 20 if kind=='Sentinel' else 0)
@@ -124,6 +131,32 @@ def spawn(r):
                 break
     r['status']='Survive the wave in '+r['theme']
     for p in party: p['ready']=False
+def interact_chest(r,t,p):
+    if r['safe'] or p['hp']<=0: raise ValueError('Explore the dungeon to open a chest')
+    candidates=[]
+    for chest in r['chests']:
+        if chest['state']!='closed': continue
+        dx,dy=chest['x']-p['x'],chest['y']-p['y']
+        distance=math.hypot(dx,dy)
+        angle=(math.atan2(dy,dx)-p['a']+math.pi)%(2*math.pi)-math.pi
+        if distance<2 and abs(angle)<.85 and sight(r,p['x'],p['y'],chest['x'],chest['y']):
+            candidates.append((distance,chest))
+    if not candidates: raise ValueError('Face a nearby unopened chest')
+    chest=min(candidates,key=lambda pair:pair[0])[1]
+    if chest['mimic']:
+        chest['state']='revealed'
+        hp=55+r['wave']*9
+        r['enemies'].append(dict(id=max((e['id'] for e in r['enemies']),default=-1)+1,
+            x=chest['x'],y=chest['y'],a=p['a']+math.pi,hp=hp,maxhp=hp,kind='Mimic',
+            windup=0,next=time.monotonic()+.8,learn={},frame=0,chest=chest['id'],reveal_until=time.monotonic()+.6))
+        p['notice']='The chest is alive!'
+    else:
+        chest['state']='opened'
+        p['gold']+=12+r['wave']*3;p['materials']+=2
+        if len(p['items'])<capacity(p): p['items'].append(item(p['cls'],'Steel' if r['wave']>=3 else 'Iron'))
+        p['notice']='Treasure recovered'
+    persist(t,p)
+
 def distance_map(r, x,y):
     start=(int(x),int(y)); dist={start:0}; queue=deque([start])
     while queue:
@@ -177,6 +210,11 @@ def hit(r,t,p,now):
 def defeat(r,t,p,e):
     r['enemies'].remove(e)
     award(t,p,r,e)
+    if e['kind']=='Mimic':
+        chest=next((chest for chest in r['chests'] if chest['id']==e.get('chest')),None)
+        if chest: chest['state']='defeated'
+        p['gold']+=15+r['wave']*3;p['materials']+=2
+        p['notice']='Mimic defeated — treasure recovered';persist(t,p)
     if e.get('echo') and len(p['items'])<capacity(p):
         row=db.execute("SELECT data FROM archive WHERE id=?",(e['echo'],)).fetchone()
         if row:
@@ -268,14 +306,15 @@ def update(r,now,dt):
                 continue
         p=min(party,key=lambda p:math.hypot(p['x']-e['x'],p['y']-e['y']))
         d=math.hypot(p['x']-e['x'],p['y']-e['y'])
-        reach=5.5 if e['kind']=='Archer' else 1.25
+        reach=5.5 if e['kind']=='Archer' else 1.5 if e['kind']=='Mimic' else 1.25
         raging=e['kind']=='Warden' and e['hp']<e['maxhp']/2
+        if e.get('reveal_until',0)>now: continue
         if e.get('slow_until',0)>now and e.get('next',0)>now: continue
         if e['windup'] and now>=e['windup']:
             e['windup']=0;e['next']=now+(.65 if raging else 1.2)
             if d<reach and sight(r,e['x'],e['y'],p['x'],p['y']):
                 parry=p['guard'] and now-p['guard_at']<.65
-                damage=max(2,(20 if raging else 15 if e['kind']=='Warden' else 7 if e['kind']=='Archer' else 8)+r['wave']//2-MATERIALS[p['armor']['material']][0]*.35)
+                damage=max(2,(20 if raging else 15 if e['kind']=='Warden' else 7 if e['kind']=='Archer' else 14 if e['kind']=='Mimic' else 8)+r['wave']//2-MATERIALS[p['armor']['material']][0]*.35)
                 if p['dodge_until']>now: damage=0
                 if p['ward_until']>now: damage*=.35
                 if p['armor'].get('enchant')=='Frost Ward': damage*=.9
@@ -333,6 +372,7 @@ def refund_orders(r,p):
 
 def validate_recipe(p,recipe,slot):
     if recipe not in RECIPES or slot not in ('weapon','armor'): raise ValueError('Unknown recipe or slot')
+    if recipe=='Greatsword' and len(p['items'])>=capacity(p): raise ValueError('Free an inventory slot')
     if recipe in ('Pack','Bag') and p['pack']>=(1 if recipe=='Pack' else 2): raise ValueError('Already upgraded')
     if recipe=='Rune Research' and all(rune in p['known_runes'] for rune in DISCOVERABLE_RUNES): raise ValueError('All research runes discovered')
 
@@ -342,7 +382,8 @@ def advance_profession(p):
 
 def apply_recipe(p,recipe,slot):
     gear=p[slot]
-    if recipe in MATERIALS:
+    if recipe=='Greatsword': p['items'].append(item(p['cls'],'Steel',kind='Greatsword'))
+    elif recipe in MATERIALS:
         gear['material']=recipe;gear['durability']=MATERIALS[recipe][1]
     elif recipe=='Enchant': gear['enchant']='Ember'
     elif recipe=='Frost Ward': gear['enchant']='Frost Ward'
@@ -444,10 +485,14 @@ def sanctuary(action,q,t,p,r):
         hero['order_escrow']={};persist(owner_token,hero)
         r['orders'].remove(order)
     elif action=='appearance':
-        choices={'trim':['Bronze','Silver','Gold'],'palette':['Ash','Crimson','Azure'],'heraldry':['None','Sun','Raven'],'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished']}
+        choices={'trim':['Bronze','Silver','Gold'],'palette':list(PALETTES),'heraldry':['None','Sun','Raven','Cross','Star','Diamond'],'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished'],'style':['Plate','Cloth']}
         gear=p['armor'] if q.get('slot')=='armor' else p['weapon']
         for k,values in choices.items():
             if q.get(k) in values: gear[k]=q[k]
+        for channel in ('cloth_color','trim_color','metal_color'):
+            if q.get('reset_colors'): gear.pop(channel,None)
+            color=q.get(channel)
+            if isinstance(color,str) and len(color)==7 and color[0]=='#' and all(c in '0123456789abcdefABCDEF' for c in color[1:]): gear[channel]=color.lower()
     elif action=='publish_spell':
         db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Library',json.dumps(dict(name=p['name'],runes=p['runes'],form=p['spell_form'],modifier=p['spell_modifier'],stance=p['stance'],technique=p['technique']))))
     elif action=='recover':
@@ -539,7 +584,7 @@ def combat_action(action,p,r,now):
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
 def snapshot(r,t,p):
-    return dict(map=r['map'],seed=r['seed'],floor=r['floor'],theme=r['theme'],cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(map=r['map'],seed=r['seed'],floor=r['floor'],theme=r['theme'],cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['safe'] else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','weapon','armor','ready')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],
@@ -591,6 +636,8 @@ class Handler(SimpleHTTPRequestHandler):
                         elif not r['safe'] and p['hp']>0:
                             combat_action(action,p,r,now)
                             persist(t,p)
+                    elif action=='interact':
+                        interact_chest(r,t,p)
                     elif action=='select_spell':
                         slot=q.get('slot')
                         if slot not in ('1','2','3') or slot not in p['grimoire']: raise ValueError('Inscribe that grimoire slot first')
@@ -609,7 +656,7 @@ class Handler(SimpleHTTPRequestHandler):
                     elif action!='state':
                         if not r['safe']: raise ValueError('Sanctuary only')
                         sanctuary(action,q,t,p,r)
-                    if db.in_transaction or action in ('start','leave','potion','greater_potion'):
+                    if db.in_transaction or action in ('start','leave','potion','greater_potion','interact'):
                         checkpoint(code,r);db.commit()
                     result=copy.deepcopy(snapshot(r,t,p))
             self.reply(result)

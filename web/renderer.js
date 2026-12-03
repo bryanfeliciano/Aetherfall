@@ -1,0 +1,180 @@
+/* Lightweight Canvas2D textured raycaster and sprite renderer. */
+(() => {
+ const atlas=window.AETHER_ASSETS, images={}, cache=new Map();
+ const sheets=[...new Set(Object.values(atlas).map(v=>v[0])),'textures'];
+ const loaded=Promise.all(sheets.map(name=>new Promise(resolve=>{
+   const img=new Image();images[name]=img;img.onload=resolve;img.onerror=resolve;
+   img.src='assets/'+name+'.png';
+ })));
+ const texCanvas=document.createElement('canvas');texCanvas.width=256;texCanvas.height=128;
+ let texPixels=null;
+ loaded.then(()=>{if(images.textures.naturalWidth){const g=texCanvas.getContext('2d',{willReadFrequently:true});g.drawImage(images.textures,0,0);texPixels=g.getImageData(0,0,256,128).data}});
+ const PALETTES={Ash:['#8a857e','#9e8054'],Crimson:['#98282d','#ddbd72'],Azure:['#243d82','#d1a74e'],Verdant:['#365c35','#bc9452'],Ivory:['#eee3c8','#555b66'],'Silver Ward':['#69252a','#c9ced6'],'Golden Court':['#76262c','#d7b05a'],'Black Iron':['#35343b','#777780'],'Forest Watch':['#344c2e','#ab8652']};
+ function asset(id){const rect=atlas[id];if(!rect||!images[rect[0]]?.naturalWidth)return null;return {img:images[rect[0]],x:rect[1],y:rect[2],w:rect[3],h:rect[4]}}
+ function drawAsset(g,id,x,y,w,h){const a=asset(id);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h);return !!a}
+ function color(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
+ // Apply material and cloth color channels to a cached, directional ally sprite.
+ function ally(id,armor){
+   const key=id+JSON.stringify(armor);if(cache.has(key))return cache.get(key);
+   const a=asset(id);if(!a)return null;
+   const b=document.createElement('canvas');b.width=a.w;b.height=a.h;const g=b.getContext('2d',{willReadFrequently:true});
+   g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,a.w,a.h);
+   const data=g.getImageData(0,0,a.w,a.h),d=data.data;
+   const palette=PALETTES[armor.palette]||PALETTES.Ash;
+   const cloth=color(armor.cloth_color||palette[0]),metal=armor.metal_color?color(armor.metal_color):null,trim=color(armor.trim_color||(armor.trim==='Gold'?'#d5ae59':armor.trim==='Silver'?'#c8ced5':palette[1]));
+   for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++){
+     let i=(y*a.w+x)*4;if(!d[i+3])continue;
+     let lum=(d[i]+d[i+1]+d[i+2])/3,neutral=Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])<38;
+     if(!neutral)continue;
+     const center=Math.abs(x-a.w/2)<a.w*.17;
+     let channel=(center&&y>a.h*.47&&y<a.h*.77)?cloth:metal;
+     if(center&&y>a.h*.46&&y<a.h*.5)channel=trim;
+     if(channel){let shade=lum/128;for(let k=0;k<3;k++)d[i+k]=Math.min(255,channel[k]*shade)}
+   }
+   g.putImageData(data,0,0);
+   if(armor.heraldry&&armor.heraldry!=='None'&&[0,1,7].includes(Number(id.split(':')[1]))){
+     g.fillStyle=armor.trim_color||palette[1];const x=a.w/2,y=a.h*.32;
+     if(armor.heraldry==='Cross'){g.fillRect(x-1,y-4,2,8);g.fillRect(x-4,y-1,8,2)}
+     else if(armor.heraldry==='Diamond'){g.beginPath();g.moveTo(x,y-4);g.lineTo(x+4,y);g.lineTo(x,y+4);g.lineTo(x-4,y);g.fill()}
+     else if(armor.heraldry==='Raven'){g.fillRect(x-4,y-2,8,2);g.fillRect(x-1,y,2,4)}
+     else {g.fillRect(x-2,y-2,4,4);g.fillRect(x-4,y-1,8,2);g.fillRect(x-1,y-4,2,8)}
+   }
+   const result={img:b,x:0,y:0,w:b.width,h:b.height};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
+ }
+ function weaponAsset(id,gear){
+   const a=asset(id);if(!a)return null;
+   const tint=gear.metal_color||(gear.material==='Obsidian'?'#54445f':gear.material==='Silver'?'#d0d6dc':gear.material==='Steel'?'#b8bfc9':null);
+   if(!tint&&gear.finish!=='Polished')return a;
+   const key='weapon:'+id+':'+tint+':'+gear.finish;if(cache.has(key))return cache.get(key);
+   const canvas=document.createElement('canvas');canvas.width=a.w;canvas.height=a.h;
+   const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,a.w,a.h);
+   const data=g.getImageData(0,0,a.w,a.h),pixels=data.data,rgb=color(tint||'#b9bfc4');
+   for(let i=0;i<pixels.length;i+=4){if(!pixels[i+3])continue;let max=Math.max(pixels[i],pixels[i+1],pixels[i+2]),min=Math.min(pixels[i],pixels[i+1],pixels[i+2]);if(max-min<30&&max>48){let lum=(pixels[i]+pixels[i+1]+pixels[i+2])/3/160*(gear.finish==='Polished'?1.15:1);for(let c=0;c<3;c++)pixels[i+c]=Math.min(255,rgb[c]*lum)}}
+   g.putImageData(data,0,0);const result={img:canvas,x:0,y:0,w:a.w,h:a.h};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
+ }
+ function drawWeapon(g,id,gear,x,y,w,h){const a=weaponAsset(id,gear);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h)}
+ const backdrop=document.createElement('canvas');backdrop.width=320;backdrop.height=180;
+ const bg=backdrop.getContext('2d'),plane=bg.createImageData(320,180);
+ let worldKey='',worldProps=[];
+ const wrap=n=>((n%64)+64)%64;
+ const angle=(x)=>Math.atan2(Math.sin(x),Math.cos(x));
+ function makeProps(state){
+   let key=state.seed+':'+state.safe;if(key===worldKey)return worldProps;worldKey=key;worldProps=[];
+   if(state.safe){
+     for(const [kind,x,y,size,station] of [['Forge',4.18,1.4,.85,'Crafting station'],['Anvil',3.6,1.35,.55,'Crafting station'],['AlchemyBench',4.15,3.48,.8,'Crafting station'],['Altar',4.5,2.5,1.05,'Sanctuary'],['RuneLectern',1.45,1.5,.7,'Spellbook'],['MerchantTable',1.45,3.48,.7,'Aether Exchange']]){
+       if(state.map[Math.floor(y)]?.[Math.floor(x)]==='.')worldProps.push({kind,x,y,size,station});
+     }
+   }
+   // Deterministically decorate some walkable cells adjacent to a wall.
+   for(let y=1;y<state.map.length-1;y++)for(let x=1;x<state.map[y].length-1;x++){
+     if(state.map[y][x]!=='.'||(x<5&&y<4))continue;
+     let hash=(Math.imul(x+state.seed,2654435761)^Math.imul(y,2246822519))>>>0;
+     if(hash%13!==0)continue;
+     const wall=[[1,0],[-1,0],[0,1],[0,-1]].find(([dx,dy])=>state.map[y+dy]?.[x+dx]==='#');
+     if(wall)worldProps.push({kind:hash%3===0?'Barrels':'Torch',x:x+.5+wall[0]*.38,y:y+.5+wall[1]*.38,size:hash%3===0?.52:.45,wall:true});
+   }
+   return worldProps;
+ }
+ function floorAndCeiling(g,p,a,floor,W,H){
+   if(!texPixels){g.fillStyle='#25212a';g.fillRect(0,0,W,H/2);g.fillStyle='#39302b';g.fillRect(0,H/2,W,H/2);return}
+   const w=320,h=180,out=plane.data,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,k=Math.tan(.525);
+   const floorTile=(floor%2===0?5:4),ceilTile=7;
+   for(let y=0;y<h;y++){
+     const lower=y>=h/2,dist=(w*.5/k)*.5/Math.max(1,Math.abs(y+.5-h/2));
+     let wx=p.x+dist*(fx-rx*k),wy=p.y+dist*(fy-ry*k),dx=dist*rx*k*2/w,dy=dist*ry*k*2/w;
+     const tile=lower?floorTile:ceilTile,ox=tile%4*64,oy=Math.floor(tile/4)*64;
+     const shade=Math.max(.12,Math.min(lower?.9:.65,1/(1+dist*.17)*(lower?1.05:.75)));
+     for(let x=0;x<w;x++){
+       const sx=wrap(Math.floor(wx*64)),sy=wrap(Math.floor(wy*64)),src=((oy+sy)*256+ox+sx)*4,i=(y*w+x)*4;
+       out[i]=texPixels[src]*shade;out[i+1]=texPixels[src+1]*shade;out[i+2]=texPixels[src+2]*shade;out[i+3]=255;wx+=dx;wy+=dy;
+     }
+   }
+   bg.putImageData(plane,0,0);g.drawImage(backdrop,0,0,W,H);
+ }
+ function draw(g,state,a,elapsed,flashType){
+   const W=g.canvas.width,H=g.canvas.height,p=state.me,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,scale=(W/2)/Math.tan(.525),z=new Float32Array(W);
+   g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,state.floor,W,H);
+   const tex=images.textures,wallTile=(state.floor-1)%4;
+   const props=makeProps(state);
+   for(let x=0;x<W;x+=2){
+     const camera=(x+.5-W/2)/scale,dx=fx+rx*camera,dy=fy+ry*camera;
+     let mx=Math.floor(p.x),my=Math.floor(p.y),sx=dx<0?-1:1,sy=dy<0?-1:1;
+     const tx=Math.abs(1/(dx||1e-9)),ty=Math.abs(1/(dy||1e-9));
+     let nx=(dx<0?p.x-mx:mx+1-p.x)*tx,ny=(dy<0?p.y-my:my+1-p.y)*ty,d=0,side=0;
+     for(let k=0;k<64;k++){if(nx<ny){d=nx;nx+=tx;mx+=sx;side=0}else{d=ny;ny+=ty;my+=sy;side=1}if(state.map[my]?.[mx]!=='.')break}
+     d=Math.max(.05,d);z[x]=z[x+1]=d;
+     let h=scale/d,top=H/2-h/2,hit=side===0?p.y+dy*d:p.x+dx*d,u=wrap(Math.floor(hit*64));
+     if(tex?.naturalWidth)g.drawImage(tex,wallTile*64+u,0,1,64,x,top,2,h);
+     else {g.fillStyle='#706149';g.fillRect(x,top,2,h)}
+     let shade=Math.max(.1,1/(1+d*.15));if(side)shade*=.82;
+     g.fillStyle='rgba(8,7,12,'+(1-shade)+')';g.fillRect(x,top,2,h);
+   }
+   // Cheap screen-space torch bloom, clipped by wall depth, at low opacity.
+   for(const torch of props.filter(e=>e.kind==='Torch'||e.kind==='Forge'||e.kind==='Altar')){
+     const d=(torch.x-p.x)*fx+(torch.y-p.y)*fy,side=(torch.x-p.x)*rx+(torch.y-p.y)*ry;
+     if(d<.25||d>8)continue;const x=W/2+side/d*scale;
+     if(x<0||x>=W||d>z[Math.floor(x)]+.12)continue;
+     const y=H/2-scale*.13/d,rad=Math.min(100,scale*.45/d);
+     const glow=g.createRadialGradient(x,y,0,x,y,rad);
+     glow.addColorStop(0,torch.kind==='Altar'?'rgba(70,185,220,.17)':'rgba(255,142,46,.19)');
+     glow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=glow;g.fillRect(x-rad,y-rad,2*rad,2*rad);
+   }
+   const things=[
+      ...state.enemies.map(e=>({...e,type:'enemy',size:e.kind==='Warden'?1.05:e.kind==='Mimic'?.62:.84})),
+      ...state.others.filter(e=>e.hp>0).map(e=>({...e,kind:'ally',type:'ally',size:.85})),
+      ...(state.chests||[]).filter(e=>e.state!=='revealed').map(e=>({...e,kind:e.state==='defeated'?'Mimic:7':e.state==='opened'?'OpenChest':'Mimic:0',type:'prop',size:.42})),
+      ...props.map(e=>({...e,type:'prop'}))
+   ].map(e=>({...e,depth:(e.x-p.x)*fx+(e.y-p.y)*fy,lateral:(e.x-p.x)*rx+(e.y-p.y)*ry})).sort((a,b)=>b.depth-a.depth);
+   for(const e of things){
+     if(e.depth<=.09||Math.abs(e.lateral/e.depth)>1.5)continue;
+     let sprite;
+     if(e.type==='prop')sprite=asset(e.kind);
+     else if(e.kind==='Mimic')sprite=asset('Mimic:'+(e.reveal_until>p.seen?3:e.windup?5:4));
+     else{
+       const toward=Math.atan2(p.y-e.y,p.x-e.x),dir=((Math.round(angle(e.a-toward)/(Math.PI/4))%8)+8)%8;
+       sprite=e.kind==='ally'?ally((e.armor.style==='Cloth'?'adventurer':'ally')+':'+dir,e.armor):asset(e.kind+':'+dir);
+     }
+     if(!sprite)continue;
+     const h=Math.min(H*2,scale*e.size/e.depth),w=h*sprite.w/sprite.h,center=W/2+e.lateral/e.depth*scale;
+     const left=center-w/2,base=H/2+scale*.5/e.depth-(e.kind==='Torch'?h*.75:0),top=base-h;
+     for(let x=Math.max(0,Math.ceil(left/2)*2);x<Math.min(W,left+w);x+=2){
+       if(e.depth>=z[x])continue;
+       const u=Math.max(0,Math.min(sprite.w-1,Math.floor((x-left)/w*sprite.w)));
+       g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,top,2,h);
+     }
+     const cx=Math.floor(center);if(e.type==='enemy'&&cx>=0&&cx<W&&e.depth<z[cx]){
+       g.fillStyle='#281c20';g.fillRect(cx-17,top-8,34,4);
+       g.fillStyle=e.windup?'#e9b651':'#b34b44';g.fillRect(cx-17,top-8,34*Math.max(0,e.hp/e.maxhp),4);
+       if(e.windup){g.fillStyle='#f6ce7c';g.fillText('!',cx-3,top-11)}
+     }
+   }
+   const gear=p.weapon,attack=flashType==='attack'&&elapsed<420,cast=flashType==='spell'&&elapsed<450;
+   if(cast){
+     const frame=elapsed<95?1:elapsed<220?2:3;drawAsset(g,'MagicPose:'+frame,W*.13,H*.13,W*.74,H*.87);
+   }else if(gear.kind==='Sword'){
+     const frame=!attack?0:elapsed<120?1:elapsed<260?2:3;
+     drawWeapon(g,'SwordPose:'+frame,gear,W*.48,H*.15,W*.52,H*.85);
+   }else{
+     const id=gear.kind==='Scepter'?'Staff':gear.kind;
+     g.save();g.translate(W*.82,H*.99);g.rotate(attack?-.2-Math.sin(elapsed/420*Math.PI)*1.2:-.22);
+     if(id==='Gauntlets')drawAsset(g,'Gauntlets',-65,-110,120,110);
+     else {g.rotate(Math.PI);drawWeapon(g,id,gear,-65,-5,130,gear.kind==='Greatsword'?320:240);g.rotate(-Math.PI);drawAsset(g,'Gauntlets',-52,-60,104,75)}
+     g.restore();
+   }
+   if(p.guard){drawAsset(g,'Shield',-18,H*.46,W*.32,H*.57)}
+   if(!cast&&p.ward_until>p.seen){g.strokeStyle='rgba(216,189,100,.35)';g.lineWidth=3;g.strokeRect(4,4,W-8,H-8)}
+   g.fillStyle='#e8d8b0';g.fillRect(W/2-5,H/2,10,1);g.fillRect(W/2,H/2-5,1,11);
+   hud(g,state);
+   const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);
+   if(target){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#e9d7aa';g.fillText('G · Open chest',W/2,H*.72);g.textAlign='start'}
+ 
+ }
+ function hud(g,state){
+   const W=g.canvas.width,H=g.canvas.height,p=state.me;
+   const meters=[['HP',p.hp/p.maxhp,'#a53936'],['MP',p.mana/p.maxmana,'#315da6'],['ST',p.stamina/100,'#68934c']];
+   g.font='10px Georgia';for(let i=0;i<3;i++){const [label,fraction,col]=meters[i],y=H-44+i*13;g.fillStyle='#1c171a';g.fillRect(8,y,126,11);g.strokeStyle='#ac864d';g.strokeRect(8,y,126,11);g.fillStyle=col;g.fillRect(10,y+2,122*Math.max(0,Math.min(1,fraction)),7);g.fillStyle='#f6e4bf';g.fillText(label,14,y+9)}
+   const slots=[...['1','2','3'].map(n=>({key:n,icon:p.grimoire[n]?.runes[0],active:p.grimoire[n]?.runes.join(',')===p.runes.join(',')})),{key:'H',icon:'Potion',count:p.potions},{key:'J',icon:'GreaterPotion',count:p.greater_potions}];
+   const start=W/2-80;slots.forEach((slot,i)=>{let x=start+i*32,y=H-35;g.fillStyle='#211c20';g.fillRect(x,y,31,31);g.strokeStyle=slot.active?'#f3cd76':'#927447';g.strokeRect(x+.5,y+.5,30,30);if(slot.icon)drawAsset(g,'icon:'+slot.icon,x+2,y+2,27,27);g.fillStyle='#f4ddb2';g.fillText(slot.key,x+3,y+11);if(slot.count!==undefined)g.fillText(String(slot.count),x+19,y+28)});
+ }
+ window.AetherRenderer={draw,drawAsset,loaded,makeProps};
+})();

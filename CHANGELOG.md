@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6 alpha
+- Replaced placeholder dungeon blocks and enemies with optimized art-kit textures, perspective floor/ceiling rendering and eight-direction pixel sprites.
+- First-person sword pose animation, rune-casting poses, inventory icons, class and armor previews, ancestry portraits, in-world sanctuary props and HUD.
+- Fullscreen view, distance shading and lightweight localized torch/altar glows.
+- Treasure chests with server-hidden mimic identities, reveal and combat states, one-time loot and persisted opened/defeated status.
+- Rare craftable Greatsword, expanded armor palettes and independent custom cloth, trim and metal colors; plate and cloth styles.
+- 176 sprite cells and 64x64 wall/floor/ceiling textures in approximately 2 MB of runtime assets.
+- Sixteen automated gameplay test methods; native Canvas2D screenshot smoke tests and optional art rebuild tooling.
+
 ## 0.5 alpha
 - Persistent active expedition checkpoints with map seed, floor, wave, remaining enemies and player runtime state.
 - Reconnection of previously admitted players after host restart; pause when no living players are connected.

@@ -183,4 +183,33 @@ class ExpeditionAndLegacy(unittest.TestCase):
         self.assertFalse(p['relic']['equipped']);self.assertEqual(p['relic']['item']['ep'],26)
         self.assertEqual(p['relic']['item']['id'],ancestral)
 
+
+
+class ChestAndEquipment(unittest.TestCase):
+    def test_chests_and_mimics(self):
+        r=s.new_room();p=s.new_player({},'chest-test');r['players']={'chest-test':p}
+        r.update(safe=False,wave=2,chests=[dict(id=0,x=3.4,y=2.5,state='closed',mimic=False),dict(id=1,x=4.4,y=2.5,state='closed',mimic=True)])
+        p['a']=0;gold=p['gold']
+        s.interact_chest(r,'chest-test',p)
+        self.assertGreater(p['gold'],gold);self.assertEqual(r['chests'][0]['state'],'opened')
+        self.assertNotIn('mimic',s.snapshot(r,'chest-test',p)['chests'][1])
+        p['x']=3.3;s.interact_chest(r,'chest-test',p)
+        self.assertEqual(r['chests'][1]['state'],'revealed');self.assertEqual(r['enemies'][0]['kind'],'Mimic')
+        with self.assertRaises(ValueError):s.interact_chest(r,'chest-test',p)
+        s.defeat(r,'chest-test',p,r['enemies'][0])
+        self.assertEqual(r['chests'][1]['state'],'defeated')
+        s.checkpoint('CHESTTEST',r);s.db.commit()
+        restored=s.new_room('CHESTTEST')
+        self.assertEqual(restored['chests'][1]['state'],'defeated')
+    def test_greatsword_and_custom_color(self):
+        r=s.new_room();p=s.new_player({},'gear-test');p['materials']=20
+        s.sanctuary('craft',{'value':'Greatsword'},'gear-test',p,r)
+        weapon=p['items'][0];self.assertEqual(weapon['kind'],'Greatsword')
+        s.sanctuary('equip',{'item':weapon['id']},'gear-test',p,r)
+        s.sanctuary('appearance',{'slot':'armor','palette':'Verdant','cloth_color':'#345678','metal_color':'#99aaaa'},'gear-test',p,r)
+        self.assertEqual(p['armor']['cloth_color'],'#345678')
+        s.sanctuary('appearance',{'slot':'armor','palette':'Azure','reset_colors':True},'gear-test',p,r)
+        self.assertNotIn('cloth_color',p['armor'])
+        r['safe']=False;s.combat_action('attack',p,r,time.monotonic())
+        self.assertEqual(p['strike']['range'],2.5);self.assertEqual(p['stamina'],72)
 if __name__=='__main__':unittest.main()

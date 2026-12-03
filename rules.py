@@ -104,3 +104,12 @@ def recipe_cost(recipe, profession, skill):
         first=next(iter(cost));cost[first]=max(1,cost[first]-1-skill//15)
         fallback=max(1,fallback-1)
     return cost,fallback
+
+# Original oversized fantasy greatsword, a rare heavy equipment archetype.
+WEAPONS['Greatsword']=(45,2.5,28,.48,1.2)
+RECIPES['Greatsword']=('Smithing',{'ore':4,'coal':2,'obsidian':1},10)
+PALETTES={
+    'Ash':('#8a857e','#9e8054'),'Crimson':('#98282d','#ddbd72'),'Azure':('#243d82','#d1a74e'),
+    'Verdant':('#365c35','#bc9452'),'Ivory':('#eee3c8','#555b66'),'Silver Ward':('#69252a','#c9ced6'),
+    'Golden Court':('#76262c','#d7b05a'),'Black Iron':('#35343b','#777780'),'Forest Watch':('#344c2e','#ab8652'),
+}

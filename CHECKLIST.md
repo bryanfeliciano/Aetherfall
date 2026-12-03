@@ -5,6 +5,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Feature | Status | Scope |
 |---|---|---|
 | Original prototype extraction and execution | T | Syntax and two-client smoke |
+| Hidden chest mimics | T | Reveal, loot once, checkpoint persistence |
 | Procedural connected dungeon | T | 20 seeds; procedural floor transitions |
 | Solo/co-op readiness, movement, wave progression | T | HTTP tests; live UI pending |
 | Timed attacks, parry, wipe | T | Simulation and attack-after-power regression tests |
@@ -22,8 +23,8 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Community Armory/Library | I | Publish and browse |
 | Echoes and equipment recovery | P | Encounter and one-time record recovery; encounter UI not verified |
 | Descendants and relic | P | Inherited ancestry, talents, lineage, judgment and preserved relic identity |
-| Gothic first-person sprite rendering | P | Generated sprite layers and weapon-specific silhouettes; fuller production artwork pending |
-| Actual browser, Windows, LAN, VPN tests | O | User verified 0.4 attack fix; 0.5 live test pending |
+| Gothic first-person sprite rendering | P | Integrated optimized directional art, texture raycast, HUD, pose sprites; full walk/attack frames and overlays pending |
+| Actual browser, Windows, LAN, VPN tests | O | User verified 0.5 gameplay; 0.6 live browser test pending |
 | Standalone design | T | Original DESIGN.md and handoff retained |
 | Artificing | Excluded | Future standalone only |
 
