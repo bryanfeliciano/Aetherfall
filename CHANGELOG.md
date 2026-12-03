@@ -79,3 +79,8 @@
 
 ## 0.1 baseline
 Fixed map, initial polling server, basic attacks, loot and bank.
+
+### Unreleased — first-person combat sprites
+- Added dedicated weapon pose atlases for seven weapon archetypes and raised shield artwork.
+- Animation durations follow server-confirmed combat windup and recovery.
+- Native renderer smoke test and 26 gameplay tests passed.

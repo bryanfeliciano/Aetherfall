@@ -92,3 +92,9 @@ Added an original royal-inspired heavy Warhammer as a craftable and reforgable e
 Corrected the Royal Warhammer to a long two-handed silhouette and adjusted its abstract in-game reach. Rebuilt the inventory and first-person pose atlas; renderer fixture and all 26 tests passed.
 
 Added Royal Plate appearance style with eight directional sprites, original black/gold/red stag-inspired motif and adjustable cloth/metal/custom trim. Source is under art_sources/royal_plate; dark metal masking refined for the warhammer and Royal Plate. The original motif remains baked into this specific style until separate heraldry overlays are authored. Paloma continues to use its own unique silhouette. Renderer fixture and all 26 tests passed.
+
+## Unreleased first-person pose integration (December 3)
+
+Integrated four expansion sheets into compact atlases for axe, mace, bow, dagger, staff, gauntlets, greatsword and shield. Combat now supplies accepted action windup and recovery durations to the renderer, including component and technique modifiers. Raised guard uses a dedicated shield pose and suppresses the weapon pose to avoid overlapping extra hands. Compiled atlas has 254 sprite cells and approximately 3.8 MB of runtime assets. All 26 automated gameplay tests passed, JavaScript syntax check passed, and the native Canvas2D axe preview averaged 7.86 ms over five frames. Windows/browser gameplay, visual checks of every pose and shield impact animation remain pending.
+
+Resume with regional enemies and their individual mechanics, followed by boss encounters and loot, expanded crafting materials, and controller input. Preserve the prior release until the accumulated changes are ready for a new playtest.
