@@ -62,8 +62,8 @@ def spawn(r):
     count=min(22,2+r['wave']+2*(len(party)-1))
     r['enemies']=[]
     for i,(x,y) in enumerate(cells[:count]):
-        kind='Warden' if r['wave']%3==0 and i==0 else ('Stalker' if i%3==1 else 'Skeleton')
-        hp=22+r['wave']*6+(65 if kind=='Warden' else 0)
+        kind='Warden' if r['wave']%3==0 and i==0 else ('Archer' if r['wave']>=2 and i%4==2 else 'Sentinel' if r['wave']>=4 and i%4==3 else 'Stalker' if i%3==1 else 'Skeleton')
+        hp=22+r['wave']*6+(65 if kind=='Warden' else 20 if kind=='Sentinel' else 0)
         r['enemies'].append(dict(id=i,x=x,y=y,a=0,hp=hp,maxhp=hp,kind=kind,windup=0,next=0,learn={},frame=0))
     # Eligible fallen adventurers can appear as spectral opponents.
     if r['wave']>1 and cells and len(r['enemies'])<23:
@@ -101,10 +101,11 @@ def hit(r,t,p,now):
         dx=e['x']-p['x'];dy=e['y']-p['y'];d=math.hypot(dx,dy)
         angle=(math.atan2(dy,dx)-strike['aim']+math.pi)%(2*math.pi)-math.pi
         if d<strike['range'] and abs(angle)<strike.get('angle',.48) and sight(r,p['x'],p['y'],e['x'],e['y']): candidates.append((d,e))
-    if candidates:
-      for _,e in sorted(candidates,key=lambda pair:pair[0])[:strike.get('targets',1)]:
+    for _,e in sorted(candidates,key=lambda pair:pair[0])[:strike.get('targets',1)]:
         signature=strike['signature']; repeats=e['learn'].get(signature,0)
         damage=strike['damage']*(max(.45,1-repeats*.15) if e['kind']=='Warden' else 1)
+        if e['kind']=='Sentinel' and strike.get('effect') not in ('stun','frost') and strike['range']<3:
+            damage*=.65
         e['learn'][signature]=repeats+1;e['hp']-=damage
         effect=strike.get('effect')
         if effect in ('frost','stun'): e['slow_until']=now+(2 if effect=='frost' else 1);e['windup']=0;e['next']=now+1
@@ -115,16 +116,30 @@ def hit(r,t,p,now):
         persist(t,p)
         p['notice']=f'{e["kind"]}: {int(damage)} damage'
         if e['hp']<=0:
-            r['enemies'].remove(e);award(t,p,r,e)
-            if e.get('echo') and len(p['items'])<capacity(p):
-                row=db.execute("SELECT data FROM archive WHERE id=?",(e['echo'],)).fetchone()
-                if row:
-                    snap=json.loads(row[0])
-                    if not snap['recovered']:
-                        p['items'].append(dict(snap['weapon'],id=uuid.uuid4().hex,ep=0))
-                        snap['recovered']=True
-                        db.execute('UPDATE archive SET data=? WHERE id=?',(json.dumps(snap),e['echo']))
-                        persist(t,p)
+            defeat(r,t,p,e)
+
+def defeat(r,t,p,e):
+    r['enemies'].remove(e)
+    award(t,p,r,e)
+    if e.get('echo') and len(p['items'])<capacity(p):
+        row=db.execute("SELECT data FROM archive WHERE id=?",(e['echo'],)).fetchone()
+        if row:
+            snap=json.loads(row[0])
+            if not snap['recovered']:
+                p['items'].append(dict(snap['weapon'],id=uuid.uuid4().hex,ep=0))
+                snap['recovered']=True
+                db.execute('UPDATE archive SET data=? WHERE id=?',(json.dumps(snap),e['echo']))
+                persist(t,p)
+    # Nearby teammates earn progression and currency even if they did not land the final hit.
+    for ally_token,ally in r['players'].items():
+        if ally is p or ally['hp']<=0 or time.monotonic()-ally['seen']>=25: continue
+        if math.hypot(ally['x']-e['x'],ally['y']-e['y'])>6: continue
+        ally['gold']+=max(1,r['wave']//2);ally['materials']+=1;ally['xp']+=5
+        if ally['xp']>=ally['level']*25:
+            ally['xp']-=ally['level']*25;ally['level']+=1;ally['maxhp']+=5;ally['maxmana']+=3
+            ally['notice']='Level advanced!'
+        persist(ally_token,ally)
+
 def death(t,p,r):
     snap=dict(name=p['name'],cls=p['cls'],weapon=p['weapon'],ancestry=p['ancestry'],wave=r['wave'],recovered=False)
     db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Echo',json.dumps(snap)))
@@ -133,12 +148,12 @@ def death(t,p,r):
         p['relic']=dict(item=p['weapon'],awakened=False)
     p['weapon']=item(p['cls'])
     p['generation']+=1;p['ancestry']=rng.choice(ANCESTRIES)+' / '+rng.choice(ANCESTRIES)
-    p['level']=1;p['xp']=0;p['secondary']='';p['strike']=None;p['mastery']={};p['potions']=0;p['summon']=None;p['maxhp'],p['maxmana'],_,_=CLASSES[p['cls']]
+    p['level']=1;p['xp']=0;p['secondary']='';p['strike']=None;p['mastery']={};p['potions']=0;p['summon']=None;p['power_at']=0;p['secondary_at']=0;p['ward_until']=0;p['rage_until']=0;p['dodge_until']=0;p['maxhp'],p['maxmana'],_,_=CLASSES[p['cls']]
     persist(t,p)
 def update(r,now,dt):
     party=active(r)
     for t,p in r['players'].items():
-        if p['hp']>0:
+        if p['hp']>0 and now-p['seen']<25:
             p['stamina']=min(100,p['stamina']+dt*14);p['mana']=min(p['maxmana'],p['mana']+dt*7)
             if not r['safe']:
                 hit(r,t,p,now)
@@ -150,7 +165,7 @@ def update(r,now,dt):
                     if nearby:
                         enemy=min(nearby,key=lambda e:math.hypot(e['x']-p['x'],e['y']-p['y']))
                         enemy['hp']-=summon['damage']
-                        if enemy['hp']<=0: r['enemies'].remove(enemy);award(t,p,r,enemy)
+                        if enemy['hp']<=0: defeat(r,t,p,enemy)
     if r['safe']: return
     if not party:
         r['safe']=True;r['wipe']=True;r['enemies']=[];r['status']='Expedition ended. Restore and begin again.'
@@ -165,19 +180,23 @@ def update(r,now,dt):
         if e.get('burn_until',0)>now and e.get('burn_next',0)<=now:
             e['burn_next']=now+1;e['hp']-=5
             if e['hp']<=0:
-                r['enemies'].remove(e)
                 owner=e.get('burn_owner')
-                if owner in r['players']: award(owner,r['players'][owner],r,e)
+                if owner in r['players'] and r['players'][owner]['hp']>0: defeat(r,owner,r['players'][owner],e)
+                else: r['enemies'].remove(e)
                 continue
         p=min(party,key=lambda p:math.hypot(p['x']-e['x'],p['y']-e['y']))
         d=math.hypot(p['x']-e['x'],p['y']-e['y'])
+        reach=5.5 if e['kind']=='Archer' else 1.25
+        raging=e['kind']=='Warden' and e['hp']<e['maxhp']/2
+        if e.get('slow_until',0)>now and e.get('next',0)>now: continue
         if e['windup'] and now>=e['windup']:
-            e['windup']=0;e['next']=now+1.2
-            if d<1.25 and sight(r,e['x'],e['y'],p['x'],p['y']):
+            e['windup']=0;e['next']=now+(.65 if raging else 1.2)
+            if d<reach and sight(r,e['x'],e['y'],p['x'],p['y']):
                 parry=p['guard'] and now-p['guard_at']<.65
-                damage=max(2,(15 if e['kind']=='Warden' else 8)+r['wave']//2-MATERIALS[p['armor']['material']][0]*.35)
+                damage=max(2,(20 if raging else 15 if e['kind']=='Warden' else 7 if e['kind']=='Archer' else 8)+r['wave']//2-MATERIALS[p['armor']['material']][0]*.35)
                 if p['dodge_until']>now: damage=0
                 if p['ward_until']>now: damage*=.35
+                if p['stance']=='Defensive': damage*=.85
                 if p['guard'] and p['stamina']>=8:
                     p['stamina']-=8;damage=0 if parry else damage*.25
                     if parry: p['notice']='Parry!'
@@ -187,8 +206,8 @@ def update(r,now,dt):
                     party=active(r)
                     if not party: break
         elif not e['windup']:
-            if d<1.05 and sight(r,e['x'],e['y'],p['x'],p['y']):
-                if now>=e['next']: e['windup']=now+.65
+            if d<reach-.2 and sight(r,e['x'],e['y'],p['x'],p['y']):
+                if now>=e['next']: e['windup']=now+(.45 if raging else .85 if e['kind']=='Archer' else .65)
             else:
                 key=(int(p['x']),int(p['y']))
                 if key not in maps: maps[key]=distance_map(r,*key)
@@ -407,6 +426,11 @@ class Handler(SimpleHTTPRequestHandler):
                         elif not r['safe'] and p['hp']>0:
                             combat_action(action,p,r,now)
                             persist(t,p);db.commit()
+                    elif action=='switch_stance':
+                        if p['hp']<=0 or p['strike'] or now<p['last']: raise ValueError('Wait for recovery')
+                        stances=['Balanced','Aggressive','Defensive']
+                        p['stance']=stances[(stances.index(p['stance'])+1)%3]
+                        p['last']=now+.3;persist(t,p);db.commit()
                     elif action=='leave':
                         if not r['safe']: raise ValueError('Sanctuary only')
                         persist(t,p);db.commit();del r['players'][t]

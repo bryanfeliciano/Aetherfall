@@ -36,4 +36,57 @@ class Simulation(unittest.TestCase):
         now=time.monotonic();p.update(guard=True,guard_at=now,hp=100);e['windup']=now-.1
         s.update(r,now,.05);self.assertEqual(p['hp'],100);self.assertEqual(p['notice'],'Parry!')
         p['hp']=0;s.update(r,now,.05);self.assertTrue(r['wipe']);self.assertTrue(r['safe'])
+
+class AdvancedCombat(unittest.TestCase):
+    def make(self,cls='Wizard'):
+        r=s.new_room();p=s.new_player({'cls':cls},s.uuid.uuid4().hex);r['players']={'hero':p};r['safe']=False
+        return r,p
+    def test_spell_forms_and_status(self):
+        r,p=self.make()
+        p.update(runes=['Frost','Storm'],spell_form='Cone',spell_modifier='Focus',a=0)
+        now=time.monotonic()
+        enemies=[]
+        for i in range(4):
+            enemies.append(dict(id=i,x=3.2+i*.15,y=2.5,a=0,hp=100,maxhp=100,kind='Skeleton',windup=0,next=0,learn={}))
+        r['enemies']=enemies
+        s.combat_action('spell',p,r,now)
+        self.assertEqual(p['strike']['targets'],3)
+        self.assertLess(p['mana'],p['maxmana'])
+        s.hit(r,'hero',p,now+.3)
+        self.assertEqual(sum(e['hp']<100 for e in enemies),3)
+        self.assertEqual(sum('slow_until' in e for e in enemies),3)
+        self.assertEqual(p['mastery']['Cone:Focus:Frost:Storm'],3)
+        with self.assertRaises(ValueError):s.compile_spell(['Flame'],'Unbounded','None')
+    def test_powers_and_cooldown(self):
+        r,p=self.make('Cleric');ally=s.new_player({'cls':'Warrior'},'ally')
+        r['players']['ally']=ally;ally['hp']=10;p['hp']=30
+        now=time.monotonic()
+        s.combat_action('power',p,r,now)
+        self.assertEqual(ally['hp'],52);self.assertEqual(p['hp'],72)
+        mana=p['mana'];s.combat_action('power',p,r,now+1);self.assertEqual(p['mana'],mana)
+        p['secondary']='Paladin';s.combat_action('secondary_power',p,r,now+1)
+        self.assertGreater(ally['ward_until'],now+1)
+        for cls in s.CLASSES:
+            room,hero=self.make(cls);s.combat_action('power',hero,room,now)
+            self.assertGreater(hero['power_at'],now,cls)
+    def test_weapon_and_dodge(self):
+        r,p=self.make('Rogue');now=time.monotonic();p['a']=0
+        s.combat_action('attack',p,r,now);self.assertEqual(p['strike']['range'],1.3)
+        self.assertEqual(p['weapon']['durability'],29)
+        s.hit(r,'hero',p,now+1)
+        before=p['x'];s.combat_action('dodge',p,r,now+2)
+        self.assertLess(p['x'],before);self.assertTrue(s.clear(r,p['x'],p['y']))
+    def test_legacy_profile_defaults(self):
+        r,p=self.make()
+        s.persist('legacy',p)
+        old=s.profile('legacy')
+        for key in ['spell_form','spell_modifier','mastery','potions']:old.pop(key)
+        s.db.execute('UPDATE profiles SET data=? WHERE token=?',(s.json.dumps(old),'legacy'))
+        restored=s.new_player({},'legacy')
+        self.assertEqual(restored['spell_form'],'Bolt');self.assertEqual(restored['potions'],0)
+    def test_enemy_roster(self):
+        r,p=self.make();r['wave']=3;s.spawn(r)
+        self.assertIn('Archer',[e['kind'] for e in r['enemies']])
+        self.assertIn('Sentinel',[e['kind'] for e in r['enemies']])
+
 if __name__=='__main__':unittest.main()

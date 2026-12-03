@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id), c=$('view'),ctx=c.getContext('2d');let token=localStorage.aetherToken||'',state=null,a=0,busy=false,keys={},pending=null;const W=c.width,H=c.height,FOV=1.05;
 async function api(action,extra={}){let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,room:$('room').value,...extra})});let j=await res.json();if(j.error)throw Error(j.error);return j}
 $('enter').onclick=async()=>{try{let j=await api('join',{name:$('name').value,cls:$('cls').value});token=j.token;localStorage.aetherToken=token;$('join').style.display='none';$('game').style.display='block';state=await api('state');a=state.me.a;lastEvent=state.me.event;loadEditor();updateUI();minimap();draw();}catch(e){$('error').textContent=e.message}};
-window.onkeydown=e=>{if(e.target.matches('input,select'))return;keys[e.code]=true;if(state&&['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='Space')queue('attack');if(!e.repeat&&e.code==='KeyF')queue('spell');if(!e.repeat&&e.code==='KeyQ')queue('power');if(!e.repeat&&e.code==='KeyE')queue('secondary_power');if(!e.repeat&&e.code==='KeyR')queue('dodge');if(!e.repeat&&e.code==='KeyH')queue('potion')};window.onkeyup=e=>keys[e.code]=false;window.onblur=()=>keys={};c.onclick=()=>{if(document.pointerLockElement===c)queue('attack');else c.requestPointerLock?.()};document.addEventListener('mousemove',e=>{if(document.pointerLockElement===c)a+=e.movementX*.003});document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>queue(b.dataset.act,{item:selected}));
+window.onkeydown=e=>{if(e.target.matches('input,select'))return;keys[e.code]=true;if(state&&['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='Space')queue('attack');if(!e.repeat&&e.code==='KeyF')queue('spell');if(!e.repeat&&e.code==='KeyQ')queue('power');if(!e.repeat&&e.code==='KeyE')queue('secondary_power');if(!e.repeat&&e.code==='KeyR')queue('dodge');if(!e.repeat&&e.code==='KeyH')queue('potion');if(!e.repeat&&e.code==='KeyT')queue('switch_stance')};window.onkeyup=e=>keys[e.code]=false;window.onblur=()=>keys={};c.onclick=()=>{if(document.pointerLockElement===c)queue('attack');else c.requestPointerLock?.()};document.addEventListener('mousemove',e=>{if(document.pointerLockElement===c)a+=e.movementX*.003});document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>queue(b.dataset.act,{item:selected}));
 setInterval(async()=>{if(!state||busy)return;busy=true;try{a+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.11;let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);let act=pending;pending=null;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!!keys.ShiftLeft});if(act)state=await api(act.action,act.extra);updateUI();minimap();$('error').textContent='';}catch(e){$('error').textContent=e.message}finally{busy=false}},65);
 const classes=['Warrior','Berserker','Paladin','Rogue','Ranger','Wizard','Sorcerer','Warlock','Cleric','Necromancer','Summoner','Druid','Monk','Spellsword'];
 let selected=null,flash=0,uiKey='',lastEvent=0,flashType='attack';
@@ -45,7 +45,7 @@ function sprite(kind,dir=0,frame=0,armor={}){
  let key=JSON.stringify([kind,dir,frame,armor.palette,armor.trim,armor.heraldry]);if(cache.has(key))return cache.get(key);
  let b=document.createElement('canvas');b.width=32;b.height=48;let g=b.getContext('2d');
  function r(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
- let enemy=kind!=='ally',bone=kind==='Warden'?'#c2a575':kind==='Stalker'?'#9da987':'#c9c0a5',metal=armor.palette==='Crimson'?'#873e43':armor.palette==='Azure'?'#426b87':'#78838d',trim=armor.trim==='Gold'?'#d5aa58':armor.trim==='Silver'?'#d0d4d8':'#a88150';
+ let enemy=kind!=='ally',bone=kind==='Warden'?'#c2a575':kind==='Stalker'?'#9da987':kind==='Archer'?'#96866d':kind==='Sentinel'?'#6d788e':kind==='Echo'?'#8aa4bb':'#c9c0a5',metal=armor.palette==='Crimson'?'#873e43':armor.palette==='Azure'?'#426b87':'#78838d',trim=armor.trim==='Gold'?'#d5aa58':armor.trim==='Silver'?'#d0d4d8':'#a88150';
  let step=frame?2:0,side=dir===2||dir===6,back=dir>=3&&dir<=5;
  r(10,3,12,12,'#252328');r(11,4,10,10,enemy?bone:metal);r(13,7,6,2,'#ebe2cf');
  if(!back){r(side?15:12,9,2,2,'#30222a');if(!side)r(18,9,2,2,'#30222a')}
@@ -55,6 +55,8 @@ function sprite(kind,dir=0,frame=0,armor={}){
  r(9,33,6,10-step,enemy?bone:metal);r(17,33,6,10+step,enemy?bone:metal);
  r(8,41-step,8,5,'#433b38');r(17,41+step,8,5,'#433b38');r(9,31,14,3,trim);
  if(armor.heraldry==='Sun')r(14,21,4,4,'#e2bc56');if(armor.heraldry==='Raven')r(14,21,5,2,'#1b171d');
+ if(kind==='Archer'){r(25,8,3,30,'#96734c');r(21,10,5,2,'#d1af78');r(21,35,5,2,'#d1af78')}
+ if(kind==='Sentinel'){r(2,18,12,21,'#423d4d');r(4,20,8,17,'#8c8a86');r(7,22,2,13,'#c0ae83')}
  if(kind==='Warden'){r(7,2,3,8,trim);r(22,2,3,8,trim);r(4,15,24,3,trim)}
  if(cache.size>240)cache.clear();cache.set(key,b);return b;
 }
