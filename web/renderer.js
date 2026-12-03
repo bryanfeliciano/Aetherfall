@@ -115,7 +115,7 @@
    }
    bg.putImageData(plane,0,0);g.drawImage(backdrop,0,0,W,H);
  }
- function draw(g,state,a,elapsed,flashType){
+ function draw(g,state,a,elapsed,flashType,inputMode="keyboard"){
    const W=g.canvas.width,H=g.canvas.height,p=state.me,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,scale=(W/2)/Math.tan(.525),z=new Float32Array(W);
    const region=regionFor(state);g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,region,W,H);
    const tex=images.textures,wallTile=region.wall;
@@ -199,18 +199,18 @@
    }
    if(!cast&&p.ward_until>p.seen){g.strokeStyle='rgba(216,189,100,.35)';g.lineWidth=3;g.strokeRect(4,4,W-8,H-8)}
    g.fillStyle='#e8d8b0';g.fillRect(W/2-5,H/2,10,1);g.fillRect(W/2,H/2-5,1,11);
-   hud(g,state);
+   hud(g,state,inputMode);
    const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);
    const rune=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<5&&Math.abs(angle(Math.atan2(t.y-p.y,t.x-p.x)-a))<.65);
-   if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText('Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}
-   if(target){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#e9d7aa';g.fillText('G · Open chest',W/2,H*.72);g.textAlign='start'}
+   if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText(inputMode==='controller'?'Rune hazard · A disarm/dispel · LS throw pebble':'Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}
+   if(target){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#e9d7aa';g.fillText((inputMode==='controller'?'A':'G')+' · Open chest',W/2,H*.72);g.textAlign='start'}
  
  }
- function hud(g,state){
+ function hud(g,state,inputMode){
    const W=g.canvas.width,H=g.canvas.height,p=state.me;
    const meters=[['HP',p.hp/p.maxhp,'#a53936'],['MP',p.mana/p.maxmana,'#315da6'],['ST',p.stamina/100,'#68934c']];
    g.font='10px Georgia';for(let i=0;i<3;i++){const [label,fraction,col]=meters[i],y=H-44+i*13;g.fillStyle='#1c171a';g.fillRect(8,y,126,11);g.strokeStyle='#ac864d';g.strokeRect(8,y,126,11);g.fillStyle=col;g.fillRect(10,y+2,122*Math.max(0,Math.min(1,fraction)),7);g.fillStyle='#f6e4bf';g.fillText(label,14,y+9)}
-   const slots=[...['1','2','3'].map(n=>({key:n,icon:p.grimoire[n]?.runes[0],active:p.grimoire[n]?.runes.join(',')===p.runes.join(',')})),{key:'H',icon:'Potion',count:p.potions},{key:'J',icon:'GreaterPotion',count:p.greater_potions}];
+   const slots=[...['1','2','3'].map(n=>({key:n,icon:p.grimoire[n]?.runes[0],active:p.grimoire[n]?.runes.join(',')===p.runes.join(',')})),{key:inputMode==='controller'?'X':'H',icon:'Potion',count:p.potions},{key:inputMode==='controller'?'↓':'J',icon:'GreaterPotion',count:p.greater_potions}];
    const start=W/2-80;slots.forEach((slot,i)=>{let x=start+i*32,y=H-35;g.fillStyle='#211c20';g.fillRect(x,y,31,31);g.strokeStyle=slot.active?'#f3cd76':'#927447';g.strokeRect(x+.5,y+.5,30,30);if(slot.icon)drawAsset(g,'icon:'+slot.icon,x+2,y+2,27,27);g.fillStyle='#f4ddb2';g.fillText(slot.key,x+3,y+11);if(slot.count!==undefined)g.fillText(String(slot.count),x+19,y+28)});
  }
  window.AetherRenderer={draw,drawAsset,loaded,makeProps};

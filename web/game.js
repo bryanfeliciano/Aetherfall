@@ -1,26 +1,66 @@
-const $=id=>document.getElementById(id), c=$('view'),ctx=c.getContext('2d');let token=localStorage.aetherToken||'',state=null,a=0,busy=false,keys={},pending=[],mouseHeld=false,errorUntil=0;const W=c.width,H=c.height,FOV=1.05;
+const $=id=>document.getElementById(id), c=$('view'),ctx=c.getContext('2d');let token=localStorage.aetherToken||'',state=null,a=0,busy=false,keys={},pending=[],mouseHeld=false,mouseGuard=false,errorUntil=0;const W=c.width,H=c.height,FOV=1.05;
 async function api(action,extra={}){let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,room:$('room').value,...extra})});let j=await res.json();if(j.error)throw Error(j.error);return j}
 $('enter').onclick=async()=>{AetherAudio.start();try{let j=await api('join',{name:$('name').value,cls:$('cls').value,ancestry:$('ancestry').value});token=j.token;localStorage.aetherToken=token;$('join').style.display='none';$('game').style.display='block';state=await api('state');a=state.me.a;lastEvent=state.me.event;loadEditor();updateUI();minimap();draw();}catch(e){$('error').textContent=e.message}};
+let controller=new AetherController(),padState=null,lastInputFrame=0;
+let inputMode='keyboard',panelFocus=0;
+const inputSettings={deadzone:[.10,.20,.30],controllerLook:[1.8,2.8,4.2],mouseLook:[.0018,.003,.0045]};
+let inputPreferences={deadzone:.20,controllerLook:2.8,mouseLook:.003};
+try{
+ const saved=JSON.parse(localStorage.getItem('aetherInput')||'{}');
+ for(const [key,values] of Object.entries(inputSettings))if(values.includes(saved[key]))inputPreferences[key]=saved[key];
+}catch{}
+controller.deadzone=inputPreferences.deadzone;
+function cycleInputSetting(key){
+ const values=inputSettings[key],index=values.indexOf(inputPreferences[key]);
+ inputPreferences[key]=values[(index+1)%values.length];controller.deadzone=inputPreferences.deadzone;
+ try{localStorage.setItem('aetherInput',JSON.stringify(inputPreferences))}catch{}
+ quickKey='';renderQuick();
+}
+const gameplayBlocked=()=>!$('quickMenu').hidden||$('game').classList.contains('show-panels');
+function clearInput(){keys={};mouseHeld=false;mouseGuard=false;padState=null}
 window.addEventListener('keydown',e=>{
- if(e.target.matches('input,select,textarea')&&document.pointerLockElement!==c)return;
- keys[e.code]=true;
  if(!state)return;
+ inputMode='keyboard';
+ if(!$('quickMenu').hidden){
+   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','KeyZ','KeyI','KeyC','KeyF'].includes(e.code))e.preventDefault();
+   if(!e.repeat){
+     if(['Escape','KeyZ','KeyI','KeyC'].includes(e.code))closeQuick();
+     else if(e.code==='ArrowUp'||e.code==='ArrowDown')navigateQuick(e.code==='ArrowUp'?-1:1);
+     else if(e.code==='ArrowLeft'||e.code==='ArrowRight')cycleQuickTab(e.code==='ArrowLeft'?-1:1);
+     else if(e.code==='Enter')activateQuick();
+     else if(e.code==='KeyF')toggleQuickFavorite();
+   }
+   return;
+ }
+ if(e.target.matches('input,select,textarea')&&document.pointerLockElement!==c)return;
+ if(!e.repeat){
+   const tabs={KeyZ:'favorites',KeyI:'inventory',KeyC:'controls',Escape:'expedition'};
+   if(tabs[e.code]&&(e.code!=='Escape'||document.pointerLockElement!==c)){
+     e.preventDefault();openQuick(tabs[e.code]);return;
+   }
+   if(e.code==='KeyV'){e.preventDefault();toggleFullscreen();return}
+ }
+ if(gameplayBlocked())return;
+ if(e.target.matches('button')&&e.code==='Space')return;
+ keys[e.code]=true;
  if(['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
  const actions={Space:'attack',KeyF:'spell',KeyQ:'power',KeyE:'secondary_power',KeyR:'dodge',KeyH:'potion',KeyJ:'greater_potion',KeyT:'switch_stance',KeyG:'interact',KeyX:'throw_pebble'};
  if(!e.repeat&&actions[e.code])queue(actions[e.code]);
  if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code))queue('select_spell',{slot:e.code.slice(-1)});
 });
 window.addEventListener('keyup',e=>keys[e.code]=false);
-window.addEventListener('blur',()=>{keys={};mouseHeld=false});
+window.addEventListener('blur',clearInput);
+c.addEventListener('contextmenu',e=>e.preventDefault());
 c.addEventListener('mousedown',e=>{
- if(e.button!==0)return;
- e.preventDefault();document.activeElement?.blur();
- mouseHeld=true;queue('attack');
- if(document.pointerLockElement!==c)c.requestPointerLock?.();
+ if(gameplayBlocked()||![0,2].includes(e.button))return;
+ e.preventDefault();document.activeElement?.blur();inputMode='keyboard';
+ if(e.button===0){mouseHeld=true;queue('attack')}
+ else mouseGuard=true;
+ if(document.pointerLockElement!==c){const request=c.requestPointerLock?.();request?.catch?.(()=>{})}
 });
-window.addEventListener('mouseup',()=>mouseHeld=false);
-document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==c)mouseHeld=false});
-document.addEventListener('mousemove',e=>{if(document.pointerLockElement===c)a+=e.movementX*.003});
+window.addEventListener('mouseup',e=>{if(e.button===0)mouseHeld=false;if(e.button===2)mouseGuard=false});
+document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==c)clearInput()});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===c&&!gameplayBlocked())a+=e.movementX*inputPreferences.mouseLook});
 document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>queue(b.dataset.act,{item:selected}));
 $('soundEnabled').checked=AetherAudio.enabled;$('soundVolume').value=AetherAudio.volume;
 function changeSound(){AetherAudio.start();AetherAudio.settings($('soundEnabled').checked,Number($('soundVolume').value))}
@@ -29,13 +69,15 @@ $('attackButton').onclick=()=>queue('attack');$('castButton').onclick=()=>queue(
 setInterval(async()=>{
  if(!state||busy)return;busy=true;
  try{
- a+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.11;
- let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0);
- const previousSeed=state.seed;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!!(keys.ShiftLeft||keys.ShiftRight)});
- if((keys.Space||mouseHeld)&&!state.me.strike&&state.me.last<=state.me.seen&&!pending.some(x=>x.action==='attack'))queue('attack');
+ const blocked=gameplayBlocked();
+ if(!blocked)a+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*.11;
+ let f=blocked?0:Math.max(-1,Math.min(1,(keys.KeyW?1:0)-(keys.KeyS?1:0)+(padState?.forward||0)));
+ let s=blocked?0:Math.max(-1,Math.min(1,(keys.KeyD?1:0)-(keys.KeyA?1:0)+(padState?.strafe||0)));
+ const previousSeed=state.seed;state=await api('move',{a,dx:Math.cos(a)*f-Math.sin(a)*s,dy:Math.sin(a)*f+Math.cos(a)*s,guard:!blocked&&!!(keys.ShiftLeft||keys.ShiftRight||mouseGuard||padState?.guard)});
+ if(!blocked&&(keys.Space||mouseHeld||padState?.attack)&&!state.me.strike&&state.me.last<=state.me.seen&&!pending.some(x=>x.action==='attack'))queue('attack');
  let act=pending.shift();if(act)state=await api(act.action,act.extra);if(state.seed!==previousSeed||act?.action==='return_sanctuary')a=state.me.a;if(act?.action==='select_spell')loadEditor();
- updateUI();minimap();try{AetherAudio.tick(state,a,AetherRenderer.makeProps(state))}catch{};if(performance.now()>errorUntil)$('error').textContent='';
- }catch(e){$('error').textContent=e.message;errorUntil=performance.now()+4500}
+ updateUI();minimap();try{AetherAudio.tick(state,a,AetherRenderer.makeProps(state))}catch{};if(performance.now()>errorUntil){$('error').textContent='';$('gameError').textContent='';$('quickError').textContent=''}
+ }catch(e){$('error').textContent=e.message;$('gameError').textContent=e.message;$('quickError').textContent=e.message;errorUntil=performance.now()+4500}
  finally{busy=false}
 },65);
 const classes=['Warrior','Berserker','Paladin','Rogue','Ranger','Wizard','Sorcerer','Warlock','Cleric','Necromancer','Summoner','Druid','Monk','Spellsword'];
@@ -51,7 +93,7 @@ function queue(action,extra={}){
    if(chest){if(pending.length<8)pending.push({action,extra});return}
    const p=state.me,station=AetherRenderer.makeProps(state).filter(e=>e.station&&Math.hypot(e.x-p.x,e.y-p.y)<2.2).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
    const detail=[...document.querySelectorAll('#safe details')].find(el=>el.querySelector('summary')?.textContent.includes(station?.station||'Crafting station'));
-   if(detail){document.exitPointerLock?.();detail.open=true;detail.scrollIntoView({block:'nearest'});}
+   if(detail){openPanels();detail.open=true;detail.scrollIntoView({block:'nearest'});}
    return;
  }
  if(action==='attack'&&pending.some(x=>x.action==='attack'))return;if(pending.length<8)pending.push({action,extra})}
@@ -102,7 +144,28 @@ function previewComponents(){
 $('slot').onchange=refreshComponents;
 $('assembleEquipment').onclick=()=>queue('assemble_equipment',{slot:$('slot').value,components:selectedComponents()});
 $('interactButton').onclick=()=>queue('interact');
-$('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else $('viewport').requestFullscreen?.()};
+async function toggleFullscreen(){
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else if($('game').requestFullscreen)await $('game').requestFullscreen();
+ }catch(e){$('gameError').textContent='Fullscreen unavailable: '+e.message;errorUntil=performance.now()+4500}
+}
+$('fullscreen').onclick=toggleFullscreen;$('playFullscreen').onclick=toggleFullscreen;
+document.addEventListener('fullscreenchange',()=>{
+ const full=!!document.fullscreenElement;
+ $('fullscreen').textContent=full?'Exit fullscreen':'Fullscreen';
+ $('playFullscreen').textContent=full?'⛶ Exit':'⛶';
+ if(!full)$('game').classList.remove('show-panels');
+ clearInput();
+});
+function openPanels(){
+ closeQuick();clearInput();document.exitPointerLock?.();
+ $('game').classList.add('show-panels');panelFocus=0;
+ if(!document.fullscreenElement)document.querySelector('aside').scrollIntoView({block:'nearest'});
+ if(inputMode==='controller')focusPanel(0);
+}
+$('panelClose').onclick=()=>{$('game').classList.remove('show-panels');clearInput()};
+$('favoriteSelected').onclick=()=>{if(selected)queue('toggle_favorite',{item:selected})};
 function paintClass(){
  const paloma=$('ancestry').value==='Paloma';
  $('ancestryFlavor').hidden=!paloma;
@@ -187,13 +250,17 @@ function updateUI(){
  $('status').textContent='Floor '+state.floor+' · '+state.theme+' | Wave '+state.wave+' | '+state.status+' | '+state.enemies.length+' remaining | '+(state.others.length+1)+' adventurers';
  $('meters').innerHTML=[['HP',p.hp,p.maxhp,''],['Mana',p.mana,p.maxmana,'mana'],['Stamina',p.stamina,100,'stamina']].map(([n,v,m,cls])=>n+' '+Math.floor(v)+' / '+m+'<div class="meter '+cls+'"><i style="width:'+Math.max(0,Math.min(100,v/m*100))+'%"></i></div>').join('');
  $('notice').textContent=p.notice;
+ $('playStatus').textContent='Floor '+state.floor+' · Wave '+state.wave+' · '+state.enemies.length+' remaining · '+p.notice;
+ $('playFeedback').textContent=(p.attack_feedback||'')+' · '+powers[p.cls]+(cooldown(p.power_at)?' '+cooldown(p.power_at)+'s':' ready');
+ if(!$('quickMenu').hidden)renderQuick();
  $('safe').style.display=state.safe?'block':'none';
  $('character').textContent=p.name+' · '+p.ancestry+' · Gen '+p.generation+' · '+p.talent+' · '+p.cls+(p.secondary?' / '+p.secondary:'')+' Lv '+p.level+' · XP '+p.xp+' | Gold '+p.gold+' | Bank '+state.bank+' | Materials '+p.materials+' | '+p.profession+' '+p.skill+' | '+itemName(p.weapon)+' | Armor '+p.armor.material+' | Durability '+p.weapon.durability+' | '+p.runes.join(' + ')+' '+p.spell_form+' / '+p.spell_modifier+' | '+p.stance+' '+p.technique+(p.relic?' | Relic '+(p.relic.awakened?'awakened':'dormant'):'')+(p.ready?' | Ready':'');
  $('relicStatus').textContent=p.relic?itemName(p.relic.item)+' · '+(p.relic.equipped?'Equipped':p.relic.awakened?'Awakened':'Dormant')+' · Worthiness '+p.worthiness+'/5 (level 3 required)':'No ancestral relic yet';
- let key=JSON.stringify([p.lineage,p.items,state.market,state.archive,state.orders,selected,state.capacity,p.profession]);if(key===uiKey)return;uiKey=key;
+ let key=JSON.stringify([p.lineage,p.items,state.market,state.archive,state.orders,selected,state.capacity,p.profession,p.favorites]);if(key===uiKey)return;uiKey=key;
  $('lineage').replaceChildren();for(const ancestor of [...p.lineage].reverse())row($('lineage'),'Gen '+ancestor.generation+' · '+ancestor.name+' · '+ancestor.ancestry+' · Lv '+ancestor.level+' · Wave '+ancestor.wave,()=>{});
  $('inventory').replaceChildren();if(!p.items.length)$('inventory').textContent='Empty';else $('inventory').append(document.createTextNode(p.items.length+' / '+state.capacity+' slots'));
- for(const i of p.items){let el=row($('inventory'),itemName(i),()=>{selected=i.id;updateUI()});let icon=document.createElement('canvas');icon.width=30;icon.height=34;icon.className='itemIcon';el.prepend(icon);let g=icon.getContext('2d');g.imageSmoothingEnabled=false;AetherRenderer.loaded.then(()=>AetherRenderer.drawAsset(g,i.kind==='Armor'?'Helm':i.kind==='Scepter'?'Staff':i.kind,0,0,30,34));if(i.id===selected)el.classList.add('selected')}
+ for(const i of p.items){let el=row($('inventory'),(p.favorites.includes(i.id)?'★ ':'')+itemName(i),()=>{selected=i.id;updateUI()});let icon=document.createElement('canvas');icon.width=30;icon.height=34;icon.className='itemIcon';el.prepend(icon);let g=icon.getContext('2d');g.imageSmoothingEnabled=false;AetherRenderer.loaded.then(()=>AetherRenderer.drawAsset(g,i.kind==='Armor'?'Helm':i.kind==='Scepter'?'Staff':i.kind,0,0,30,34));if(i.id===selected)el.classList.add('selected')}
+ const picked=p.items.find(i=>i.id===selected);$('favoriteSelected').disabled=!picked||picked.kind==='Armor';$('favoriteSelected').textContent=p.favorites.includes(selected)?'★ Remove favorite':'☆ Favorite selected';
  $('orders').replaceChildren();for(const order of state.orders){let mine=order.requester===p.public_id;row($('orders'),order.name+' · '+order.recipe+' ('+order.slot+')',()=>queue(mine?'cancel_order':'fulfill_order',{id:order.id}),mine?'Cancel':'Fulfill')}
  $('market').replaceChildren();for(const m of state.market)row($('market'),itemName(m.item)+' · '+m.price+' gold',()=>queue('buy',{item:m.id}),'Buy');
  $('archive').replaceChildren();for(const rec of state.archive){let d=rec.data;row($('archive'),rec.kind+' · '+d.name+' · '+(d.item?itemName(d.item):d.runes?d.runes.join(' + '):'wave '+d.wave),()=>queue('recover',{id:rec.id}),rec.kind==='Echo'&&!d.recovered?'Recover':null)}
@@ -234,7 +301,223 @@ function minimap(){
 let rendered=0;
 function draw(now=performance.now()){
  requestAnimationFrame(draw);
+ pollController(now);
  if(!state||now-rendered<33)return;
  rendered=now;
- AetherRenderer.draw(ctx,state,a,now-flash,flashType);
+ AetherRenderer.draw(ctx,state,a,now-flash,flashType,inputMode);
+}
+
+/* Quick-access menu. The network keeps running while a private overlay is open. */
+const quickTabs=['favorites','inventory','expedition','controls'];
+let quickTab='favorites',quickIndex=0,quickRows=[],quickKey='';
+const controls=[
+ ['Move','W A S D','Left stick'],['Look / turn','Mouse / ← →','Right stick'],
+ ['Attack (hold to repeat)','Left mouse / Space','RT'],['Guard / timed parry','Right mouse / Shift','LT'],
+ ['Cast selected spell','F','RB'],['Class power','Q','LB'],['Secondary power','E','Y'],
+ ['Interact / open chest','G','A'],['Evade','R','B'],['Healing potion','H','X'],
+ ['Greater potion','J','D-pad ↓'],['Spell slots','1 / 2 / 3','D-pad ← / →'],
+ ['Cycle stance','T','Right stick click'],['Throw pebble','X','Left stick click'],
+ ['Favorites','Z','D-pad ↑'],['Inventory','I','Menu → Inventory'],
+ ['Expedition menu','Esc (after releasing mouse)','Menu / Start'],
+ ['Controls','C','View / Back'],['Fullscreen','V / ⛶','⛶ (mouse or keyboard)'],
+ ['Menu navigation','↑ ↓ / ← → tabs','D-pad / left stick · LB / RB tabs'],
+ ['Crafting panels','Tab / mouse','D-pad ↑ ↓ focus · ← → adjust · A activate'],
+ ['Activate / favorite / close','Enter / F / Esc','A / X / B']
+];
+function openQuick(tab){
+ if(!state)return;
+ clearInput();pending=pending.filter(entry=>!['attack','spell','power','secondary_power','dodge'].includes(entry.action));
+ document.exitPointerLock?.();
+ $('game').classList.remove('show-panels');
+ $('quickMenu').hidden=false;setQuickTab(tab);
+}
+function closeQuick(){
+ $('quickMenu').hidden=true;clearInput();document.activeElement?.blur();
+}
+function setQuickTab(tab){
+ quickTab=tab;quickIndex=0;quickKey='';renderQuick();
+ $('quickCard').focus?.();
+}
+function cycleQuickTab(direction){
+ setQuickTab(quickTabs[(quickTabs.indexOf(quickTab)+direction+quickTabs.length)%quickTabs.length]);
+}
+function navigateQuick(direction){
+ if(!quickRows.length){$('quickCard').scrollBy(0,direction*48);return}
+ quickIndex=(quickIndex+direction+quickRows.length)%quickRows.length;
+ markQuick(true);
+}
+function markQuick(scroll=false){
+ const rows=$('quickRows').querySelectorAll('.quickRow');
+ rows.forEach((row,index)=>row.classList.toggle('active',index===quickIndex));
+ if(scroll)rows[quickIndex]?.scrollIntoView({block:'nearest'});
+}
+function activateQuick(){quickRows[quickIndex]?.run?.()}
+function toggleQuickFavorite(){quickRows[quickIndex]?.toggle?.()}
+function quickAction(action,extra={}){
+ queue(action,extra);closeQuick();
+}
+function renderQuick(){
+ if(!state||$('quickMenu').hidden)return;
+ const p=state.me,favorites=p.favorites||[];
+ const key=JSON.stringify([quickTab,p.weapon,p.items,p.relic,p.potions,p.greater_potions,favorites,state.safe,p.ready,p.hp<=0,quickTab==='controls'?[padState?.id,inputPreferences]:null]);
+ if(key===quickKey)return;
+ quickKey=key;
+ const rows=$('quickRows');rows.replaceChildren();quickRows=[];
+ $('quickTitle').textContent=quickTab[0].toUpperCase()+quickTab.slice(1);
+ $('favoriteCount').textContent=(quickTab==='favorites'||quickTab==='inventory')?favorites.length+' / 8 favorites':'';
+ document.querySelectorAll('[data-quick-tab]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.quickTab===quickTab)));
+ $('quickHint').textContent='↑ ↓ select · Enter / A activate · F / X favorite · ← → or LB / RB tabs · Esc / B close';
+ if(quickTab==='controls'){
+   const sensitivity=value=>['Low','Medium','High'][value];
+   addQuickRow('Controller turn sensitivity · '+sensitivity(inputSettings.controllerLook.indexOf(inputPreferences.controllerLook)),()=>cycleInputSetting('controllerLook'));
+   addQuickRow('Controller dead zone · '+Math.round(inputPreferences.deadzone*100)+'%',()=>cycleInputSetting('deadzone'));
+   addQuickRow('Mouse turn sensitivity · '+sensitivity(inputSettings.mouseLook.indexOf(inputPreferences.mouseLook)),()=>cycleInputSetting('mouseLook'));
+   markQuick();
+   const table=document.createElement('table');table.className='controlTable';
+   for(const [index,values] of [['Action','Keyboard / mouse','Xbox controller'],...controls].entries()){
+     const tr=document.createElement('tr');
+     for(const value of values){const cell=document.createElement(index?'td':'th');cell.textContent=value;tr.append(cell)}
+     table.append(tr);
+   }
+   rows.append(table);$('quickHint').textContent='Controller: '+(padState?.id||'Connect an Xbox-compatible controller and press a button.')+' · A / Enter changes sensitivity settings. Scroll the control list with the right stick or mouse. Gamepad access may require HTTPS or localhost.';
+   return;
+ }
+ const potionRows=[
+   {id:'potion',label:'Healing potion · '+p.potions,icon:'icon:Potion',available:p.potions>0},
+   {id:'greater_potion',label:'Greater potion · '+p.greater_potions,icon:'icon:GreaterPotion',available:p.greater_potions>0}
+ ];
+ const relic=p.relic?.awakened&&!p.relic.equipped?p.relic.item:null;
+ const weapons=[p.weapon,...p.items.filter(i=>i.kind!=='Armor'),...(relic?[relic]:[])].map(i=>({
+   id:i.id,label:itemName(i)+(i.id===p.relic?.item?.id?' · Ancestral relic':'')+(i.id===p.weapon.id?' · Equipped':''),icon:i.kind==='Scepter'?'Staff':i.kind,available:true
+ }));
+ const favoritesSet=new Set(favorites);
+ if(quickTab==='favorites'||quickTab==='inventory'){
+   const all=[...weapons,...potionRows];
+   const entries=quickTab==='favorites'?favorites.map(id=>all.find(e=>e.id===id)).filter(Boolean):all;
+   for(const entry of entries){
+     const favorited=favoritesSet.has(entry.id),isPotion=potionRows.some(r=>r.id===entry.id);
+     const equip=()=>quickAction('activate_favorite',{item:entry.id});
+     const toggle=()=>queue('toggle_favorite',{item:entry.id});
+     let run;
+     if(entry.available){
+       if(favorited)run=equip;
+       else if(isPotion)run=()=>quickAction(entry.id);
+       else if(entry.id===p.weapon.id)run=undefined;
+       else if(state.safe)run=entry.id===relic?.id?()=>quickAction('equip_relic'):()=>quickAction('equip',{item:entry.id});
+     }
+     addQuickRow(entry.label,run,toggle,favorited,entry.icon);
+   }
+   if(!entries.length)rows.textContent='No favorites. Open Inventory and mark a weapon or potion with ★.';
+   if(quickTab==='inventory'){
+     for(const armor of p.items.filter(i=>i.kind==='Armor'))addQuickRow(itemName(armor),state.safe?()=>quickAction('equip',{item:armor.id}):undefined,null,false,'Helm');
+     addQuickRow('Character, crafting & marketplace',openPanels);
+     $('quickHint').textContent='Mark up to 8 weapons or potion types with ★. Favorited weapons can be swapped during combat after recovery. Empty potions stay bookmarked.';
+   }
+ }else{
+   if(state.safe){
+     addQuickRow(p.ready?'Cancel ready':'Ready / depart',()=>quickAction('start'));
+     addQuickRow('Return to sanctuary',()=>quickAction('return_sanctuary'));
+     addQuickRow('Restore health and resources',()=>quickAction('heal'));
+     addQuickRow('Deposit carried gold',()=>quickAction('deposit'));
+     addQuickRow('Withdraw 5 gold',()=>quickAction('withdraw'));
+   } else addQuickRow('Wave in progress — clear the enemies to return');
+   addQuickRow('Character, crafting & marketplace',openPanels);
+   addQuickRow('Resume gameplay',closeQuick);
+ }
+ quickIndex=Math.max(0,Math.min(quickIndex,quickRows.length-1));markQuick();
+}
+function addQuickRow(label,run,toggle,favorited=false,icon){
+ const index=quickRows.length;quickRows.push({run,toggle});
+ const row=document.createElement('div');row.className='quickRow';
+ if(icon){
+   const canvas=document.createElement('canvas');canvas.width=32;canvas.height=36;
+   const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+   AetherRenderer.loaded.then(()=>AetherRenderer.drawAsset(ctx,icon,0,0,32,36));row.append(canvas);
+ }
+ const primary=document.createElement('button');primary.className='primary';primary.textContent=label;primary.disabled=!run;
+ primary.onclick=()=>{quickIndex=index;markQuick();run?.()};row.append(primary);
+ if(toggle){
+   const star=document.createElement('button');star.className='star';star.textContent=favorited?'★':'☆';
+   star.setAttribute('aria-pressed',String(favorited));star.setAttribute('aria-label',(favorited?'Remove favorite: ':'Favorite: ')+label);
+   star.onclick=()=>{quickIndex=index;markQuick();toggle()};row.append(star);
+ }
+ row.onclick=()=>{quickIndex=index;markQuick()};$('quickRows').append(row);
+}
+$('playFavorites').onclick=()=>openQuick('favorites');
+$('playInventory').onclick=()=>openQuick('inventory');
+$('playControls').onclick=()=>openQuick('controls');
+$('quickClose').onclick=closeQuick;
+$('quickCard').tabIndex=-1;
+document.querySelectorAll('[data-quick-tab]').forEach(button=>button.onclick=()=>setQuickTab(button.dataset.quickTab));
+
+function cycleSpell(direction){
+ const p=state.me,slots=Object.keys(p.grimoire).sort();
+ if(!slots.length)return;
+ const current=slots.findIndex(key=>{
+   const s=p.grimoire[key];return s.form===p.spell_form&&s.modifier===p.spell_modifier&&s.runes.join(',')===p.runes.join(',');
+ });
+ queue('select_spell',{slot:slots[current<0?0:(current+direction+slots.length)%slots.length]});
+}
+function pollController(now){
+ const dt=Math.min(.05,Math.max(0,(now-lastInputFrame)/1000));lastInputFrame=now;
+ const sampled=controller.sample(now);
+ padState=document.hasFocus()?sampled:null;
+ if(!padState||!state)return;
+ const {edge,navigate}=padState;
+ if(Math.abs(padState.forward)+Math.abs(padState.strafe)+Math.abs(padState.look)>.05||padState.attack||padState.guard||Array.from({length:17},(_,i)=>edge(i)).some(Boolean))inputMode='controller';
+ if(!$('quickMenu').hidden){
+   if(edge(1)||edge(9)){closeQuick();return}
+   if(edge(4)||edge(14))cycleQuickTab(-1);
+   if(edge(5)||edge(15))cycleQuickTab(1);
+   if(navigate)navigateQuick(navigate);
+   if(quickTab==='controls'&&Math.abs(padState.lookY)>.1)$('quickCard').scrollBy(0,padState.lookY*300*dt);
+   if(edge(0))activateQuick();
+   if(edge(2))toggleQuickFavorite();
+   return;
+ }
+ if($('game').classList.contains('show-panels')){
+   if(edge(1)||edge(9)){$('panelClose').click();return}
+   if(navigate)focusPanel(navigate);
+   if(edge(14)||edge(15))adjustPanel(edge(14)?-1:1);
+   if(edge(0))activatePanel();
+   return;
+ }
+ if(edge(9)){openQuick('expedition');return}
+ if(edge(8)){openQuick('controls');return}
+ if(edge(12)){openQuick('favorites');return}
+ a+=padState.look*inputPreferences.controllerLook*dt;
+ const buttons={0:'interact',1:'dodge',2:'potion',3:'secondary_power',4:'power',5:'spell',10:'throw_pebble',11:'switch_stance',13:'greater_potion'};
+ for(const [button,action] of Object.entries(buttons))if(edge(Number(button)))queue(action);
+ if(edge(14))cycleSpell(-1);
+ if(edge(15))cycleSpell(1);
+}
+
+function panelControls(){
+ return [...document.querySelectorAll('aside button,aside summary,aside select,aside input,aside .item')]
+   .filter(el=>!el.disabled&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden');
+}
+function focusPanel(direction){
+ const controls=panelControls();
+ if(!controls.length)return;
+ const focused=controls.indexOf(document.activeElement);
+ panelFocus=(Math.max(0,focused>=0?focused:Math.min(panelFocus,controls.length-1))+direction+controls.length)%controls.length;
+ const el=controls[panelFocus];el.tabIndex=0;el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'});
+}
+function adjustPanel(direction){
+ const el=document.activeElement;
+ if(el?.matches('select')){
+   const options=[...el.options].filter(option=>!option.disabled);
+   if(!options.length)return;
+   const index=options.indexOf(el.selectedOptions[0]);
+   el.value=options[(index+direction+options.length)%options.length].value;
+   el.dispatchEvent(new Event('change',{bubbles:true}));
+ }else if(el?.matches('input[type=number],input[type=range]')){
+   direction>0?el.stepUp():el.stepDown();
+   el.dispatchEvent(new Event('input',{bubbles:true}));
+   el.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+}
+function activatePanel(){
+ const el=document.activeElement;
+ if(el?.matches('aside button,aside summary,aside .item,aside input[type=checkbox]'))el.click();
 }

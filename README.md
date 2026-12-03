@@ -1,4 +1,4 @@
-# Aetherfall — browser alpha 0.6.3
+# Aetherfall — unreleased development build
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -25,7 +25,35 @@ Stop the old server with Ctrl+C. Back up your current folder and save.db. Extrac
 
 ## Controls and systems
 
-WASD moves. G opens a nearby chest or selects a sanctuary station; use the Interact button as an alternative. Fullscreen enters the larger immersive view. Left and right arrows turn, or click the view for pointer lock. Hold left mouse or Space to strike (or use the Strike button), F casts the inscribed rune combination, 1–3 equip saved grimoire slots, Q uses your class power, E uses your second class power, R evades backward, T cycles stances, H consumes a crafted healing potion, J consumes a greater potion, and Shift guards. Time guard onset just before an enemy attack to parry. Escape releases the mouse. Use the minimap to locate enemies. After clearing every third wave, the next departure generates a new floor with a different theme and procedural layout. Treasure chests appear during combat; a chest may be a hidden mimic. Every third wave features a Warden that adapts to repeatedly used techniques/spells and attacks faster below half health. Archers appear from wave two, shielded Sentinels from wave four. Nearby party members receive shared progression and materials on enemy defeat.
+Enter fullscreen with the **Fullscreen** button, the ⛶ viewport button or **V**. The entire gameplay interface stays accessible in fullscreen, including the minimap, favorites, inventory, controls, expedition menu and sanctuary panels. Escape releases pointer lock; use the visible toolbar or Escape again to open the expedition menu. Browser fullscreen and pointer lock require a permitted user gesture. The canvas keeps its lightweight fixed internal resolution.
+
+| Action | Keyboard / mouse | Xbox-compatible controller |
+|---|---|---|
+| Move | WASD | Left stick |
+| Turn | Mouse / left and right arrows | Right stick (horizontal) |
+| Attack / repeat | Left mouse / Space | RT |
+| Guard / parry | Right mouse / Shift | LT |
+| Cast spell | F | RB |
+| Class power | Q | LB |
+| Secondary power | E | Y |
+| Interact / open chest | G | A |
+| Evade | R | B |
+| Healing potion | H | X |
+| Greater potion | J | D-pad down |
+| Grimoire selection | 1–3 | D-pad left/right |
+| Cycle stance | T | Right stick click |
+| Throw pebble | X | Left stick click |
+| Favorites | Z | D-pad up |
+| Inventory | I | Menu → Inventory |
+| Expedition menu | Escape after releasing lock | Menu / Start |
+| Controls | C | View / Back |
+| Fullscreen | V or ⛶ button | Use a mouse or keyboard to enter |
+
+Connect an Xbox-compatible controller before or after joining, then press a button so the browser exposes it. Standard-mapped controllers use the above layout. The Controls menu offers persistent mouse and controller turn sensitivity presets and controller dead zone presets. Use the D-pad or left stick to select items, A to activate, X to favorite/unfavorite, B to close and LB/RB to change tabs. In character and crafting panels, D-pad up/down moves focus, left/right adjusts a select or numeric field and A activates a button or expands a section. Text entry and color pickers may require a keyboard or mouse. On localhost, modern Chromium-based browsers generally expose the Gamepad API. On private LAN/VPN HTTP origins browser security policies may require HTTPS for gamepad access. Use keyboard/mouse if the API is unavailable. Physical controller and live Windows fullscreen verification remain pending.
+
+**Favorites:** Open Inventory, mark a weapon or potion type with its star (or X on the controller), then open Favorites. Keep up to eight favorites, including an awakened ancestral relic. Select a favorite weapon to swap after attack recovery; select a potion to consume one from your actual stock. Bookmarking does not create inventory items or potions. Empty potion types remain bookmarked, and sold/lost weapons are automatically removed. Favorites persist with the character across server restarts. Menus leave the multiplayer simulation running, so open them somewhere safe.
+
+Use the minimap to locate enemies. After clearing every third wave, the next departure generates a new floor with a different theme and procedural layout. Treasure chests appear during combat; a chest may be a hidden mimic. Every third wave features a Warden that adapts to repeatedly used techniques/spells and attacks faster below half health. Archers appear from wave two, shielded Sentinels from wave four. Nearby party members receive shared progression and materials on enemy defeat.
 
 Between waves, use the sanctuary buttons and expandable panels. Restore health, bank carried gold, withdraw in sets of five, select inventory items to equip/sell/list/archive. Kills grant class-specific weapons or armor, XP, materials, gold and weapon EP. Materials improve metallurgy, enchantment, storage and restoration. Potion crafting stocks consumable healing potions; Greater Potion restores 85 HP. Crafting uses named ingredients, with generic materials as the solo fallback. Choose a weapon or armor as the crafting target. Profession levels are tracked separately. Post one specialist order by reserving ingredients; another member of the party with the matching profession can fulfill it for a gold/experience reward. Orders are cancelled and ingredients restored on leaving, dying or restarting. Rune Research unlocks Void and Radiance. Inscribe up to three spell slots and equip them during an expedition using 1–3. Successful strikes improve mastery of the chosen technique or spell signature. Select profession for a matching crafting discount. Craft a rare Greatsword at the smithing station using the new recipe; it is heavy, slow and powerful. The equipment appearance panel provides color presets, independently customizable cloth/trim/metal colors, heraldry choices and plate or cloth sprite styles. At level three choose a second class. Combine up to three elemental runes with Bolt, Cone or Nova and an optional Focus or Lingering modifier, choose a stance/technique and customize equipment appearance. Buy escrowed gear with banked gold in the Aether Exchange. Publish learned spell configurations to the community Library. Death loses carried gold and inventory, records an echo, and generates a descendant with a parent-derived ancestry and randomized talent. The lineage records up to 20 ancestors. Your initial ancestral relic preserves its identity and EP. Reach level three and five worthiness points (boss kills and parries) to awaken it. Reforge its weapon form at the sanctuary for five materials, or equip the awakened relic in place of the current weapon. Restore after death for free.
 
@@ -37,7 +65,7 @@ Between waves, use the sanctuary buttons and expandable panels. Restore health, 
 - Room full: wait for disconnected members to time out in sanctuary.
 - Bank appears empty: use the same browser profile and URL origin. Local storage contains the account token. Keep that data private and do not clear it. There is no password recovery.
 - Server shutdown: stop with Ctrl+C before copying save.db. Back up the browser profile and database. Delete the database only if intentionally starting all characters from scratch.
-- Slow client: close other tabs and lower system display scaling or window size. The renderer is capped at approximately 30 FPS with a 640x360 internal canvas, a 320x180 floor/ceiling pass, and approximately 2 MB of prebuilt runtime sprite and texture atlases. The source art kits are separate downloads.
+- Slow client: close other tabs and lower system display scaling or window size. The renderer is capped at approximately 30 FPS with a 640x360 internal canvas, a 320x180 floor/ceiling pass, and approximately 3.8 MB of prebuilt runtime sprite and texture atlases. The source art kits are separate downloads.
 - Basic attack: press or hold Space, left mouse or use Strike. Practice swings work in sanctuary. During combat the feedback displays windup, queued attack, damage, resource shortage or a miss. If you still cannot attack, report that feedback and whether the swing animates.
 - Browser error: open Developer Tools Console and report the exact message and server terminal output.
 
@@ -45,7 +73,7 @@ Between waves, use the sanctuary buttons and expandable panels. Restore health, 
 
 Linux/macOS: python3 server.py. Windows: py -3 server.py.
 Tests: python -m unittest -v test_game test_simulation
-Syntax: python -m py_compile server.py rules.py and node --check web/game.js (Node optional for development only).
+Syntax: python -m py_compile server.py rules.py; node --check web/game.js; node --check web/input.js. Controller mapping verification: node tools/test_input.js. Optional browser smoke: python tools/test_browser.py (Playwright and Chromium required for development only; set AETHER_CHROMIUM to the executable path when using an existing Chromium install).
 Configuration: --host, --port and AETHER_DB environment variable. Optional art rebuild: python tools/build_assets.py PATH_TO_ART_KIT_01 PATH_TO_ART_KIT_02 (requires Pillow, NumPy and SciPy only when regenerating the atlas). No additional game runtime libraries are needed.
 SQLite schema is initialized automatically at startup; no database or credentials are shipped.
 

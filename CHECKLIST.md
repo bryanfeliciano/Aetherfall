@@ -24,7 +24,10 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Echoes and equipment recovery | P | Encounter and one-time record recovery; encounter UI not verified |
 | Descendants and relic | P | Inherited ancestry, talents, lineage, judgment and preserved relic identity |
 | Gothic first-person sprite rendering | P | Integrated optimized directional art, texture raycast, HUD, pose sprites; full walk/attack frames and overlays pending |
-| Actual browser, Windows, LAN, VPN tests | O | User verified 0.5 gameplay; 0.6 live browser test pending |
+| Actual browser, Windows, LAN, VPN tests | P | User verified earlier 0.6 build; newer controls require live browser and gamepad test |
+| Fullscreen game interface | I | Viewport, overlays, panels and minimap; browser smoke blocked by missing Chromium executable |
+| Xbox-compatible controller support | P | Synthetic input tests pass; standard mapping, sensitivity, dead zone and navigation implemented; hardware test and rebinding pending |
+| Persistent quick favorites | T | Ownership, recovery, potion inventory, eight-item limit, relic swap and restart tests |
 | Standalone design | T | Original DESIGN.md and handoff retained |
 | Artificing | Excluded | Future standalone only |
 

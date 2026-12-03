@@ -366,4 +366,51 @@ class WarhammerTests(unittest.TestCase):
         self.assertEqual(p['strike']['effect'],'stun')
         self.assertEqual(p['strike']['range'],2.6)
         self.assertEqual(p['stamina'],70)
+class FavoritesTests(unittest.TestCase):
+    def test_favorites_persistence_and_combat_swap(self):
+        p=s.new_player({},'fav-test')
+        sword=p['weapon']
+        axe=s.item('Warrior',kind='Axe')
+        p['items'].append(axe)
+        s.toggle_favorite(p,axe['id'])
+        s.toggle_favorite(p,sword['id'])
+        s.persist('fav-test',p)
+        restored=s.new_player({},'fav-test')
+        self.assertEqual(restored['favorites'],p['favorites'])
+        self.assertRaises(ValueError,s.activate_favorite,restored,'not-owned',1,False)
+        restored['strike']={'at':2}
+        self.assertRaises(ValueError,s.activate_favorite,restored,axe['id'],1,False)
+        restored['strike']=None
+        s.activate_favorite(restored,axe['id'],1,False)
+        self.assertEqual(restored['weapon']['id'],axe['id'])
+        self.assertEqual(restored['items'][0]['id'],sword['id'])
+        self.assertRaises(ValueError,s.activate_favorite,restored,sword['id'],1.1,False)
+        s.activate_favorite(restored,sword['id'],1.5,False)
+        self.assertEqual(restored['weapon']['id'],sword['id'])
+        restored['hp']=10;restored['potions']=1
+        s.activate_favorite(restored,'potion',1.6,False)
+        self.assertEqual(restored['hp'],55)
+        self.assertEqual(restored['potions'],0)
+        self.assertRaises(ValueError,s.activate_favorite,restored,'potion',1.6,False)
+        self.assertIn('potion',restored['favorites'])
+        restored['items'].clear()
+        s.persist('fav-test',restored)
+        self.assertNotIn(axe['id'],restored['favorites'])
+
+    def test_favorite_limit_and_ancestral_swap(self):
+        p=s.new_player({},'fav-relic')
+        p['relic']=dict(item=s.copy.deepcopy(p['weapon']),awakened=True,equipped=True)
+        weapons=[s.item('Warrior',kind='Axe') for _ in range(8)]
+        p['items']=weapons[:]
+        for w in weapons[:6]:s.toggle_favorite(p,w['id'])
+        self.assertRaises(ValueError,s.toggle_favorite,p,weapons[6]['id'])
+        relic_id=p['weapon']['id']
+        s.toggle_favorite(p,'potion');s.toggle_favorite(p,relic_id)
+        s.activate_favorite(p,weapons[0]['id'],1,False)
+        self.assertFalse(p['relic']['equipped'])
+        self.assertEqual(p['relic']['item']['id'],relic_id)
+        self.assertNotIn(relic_id,[i['id'] for i in p['items']])
+        s.activate_favorite(p,relic_id,1.5,False)
+        self.assertTrue(p['relic']['equipped'])
+        self.assertEqual(p['weapon']['id'],relic_id)
 if __name__=='__main__':unittest.main()

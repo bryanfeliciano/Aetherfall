@@ -84,3 +84,9 @@ Fixed map, initial polling server, basic attacks, loot and bank.
 - Added dedicated weapon pose atlases for seven weapon archetypes and raised shield artwork.
 - Animation durations follow server-confirmed combat windup and recovery.
 - Native renderer smoke test and 26 gameplay tests passed.
+
+### Unreleased — Fullscreen, controls & favorites
+- Full-game fullscreen retains minimap, inventory, expedition and controls overlays.
+- Standard Xbox-style controller mapping, menu navigation and persistent sensitivity/dead-zone presets.
+- Eight persistent favorite slots for owned weapons, awakened relics and healing potion types, with combat recovery and stock enforcement.
+- 28 Python tests and Node controller mapping test passed. Physical-controller and live fullscreen testing remain pending.

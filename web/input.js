@@ -1,0 +1,34 @@
+/* Standard Xbox-style gamepad mapping. Browser Gamepad API; no native driver or dependency. */
+(() => {
+ const pressed=(pad,index)=>Boolean(pad?.buttons[index]?.pressed||pad?.buttons[index]?.value>.55);
+ const axis=(pad,index,deadzone)=>{
+   const value=pad?.axes[index]||0;
+   return Math.abs(value)<=deadzone?0:Math.sign(value)*(Math.abs(value)-deadzone)/(1-deadzone);
+ };
+ class Controller {
+   constructor(){this.previous=[];this.index=null;this.repeatAt=0;this.direction=0;this.deadzone=.20}
+   sample(now){
+     let pads;
+     try{pads=Array.from(navigator.getGamepads?.()||[])}catch{return null}
+     const pad=pads.find(p=>p?.connected&&p.mapping==='standard'&&p.index===this.index)||pads.find(p=>p?.connected&&p.mapping==='standard');
+     if(!pad){this.index=null;this.previous=[];this.direction=0;return null}
+     if(this.index!==pad.index){this.index=pad.index;this.previous=[];this.direction=0}
+     const current=Array.from({length:17},(_,i)=>pressed(pad,i));
+     const readAxis=index=>axis(pad,index,this.deadzone);
+     const forward=readAxis(1);
+     const vertical=current[12]?-1:current[13]?1:Math.abs(forward)>.55?Math.sign(forward):0;
+     let navigate=0;
+     if(vertical&&(vertical!==this.direction||now>=this.repeatAt)){
+       navigate=vertical;this.repeatAt=now+(vertical!==this.direction?300:110);
+     }
+     this.direction=vertical;
+     const input={forward:-forward||0,strafe:readAxis(0),look:readAxis(2),lookY:readAxis(3),
+       attack:current[7],guard:current[6],navigate,id:pad.id};
+     // Keep the edge closure independent of the saved state after this sample.
+     const old=this.previous;input.edge=i=>current[i]&&!old[i];
+     this.previous=current;
+     return input;
+   }
+ }
+ window.AetherController=Controller;
+})();
