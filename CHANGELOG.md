@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 alpha
+- Paloma redesigned with a squat spherical silhouette, vacant expression and ill-fitting gear in all sixteen directions. Character creation describes its complete lack of aura.
+- All 17 automated gameplay tests and updated renderer smoke test passed.
+
 ## 0.6.1 alpha
 - Added Paloma, the pigeon-headed humanoid ancestry, with two portraits and sixteen plate/cloth directional sprite cells.
 - Character creation now offers a choice of all eight ancestries or Random.

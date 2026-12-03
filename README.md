@@ -1,4 +1,4 @@
-# Aetherfall — browser alpha 0.6.1
+# Aetherfall — browser alpha 0.6.2
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -9,7 +9,7 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 3. Double-click Setup.bat. It checks Python and requires no package downloads.
 4. Double-click Start_Server.bat and keep the terminal open.
 5. Open http://localhost:8080 in Chrome, Edge or Firefox.
-6. Choose a name, private room code, class and ancestry. Paloma, the pigeon-headed humanoid, is available alongside the other seven ancestries. Existing characters retain their saved ancestry; use a different browser profile to create another character. Enter the dungeon, click Ready / depart and explore the crypt.
+6. Choose a name, private room code, class and ancestry. Paloma, the rotund, decidedly unheroic pigeon-headed humanoid, is available alongside the other seven ancestries. Existing characters retain their saved ancestry; use a different browser profile to create another character. Enter the dungeon, click Ready / depart and explore the crypt.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
 ## Upgrade from Alpha 0.2–0.6

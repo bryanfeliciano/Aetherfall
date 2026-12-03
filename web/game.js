@@ -62,7 +62,8 @@ $('palette').onchange=paintArmor;AetherRenderer.loaded.then(paintArmor);
 $('appearance').onclick=()=>queue('appearance',{slot:$('slot').value,...Object.fromEntries(Object.keys(cosmetics).map(k=>[k,$(k).value])),...($('customColors').checked?{cloth_color:$('clothColor').value,trim_color:$('trimColor').value,metal_color:$('metalColor').value}:{reset_colors:true})});
 $('interactButton').onclick=()=>queue('interact');
 $('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else $('viewport').requestFullscreen?.()};
-function paintClass(){let canvas=$('classPreview'),g=canvas.getContext('2d');g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,$('ancestry').value==='Paloma'?'PalomaPlate:0':$('cls').value,0,0,canvas.width,canvas.height)}
+function paintClass(){$('ancestryFlavor').textContent=$('ancestry').value==='Paloma'?'A rotund pigeon-person. Aura: 0. Assorted talents: none.':'';
+ let canvas=$('classPreview'),g=canvas.getContext('2d');g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,$('ancestry').value==='Paloma'?'PalomaPlate:0':$('cls').value,0,0,canvas.width,canvas.height)}
 $('cls').onchange=paintClass;$('ancestry').onchange=paintClass;AetherRenderer.loaded.then(paintClass);
 
 $('listing').onclick=()=>queue('list',{item:selected,price:Number($('price').value)});

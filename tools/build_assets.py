@@ -59,8 +59,6 @@ for path,subjects in [(K1/'character_directions.png',['ally','adventurer']),
     for i,img in enumerate(cells(path,8,2)):actors.append((subjects[i//8]+':'+str(i%8),img))
 paloma=ROOT/'art_sources'/'paloma'
 for i,img in enumerate(cells(paloma/'directions.png',8,2)):
-    # Remove the source sheet ground guide line before chroma isolation.
-    img=img.crop((0,0,img.width,img.height-17))
     actors.append((('PalomaPlate' if i<8 else 'PalomaCloth')+':'+str(i%8),img))
 atlas('actors',actors,(80,112))
 atlas('mimics',[(f'Mimic:{i}',img) for i,img in enumerate(cells(K2/'mimic_states.png',4,2))],(128,96),4)

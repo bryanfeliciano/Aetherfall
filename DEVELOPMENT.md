@@ -59,3 +59,6 @@ Verification: 16 automated gameplay tests pass, syntax checks pass. Test fixture
 
 ## Alpha 0.6.1 Paloma checkpoint
 User confirmed Alpha 0.6 works on Windows. Added Paloma at user request, with selectable ancestry, original pixel portraits and plate/cloth eight-direction sprites. Existing profiles retain their original ancestry. Descendant appearance uses the first ancestry listed, matching the existing portrait logic. Runtime atlases now contain 194 entries; the Paloma source sheets are included outside the web directory for art regeneration. Ancestry does not alter combat balance. All 17 automated test methods passed and a native Canvas2D fixture confirmed the Paloma world rendering; live browser verification is pending.
+
+## Alpha 0.6.2 Paloma redesign
+Replaced Paloma source portraits and directional art with the rotund comedic design requested by the user. Character creation flavor text reflects the joke. Existing class stats and saved identities are preserved. All 17 tests passed, and the new appearance rendered in a native Canvas2D test fixture. The live browser release remains to be verified.
