@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS bank(token TEXT PRIMARY KEY,gold INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS profiles(token TEXT PRIMARY KEY,data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS market(id TEXT PRIMARY KEY,seller TEXT NOT NULL,price INTEGER NOT NULL,item TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS archive(id INTEGER PRIMARY KEY,kind TEXT,data TEXT);
+CREATE TABLE IF NOT EXISTS expeditions(code TEXT PRIMARY KEY,data TEXT NOT NULL);
 """)
 db.commit()
 
@@ -26,7 +27,9 @@ def profile(t):
     row=db.execute('SELECT data FROM profiles WHERE token=?',(t,)).fetchone()
     return json.loads(row[0]) if row else {}
 def persist(t,p):
-    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire')
+    if p.get('relic') and p['relic'].get('equipped'):
+        p['relic']['item']=copy.deepcopy(p['weapon'])
+    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','grimoire','lineage','talent','worthiness')
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
 def walk(r,x,y):
     return math.isfinite(x) and math.isfinite(y) and 0<=x<len(r['map'][0]) and 0<=y<len(r['map']) and r['map'][int(y)][int(x)]=='.'
@@ -38,25 +41,69 @@ def sight(r,x,y,xx,yy):
     return all(walk(r,x+(xx-x)*i/n,y+(yy-y)*i/n) for i in range(n+1))
 def active(r):
     return [p for p in r['players'].values() if time.monotonic()-p['seen']<25 and p['hp']>0]
-def new_room():
+ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme')
+RUNTIME_FIELDS=('name','x','y','a','hp','mana','stamina')
+THEMES=('Crypt of Embers','Glacial Catacombs','Silver Ossuary','Obsidian Halls')
+
+def new_room(code=None):
     seed=rng.randrange(2**31)
-    return dict(seed=seed,map=dungeon(seed),wave=0,safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[])
+    r=dict(seed=seed,map=dungeon(seed),wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],cleared=0,resume_slots={},saved_at=0)
+    if code:
+        row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
+        if row:
+            stored=json.loads(row[0]);r.update(stored)
+            r['map']=dungeon(r['seed'])
+            for e in r['enemies']:
+                e.update(windup=0,next=0)
+                for key in ('burn_until','burn_next','burn_owner','slow_until'): e.pop(key,None)
+            r['status']='Expedition restored' if not r['safe'] else r['status']
+    return r
+
+def checkpoint(code,r,now=None):
+    now=time.monotonic() if now is None else now
+    slots=dict(r['resume_slots']) if not r['safe'] else {}
+    slots.update({t:{k:p[k] for k in RUNTIME_FIELDS} for t,p in r['players'].items()})
+    payload={k:r[k] for k in ROOM_FIELDS}
+    payload['enemies']=r['enemies'];payload['resume_slots']=slots
+    db.execute('INSERT OR REPLACE INTO expeditions VALUES(?,?)',(code,json.dumps(payload)))
+    r['saved_at']=now
+
+def restore_player(r,t,p):
+    slot=r['resume_slots'].pop(t,None)
+    if slot:
+        p.update(slot)
+        if not clear(r,p['x'],p['y']): p['x'],p['y']=2.5,2.5
+        p['hp']=max(0,min(p['maxhp'],p['hp']))
+        p['mana']=max(0,min(p['maxmana'],p['mana']))
+        p['stamina']=max(0,min(100,p['stamina']))
+        p['notice']='Expedition resumed'
+    return p
+
+def advance_floor(r):
+    r['floor']+=1;r['seed']=rng.randrange(2**31);r['map']=dungeon(r['seed'])
+    r['theme']=THEMES[(r['floor']-1)%len(THEMES)]
+    r.pop('navigation',None)
+    for p in r['players'].values(): p.update(x=2.5,y=2.5,a=0)
+    for slot in r['resume_slots'].values(): slot.update(x=2.5,y=2.5,a=0)
+    r['status']='Descended to '+r['theme']
+
 def new_player(q,t):
     cls=q.get('cls','Warrior')
     if cls not in CLASSES: raise ValueError('Unknown class')
     p=dict(cls=cls,secondary='',level=1,xp=0,items=[],weapon=item(cls),armor=item(cls,kind='Armor'),pack=0,
            profession='Smithing',skill=0,runes=['Flame'],stance='Balanced',technique='Slash',
-           ancestry=rng.choice(ANCESTRIES),generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire={})
+           ancestry=rng.choice(ANCESTRIES),generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire={},lineage=[],talent='None',worthiness=0)
     p.update(profile(t))
     for k,v in p['order_escrow'].items(): p['resources'][k]+=v
     p['order_escrow']={}
     hp,mana,_,_=CLASSES[p['cls']]
-    hp+=5*(p['level']-1);mana+=3*(p['level']-1)
+    hp+=5*(p['level']-1)+(10 if p['talent']=='Vitality' else 0);mana+=3*(p['level']-1)+(10 if p['talent']=='Attunement' else 0)
     p.update(name=str(q.get('name','Adventurer'))[:20],x=2.5,y=2.5,a=0,hp=hp,mana=mana,stamina=100,
              seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,ready=False,
              strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8))
     return p
 def spawn(r):
+    if r['cleared'] and r['cleared']%3==0 and r['floor']<=r['cleared']//3: advance_floor(r)
     r['wave']+=1; r['safe']=False; r['wipe']=False
     party=active(r)
     cells=[(x+.5,y+.5) for y,row in enumerate(r['map']) for x,c in enumerate(row) if c=='.' and x+y>12]
@@ -75,7 +122,7 @@ def spawn(r):
                 x,y=cells[-1];hp=30+r['wave']*8
                 r['enemies'].append(dict(id=count,x=x,y=y,a=0,hp=hp,maxhp=hp,kind='Echo',windup=0,next=0,learn={},echo=eid,frame=0))
                 break
-    r['status']='Survive the wave'
+    r['status']='Survive the wave in '+r['theme']
     for p in party: p['ready']=False
 def distance_map(r, x,y):
     start=(int(x),int(y)); dist={start:0}; queue=deque([start])
@@ -96,8 +143,9 @@ def award(t,p,r,e):
         p['xp']-=p['level']*25;p['level']+=1;p['maxhp']+=5;p['maxmana']+=3;p['hp']=min(p['maxhp'],p['hp']+5);p['notice']='Level advanced!'
     if len(p['items'])<capacity(p):
         p['items'].append(item(p['cls'],rng.choice(['Iron','Steel','Silver']) if r['wave']>1 else 'Iron',kind=rng.choice([CLASSES[p['cls']][3], 'Armor'])))
-    if p['relic'] and p['level']>=3 and p['weapon']['ep']>=10:
-        p['relic']['awakened']=True
+    if e['kind']=='Warden': p['worthiness']+=3
+    if p['relic'] and p['level']>=3 and p['worthiness']>=5 and not p['relic'].get('awakened'):
+        p['relic']['awakened']=True;p['notice']='Your ancestral relic awakens'
     persist(t,p)
 def hit(r,t,p,now):
     strike=p['strike']
@@ -143,6 +191,8 @@ def defeat(r,t,p,e):
         if ally is p or ally['hp']<=0 or time.monotonic()-ally['seen']>=25: continue
         if math.hypot(ally['x']-e['x'],ally['y']-e['y'])>6: continue
         ally['gold']+=max(1,r['wave']//2);ally['materials']+=1;ally['xp']+=5
+        if e['kind']=='Warden': ally['worthiness']+=2
+        if ally['relic'] and ally['level']>=3 and ally['worthiness']>=5: ally['relic']['awakened']=True
         if ally['xp']>=ally['level']*25:
             ally['xp']-=ally['level']*25;ally['level']+=1;ally['maxhp']+=5;ally['maxmana']+=3
             ally['notice']='Level advanced!'
@@ -154,10 +204,23 @@ def death(t,p,r):
     db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Echo',json.dumps(snap)))
     p['gold']=0;p['items']=[]
     if p['relic'] is None:
-        p['relic']=dict(item=p['weapon'],awakened=False)
+        p['relic']=dict(item=copy.deepcopy(p['weapon']),awakened=False,equipped=False)
+    elif p['relic'].get('equipped'):
+        p['relic']['item']=copy.deepcopy(p['weapon']);p['relic']['equipped']=False
+    p['lineage'].append(dict(generation=p['generation'],name=p['name'],ancestry=p['ancestry'],talent=p['talent'],level=p['level'],wave=r['wave']))
+    p['lineage']=p['lineage'][-20:]
     p['weapon']=item(p['cls'])
-    p['generation']+=1;p['ancestry']=rng.choice(ANCESTRIES)+' / '+rng.choice(ANCESTRIES)
-    p['level']=1;p['xp']=0;p['secondary']='';p['strike']=None;p['mastery']={};p['potions']=0;p['greater_potions']=0;p['queued_attack']=False;p['summon']=None;p['power_at']=0;p['secondary_at']=0;p['ward_until']=0;p['rage_until']=0;p['dodge_until']=0;p['maxhp'],p['maxmana'],_,_=CLASSES[p['cls']]
+    p['generation']+=1
+    # Use one parent's existing lineage and a randomized second parent's ancestry.
+    parent=rng.choice(p['ancestry'].split(' / '))
+    second=rng.choice(ANCESTRIES)
+    p['ancestry']=parent if parent==second else parent+' / '+second
+    p['talent']=rng.choice(['Vitality','Attunement','Resolve'])
+    p['worthiness']=0
+    p['level']=1;p['xp']=0;p['secondary']='';p['strike']=None;p['mastery']={};p['potions']=0;p['greater_potions']=0;p['queued_attack']=False;p['summon']=None;p['power_at']=0;p['secondary_at']=0;p['ward_until']=0;p['rage_until']=0;p['dodge_until']=0
+    p['maxhp'],p['maxmana'],_,_=CLASSES[p['cls']]
+    if p['talent']=='Vitality': p['maxhp']+=10
+    if p['talent']=='Attunement': p['maxmana']+=10
     persist(t,p)
 def update(r,now,dt):
     party=active(r)
@@ -181,14 +244,18 @@ def update(r,now,dt):
                         if enemy['hp']<=0: defeat(r,t,p,enemy)
     if r['safe']: return
     if not party:
+        if any(p['hp']>0 for p in r['players'].values()) or any(slot['hp']>0 for slot in r['resume_slots'].values()):
+            r['status']='Expedition paused — waiting for adventurers'
+            return
         r['safe']=True;r['wipe']=True;r['enemies']=[];r['status']='Expedition ended. Restore and begin again.'
         for p in r['players'].values(): p['queued_attack']=False;p['strike']=None
         return
     if not r['enemies']:
-        r['safe']=True;r['status']='Sanctuary secured'
+        r['safe']=True;r['cleared']=r['wave'];r['resume_slots'].clear();r['status']='Sanctuary secured'
         for p in r['players'].values(): p['queued_attack']=False;p['strike']=None
         for p in party: p['hp']=min(p['maxhp'],p['hp']+25)
         return
+    if r['status'].startswith('Expedition paused'): r['status']='Survive the wave in '+r['theme']
     maps=r.setdefault('navigation',{})
     if len(maps)>32: maps.clear()
     for e in list(r['enemies']):
@@ -214,9 +281,10 @@ def update(r,now,dt):
                 if p['armor'].get('enchant')=='Frost Ward': damage*=.9
                 if p['armor'].get('enchant')=='Ember': damage*=.95
                 if p['stance']=='Defensive': damage*=.85
+                if p['talent']=='Resolve' and p['guard']: damage*=.85
                 if p['guard'] and p['stamina']>=8:
                     p['stamina']-=8;damage=0 if parry else damage*.25
-                    if parry: p['notice']='Parry!'
+                    if parry: p['notice']='Parry!';p['worthiness']+=1;persist(next(t for t,v in r['players'].items() if v is p),p)
                 p['hp']=max(0,p['hp']-damage)
                 if not p['hp']:
                     t=next(t for t,v in r['players'].items() if v is p);death(t,p,r)
@@ -238,19 +306,23 @@ def update(r,now,dt):
                 nx,ny=e['x']+dx/l*step,e['y']+dy/l*step
                 if clear(r,nx,e['y']): e['x']=nx
                 if clear(r,e['x'],ny): e['y']=ny
-    db.commit()
 def tick():
     while True:
         time.sleep(.05)
         with lock:
             now=time.monotonic()
             for code,r in list(rooms.items()):
+                before=(r['wave'],r['safe'],r['cleared'])
                 update(r,now,.05)
+                if db.in_transaction or before!=(r['wave'],r['safe'],r['cleared']) or (not r['safe'] and now-r['saved_at']>=1):
+                    checkpoint(code,r,now)
                 if r['safe']:
                     for t,p in list(r['players'].items()):
-                        if now-p['seen']>120: refund_orders(r,p);persist(t,p);del r['players'][t]
-                    if not r['players']: del rooms[code]
-            db.commit()
+                        if now-p['seen']>120:
+                            refund_orders(r,p);persist(t,p);r['resume_slots'].pop(t,None);del r['players'][t]
+                    if not r['players']:
+                        checkpoint(code,r,now);del rooms[code]
+                db.commit()
 def number(v):
     if not isinstance(v,(int,float)) or not math.isfinite(v): raise ValueError('Invalid movement')
     return v
@@ -309,7 +381,11 @@ def sanctuary(action,q,t,p,r):
         if action=='sell': p['gold']+=value(i);p['items'].remove(i)
         elif action=='equip':
             key='armor' if i['kind']=='Armor' else 'weapon'
-            p['items'].remove(i);p['items'].append(p[key]);p[key]=i
+            if key=='weapon' and p['relic'] and p['relic'].get('equipped'):
+                p['relic']['item']=copy.deepcopy(p['weapon']);p['relic']['equipped']=False
+                p['items'].remove(i);p['weapon']=i
+            else:
+                p['items'].remove(i);p['items'].append(p[key]);p[key]=i
         elif action=='list':
             price=q.get('price')
             if not isinstance(price,int) or not 1<=price<=10000: raise ValueError('Price must be 1–10000')
@@ -379,19 +455,25 @@ def sanctuary(action,q,t,p,r):
         if not row or len(p['items'])>=capacity(p): raise ValueError('Unavailable')
         snap=json.loads(row[0])
         if snap['recovered'] or r['wave']<snap['wave']: raise ValueError('Echo unavailable at this depth')
-        copy=dict(snap['weapon'],id=uuid.uuid4().hex,ep=0);p['items'].append(copy)
+        recovered=dict(snap['weapon'],id=uuid.uuid4().hex,ep=0);p['items'].append(recovered)
         snap['recovered']=True;db.execute('UPDATE archive SET data=? WHERE id=?',(json.dumps(snap),q['id']))
     elif action=='reforge':
-        if not p['relic'] or not p['relic']['awakened'] or p['materials']<5: raise ValueError('Awaken relic and collect five materials')
+        relic=p['relic']
+        if not relic or not relic['awakened'] or p['materials']<5: raise ValueError('Awaken relic and collect five materials')
+        form=q.get('form',CLASSES[p['cls']][3])
+        if form not in WEAPONS: raise ValueError('Unknown relic form')
         p['materials']-=5
-        # Keep the ancestral identity reserved in the relic slot, while transferring
-        # its accumulated EP into the current weapon exactly once.
-        ancestral=p['relic']['item']
-        ancestral['kind']=CLASSES[p['cls']][3]
-        p['weapon']['ep']+=ancestral['ep']
-        ancestral['ep']=0
-        p['weapon']['material']=ancestral['material']
-        p['relic']['awakened']=False
+        gear=p['weapon'] if relic.get('equipped') else relic['item']
+        gear['kind']=form
+        gear['durability']=MATERIALS[gear['material']][1]
+        p['notice']='Relic reforged; ancestral identity preserved'
+    elif action=='equip_relic':
+        relic=p['relic']
+        if not relic or not relic['awakened'] or relic.get('equipped'): raise ValueError('Awaken the dormant relic first')
+        if len(p['items'])>=capacity(p): raise ValueError('Free one inventory slot')
+        p['items'].append(p['weapon'])
+        p['weapon']=copy.deepcopy(relic['item']);relic['equipped']=True
+        p['notice']='Ancestral relic equipped'
     else: raise ValueError('Unknown sanctuary action')
     persist(t,p)
 def combat_action(action,p,r,now):
@@ -457,7 +539,7 @@ def combat_action(action,p,r,now):
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
 def snapshot(r,t,p):
-    return dict(map=r['map'],seed=r['seed'],wave=r['wave'],safe=r['safe'],status=r['status'],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(map=r['map'],seed=r['seed'],floor=r['floor'],theme=r['theme'],cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','weapon','armor','ready')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],
@@ -476,12 +558,14 @@ class Handler(SimpleHTTPRequestHandler):
             with lock:
                 if action=='join':
                     if not isinstance(t,str) or not profile(t): t=secrets.token_hex(24)
-                    if any(t in other['players'] for key,other in rooms.items() if key!=code): raise ValueError('Leave previous room or wait for timeout')
-                    if code not in rooms: rooms[code]=new_room()
+                    if any((t in other['players'] or (not other['safe'] and t in other['resume_slots'])) for key,other in rooms.items() if key!=code): raise ValueError('Leave previous room or wait for timeout')
+                    if code not in rooms: rooms[code]=new_room(code)
                     r=rooms[code]
                     if t not in r['players']:
-                        if len(r['players'])>=4 or not r['safe']: raise ValueError('Room full or wave active')
-                        r['players'][t]=new_player(q,t);persist(t,r['players'][t]);db.commit()
+                        if len(r['players'])>=4 or (not r['safe'] and t not in r['resume_slots']): raise ValueError('Room full or wave active')
+                        r['players'][t]=restore_player(r,t,new_player(q,t));persist(t,r['players'][t])
+                    r['players'][t]['seen']=time.monotonic()
+                    checkpoint(code,r);db.commit()
                     result=dict(token=t)
                 else:
                     r=rooms[code];p=r['players'][t];now=time.monotonic();p['seen']=now
@@ -501,30 +585,32 @@ class Handler(SimpleHTTPRequestHandler):
                         if action in ('potion','greater_potion'):
                             key='potions' if action=='potion' else 'greater_potions'
                             if p['hp']<=0 or p[key]<=0: raise ValueError('No healing potion available')
-                            p[key]-=1;p['hp']=min(p['maxhp'],p['hp']+(45 if action=='potion' else 85));persist(t,p);db.commit()
+                            p[key]-=1;p['hp']=min(p['maxhp'],p['hp']+(45 if action=='potion' else 85));persist(t,p)
                         elif action=='attack' and r['safe'] and p['hp']>0:
                             if now>=p['last']: p['event']+=1;p['last']=now+.5;p['attack_feedback']='Practice swing';p['animation']='attack'
                         elif not r['safe'] and p['hp']>0:
                             combat_action(action,p,r,now)
-                            persist(t,p);db.commit()
+                            persist(t,p)
                     elif action=='select_spell':
                         slot=q.get('slot')
                         if slot not in ('1','2','3') or slot not in p['grimoire']: raise ValueError('Inscribe that grimoire slot first')
                         if p['strike']: raise ValueError('Wait for casting recovery')
                         chosen=p['grimoire'][slot]
                         p['runes']=list(chosen['runes']);p['spell_form']=chosen['form'];p['spell_modifier']=chosen['modifier']
-                        p['notice']='Grimoire slot '+slot+' equipped';persist(t,p);db.commit()
+                        p['notice']='Grimoire slot '+slot+' equipped';persist(t,p)
                     elif action=='switch_stance':
                         if p['hp']<=0 or p['strike'] or now<p['last']: raise ValueError('Wait for recovery')
                         stances=['Balanced','Aggressive','Defensive']
                         p['stance']=stances[(stances.index(p['stance'])+1)%3]
-                        p['last']=now+.3;persist(t,p);db.commit()
+                        p['last']=now+.3;persist(t,p)
                     elif action=='leave':
                         if not r['safe']: raise ValueError('Sanctuary only')
-                        refund_orders(r,p);persist(t,p);db.commit();del r['players'][t]
+                        refund_orders(r,p);persist(t,p);r['resume_slots'].pop(t,None);del r['players'][t]
                     elif action!='state':
                         if not r['safe']: raise ValueError('Sanctuary only')
-                        sanctuary(action,q,t,p,r);db.commit()
+                        sanctuary(action,q,t,p,r)
+                    if db.in_transaction or action in ('start','leave','potion','greater_potion'):
+                        checkpoint(code,r);db.commit()
                     result=copy.deepcopy(snapshot(r,t,p))
             self.reply(result)
         except (ValueError,KeyError,TypeError,OverflowError,AttributeError,sqlite3.Error) as e:

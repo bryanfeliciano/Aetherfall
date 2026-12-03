@@ -144,4 +144,43 @@ class CraftAndAttack(unittest.TestCase):
         self.assertEqual(p['resources']['ore'],1);self.assertEqual(p['materials'],total)
         self.assertEqual(p['profession_levels']['Smithing'],1)
 
+
+
+class ExpeditionAndLegacy(unittest.TestCase):
+    def test_checkpoint_and_floor(self):
+        r=s.new_room();p=s.new_player({},'checkpoint-hero');r['players']={'checkpoint-hero':p}
+        r['cleared']=3;r['wave']=3;old=r['seed']
+        s.spawn(r)
+        self.assertEqual(r['floor'],2);self.assertEqual(r['wave'],4);self.assertNotEqual(r['seed'],old)
+        self.assertEqual(r['theme'],'Glacial Catacombs')
+        p['hp']=45;p['stamina']=52;p['x']=3.5;p['y']=2.5
+        r['enemies'][0]['hp']=12
+        s.persist('checkpoint-hero',p);s.checkpoint('CHECKPOINT',r);s.db.commit()
+        restored=s.new_room('CHECKPOINT')
+        self.assertFalse(restored['safe']);self.assertEqual(restored['seed'],r['seed'])
+        self.assertEqual(restored['map'],r['map']);self.assertEqual(restored['enemies'][0]['hp'],12)
+        s.update(restored,time.monotonic(),.05)
+        self.assertFalse(restored['safe']);self.assertIn('paused',restored['status'])
+        q=s.restore_player(restored,'checkpoint-hero',s.new_player({},'checkpoint-hero'))
+        self.assertEqual((q['hp'],q['stamina'],q['x']),(45,52,3.5))
+        self.assertNotIn('checkpoint-hero',restored['resume_slots'])
+    def test_relic_identity_and_lineage(self):
+        r=s.new_room();p=s.new_player({},'legacy-relic');r['players']={'legacy-relic':p}
+        p['weapon']['ep']=24;ancestral=p['weapon']['id'];p['hp']=0
+        s.death('legacy-relic',p,r)
+        self.assertEqual(p['generation'],2);self.assertEqual(p['lineage'][0]['generation'],1)
+        self.assertIn(p['talent'],['Vitality','Attunement','Resolve'])
+        self.assertEqual(p['relic']['item']['id'],ancestral)
+        p['relic']['awakened']=True;p['materials']=5
+        s.sanctuary('reforge',{'form':'Axe'},'legacy-relic',p,r)
+        self.assertEqual(p['relic']['item']['kind'],'Axe')
+        s.sanctuary('equip_relic',{},'legacy-relic',p,r)
+        self.assertEqual(p['weapon']['id'],ancestral);self.assertEqual(p['weapon']['ep'],24)
+        self.assertNotIn(ancestral,[i['id'] for i in p['items']])
+        previous=p['items'][0]
+        p['weapon']['ep']+=2
+        s.sanctuary('equip',{'item':previous['id']},'legacy-relic',p,r)
+        self.assertFalse(p['relic']['equipped']);self.assertEqual(p['relic']['item']['ep'],26)
+        self.assertEqual(p['relic']['item']['id'],ancestral)
+
 if __name__=='__main__':unittest.main()
