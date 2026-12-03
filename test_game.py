@@ -1,0 +1,49 @@
+"""Integration tests with isolated SQLite and actual HTTP server."""
+import tempfile, subprocess, os, sys, time, json, urllib.request, unittest
+from pathlib import Path
+from rules import dungeon,spell
+class Game(unittest.TestCase):
+    def test_connected(self):
+        from collections import deque
+        for seed in range(20):
+            m=dungeon(seed); visited={(1,1)}; q=deque(visited)
+            while q:
+                x,y=q.popleft()
+                for a,b in [(x+1,y),(x-1,y),(x,y+1),(x,y-1)]:
+                    if m[b][a]=='.' and (a,b) not in visited: visited.add((a,b));q.append((a,b))
+            self.assertEqual(len(visited),sum(row.count('.') for row in m))
+        with self.assertRaises(ValueError): spell(['Flame']*4)
+    def test_http(self):
+        with tempfile.TemporaryDirectory() as d:
+            env=dict(os.environ,AETHER_DB=str(Path(d)/'test.db'))
+            def start():
+                proc=subprocess.Popen([sys.executable,'server.py','--port','18081'],env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                for _ in range(50):
+                    try:
+                        urllib.request.urlopen('http://127.0.0.1:18081',timeout=.2).close();return proc
+                    except OSError:time.sleep(.05)
+                proc.kill();raise RuntimeError('Server failed')
+            def call(action,token='',**kwargs):
+                req=urllib.request.Request('http://127.0.0.1:18081/api',json.dumps(dict(action=action,token=token,room='TEST',**kwargs)).encode())
+                return json.load(urllib.request.urlopen(req))
+            proc=start()
+            try:
+                a=call('join',cls='Warrior')['token'];b=call('join',cls='Wizard')['token']
+                self.assertEqual(len(call('state',a)['others']),1)
+                self.assertEqual(call('deposit',a)['bank'],8)
+                self.assertEqual(call('withdraw',a)['bank'],3)
+                self.assertEqual(call('spellbook',a,runes=['Storm','Frost'])['me']['runes'],['Storm','Frost'])
+                self.assertTrue(call('start',a)['safe'])
+                self.assertEqual(call('start',b)['wave'],1)
+                self.assertEqual(call('state',a)['wave'],1)
+                self.assertFalse(call('state',a)['safe'])
+                time.sleep(.1)
+                self.assertGreater(call('move',a,a=0,dx=1,dy=0)['me']['x'],2.5)
+            finally: proc.terminate();proc.wait()
+            proc=start()
+            try:
+                self.assertEqual(call('join',a)['token'],a)
+                self.assertEqual(call('state',a)['bank'],3)
+                self.assertEqual(call('state',a)['me']['runes'],['Storm','Frost'])
+            finally:proc.terminate();proc.wait()
+if __name__=='__main__':unittest.main()

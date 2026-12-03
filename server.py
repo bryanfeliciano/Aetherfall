@@ -1,4 +1,4 @@
-import json, math, random, time, threading, secrets, sqlite3, os, argparse
+import json, math, random, time, threading, secrets, sqlite3, os, argparse, copy
 from collections import deque, Counter
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -124,7 +124,8 @@ def update(r,now,dt):
         r['safe']=True;r['status']='Sanctuary secured'
         for p in party: p['hp']=min(p['maxhp'],p['hp']+25)
         return
-    maps={}
+    maps=r.setdefault('navigation',{})
+    if len(maps)>32: maps.clear()
     for e in r['enemies']:
         p=min(party,key=lambda p:math.hypot(p['x']-e['x'],p['y']-e['y']))
         d=math.hypot(p['x']-e['x'],p['y']-e['y'])
@@ -132,7 +133,7 @@ def update(r,now,dt):
             e['windup']=0;e['next']=now+1.2
             if d<1.25 and sight(r,e['x'],e['y'],p['x'],p['y']):
                 parry=p['guard'] and now-p['guard_at']<.65
-                damage=(15 if e['kind']=='Warden' else 8)+r['wave']//2
+                damage=max(2,(15 if e['kind']=='Warden' else 8)+r['wave']//2-MATERIALS[p['armor']['material']][0]*.35)
                 if p['guard'] and p['stamina']>=8:
                     p['stamina']-=8;damage=0 if parry else damage*.25
                     if parry: p['notice']='Parry!'
@@ -216,7 +217,10 @@ def sanctuary(action,q,t,p,r):
         p['secondary']=q['value']
     elif action=='craft':
         craft=q.get('value');cost={'Steel':3,'Silver':4,'Obsidian':6,'Enchant':3,'Potion':2,'Pack':4,'Bag':8,'Repair':1}.get(craft)
-        if cost is None or p['materials']<cost: raise ValueError('Insufficient materials')
+        if cost is None: raise ValueError('Unknown recipe')
+        specialty='Smithing' if craft in MATERIALS or craft=='Repair' else 'Enchanting' if craft=='Enchant' else 'Alchemy' if craft=='Potion' else 'Tailoring'
+        if p['profession']==specialty: cost=max(1,cost-1)
+        if p['materials']<cost: raise ValueError('Insufficient materials')
         if craft in ('Pack','Bag') and p['pack']>= (1 if craft=='Pack' else 2): raise ValueError('Already upgraded')
         p['materials']-=cost;p['skill']+=1
         if craft in MATERIALS: p['weapon']['material']=craft;p['weapon']['durability']=MATERIALS[craft][1]
@@ -266,7 +270,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if action=='join':
                     if not isinstance(t,str) or not profile(t): t=secrets.token_hex(24)
                     if any(t in other['players'] for key,other in rooms.items() if key!=code): raise ValueError('Leave previous room or wait for timeout')
-                    r=rooms.setdefault(code,new_room())
+                    if code not in rooms: rooms[code]=new_room()
+                    r=rooms[code]
                     if t not in r['players']:
                         if len(r['players'])>=4 or not r['safe']: raise ValueError('Room full or wave active')
                         r['players'][t]=new_player(q,t);persist(t,r['players'][t]);db.commit()
@@ -296,15 +301,19 @@ class Handler(SimpleHTTPRequestHandler):
                                 if p['technique']=='Flurry': damage*=1.2;cost+=5
                                 if p['weapon']['enchant']=='Ember': damage+=5
                             if p['secondary']: damage+=3
+                            if is_spell and p['cls'] in ('Wizard','Sorcerer','Warlock','Cleric','Druid','Necromancer','Summoner'): cost=max(5,cost-3)
                             key='mana' if is_spell else 'stamina'
                             if p[key]>=cost:
                                 p[key]-=cost;p['last']=now
-                                if not is_spell:p['weapon']['durability']=max(0,p['weapon']['durability']-1)
+                                if not is_spell:p['weapon']['durability']=max(0,p['weapon']['durability']-1);persist(t,p);db.commit()
                                 p['strike']=dict(at=now+.19,aim=p['a'],damage=damage,range=7 if is_spell or p['cls']=='Ranger' else 2.5 if p['technique']=='Lunge' else 1.8,signature=':'.join(p['runes']) if is_spell else p['technique'])
+                    elif action=='leave':
+                        if not r['safe']: raise ValueError('Sanctuary only')
+                        persist(t,p);db.commit();del r['players'][t]
                     elif action!='state':
                         if not r['safe']: raise ValueError('Sanctuary only')
                         sanctuary(action,q,t,p,r);db.commit()
-                    result=snapshot(r,t,p)
+                    result=copy.deepcopy(snapshot(r,t,p))
             self.reply(result)
         except (ValueError,KeyError,TypeError,OverflowError,AttributeError,sqlite3.Error) as e:
             with lock: db.rollback()
