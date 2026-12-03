@@ -362,6 +362,6 @@ class WarhammerTests(unittest.TestCase):
         s.sanctuary('equip',{'item':gear['id']},'hammer',p,r)
         s.combat_action('attack',p,r,time.monotonic())
         self.assertEqual(p['strike']['effect'],'stun')
-        self.assertEqual(p['strike']['range'],2.1)
+        self.assertEqual(p['strike']['range'],2.6)
         self.assertEqual(p['stamina'],70)
 if __name__=='__main__':unittest.main()

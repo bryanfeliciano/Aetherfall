@@ -88,3 +88,5 @@ Preserved 11 additional source sheets under art_sources/expansion: regional enem
 
 ## Unreleased Warhammer addition
 Added an original royal-inspired heavy Warhammer as a craftable and reforgable equipment archetype, with a short stun effect, distinct combat timings and dedicated first-person pose sprites. Source art and optimized atlas are committed; native renderer fixture and the new craft/attack test pass. No release generated.
+
+Corrected the Royal Warhammer to a long two-handed silhouette and adjusted its abstract in-game reach. Rebuilt the inventory and first-person pose atlas; renderer fixture and all 26 tests passed.
