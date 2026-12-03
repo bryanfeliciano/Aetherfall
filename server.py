@@ -117,7 +117,7 @@ THEME_DESCRIPTIONS={
 
 def new_room(code=None):
     seed=rng.randrange(2**31)
-    r=dict(seed=seed,map=dungeon(seed,3,THEMES[0]),generator_version=3,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],equipment_orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
+    r=dict(seed=seed,map=dungeon(seed,5,THEMES[0]),generator_version=5,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],equipment_orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
     if code:
         row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
         if row:
@@ -161,7 +161,7 @@ def theme_for_floor(floor):
     return DRAGON_THEMES[dragon_element(floor)] if boss_for(floor)=='Dragon' else THEMES[(floor-1)%len(THEMES)]
 
 def advance_floor(r):
-    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=4 if boss_for(r['floor']) else 3
+    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=6 if boss_for(r['floor']) else 5
     r['theme']=theme_for_floor(r['floor']);r['map']=dungeon(r['seed'],r['generator_version'],r['theme'])
     r.pop('navigation',None)
     for p in r['players'].values(): p.update(x=2.5,y=2.5,a=0)
@@ -241,6 +241,9 @@ def spawn(r):
     if boss_kind:
         # Choose a broad, reachable chamber so the modular targets have room.
         arena=[cell for cell in cells if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in (-1,0,1) for dy in (-1,0,1))]
+        if r['generator_version']==6:
+            broad=[cell for cell in arena if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in range(-3,4) for dy in range(-3,4))]
+            if broad:arena=broad
         if arena:
             x,y=max(arena,key=lambda xy:origin.get((int(xy[0]),int(xy[1])),0))
             r['enemies']=[e for e in r['enemies'] if math.hypot(e['x']-x,e['y']-y)>2.7 and e['kind']!='Warden']

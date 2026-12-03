@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10 development preview — Expedition interface and organic dungeons
+- Consolidated readable gameplay HUD, location header, larger map, primary/backup loadout and clickable spell/potion slots.
+- Full-screen tabbed station, backpack and cooperative workspace with equipment cards, inventory inspection, larger controls and visible transaction errors.
+- Seeded 39 × 29 irregular room generation, cross/L/octagonal chambers, variable passages, alternate routes and treasure niches.
+- Large mythic arena generation and broad boss placement; legacy maps remain deterministic.
+- 55 automated tests pass; 960 layout connectivity checks and 20 mythic spawn cases.
+
 ## 0.9 development preview — Gothic ledger and cooperative workshop
 - Cathedral-inspired starting menu with class sprite and descriptions, private expedition form, and controller selection navigation.
 - Restyled physical station interfaces with station and recipe sprite previews, resource inventory indicators and selected output.

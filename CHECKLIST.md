@@ -6,7 +6,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 |---|---|---|
 | Original prototype extraction and execution | T | Syntax and two-client smoke |
 | Hidden chest mimics | T | Reveal, loot once, checkpoint persistence |
-| Procedural connected dungeon | T | 20 seeds; procedural floor transitions |
+| Procedural connected dungeon | T | Version 5/6 irregular layouts, 960 connected seeded maps checked, legacy compatibility; broad mythic arenas |
 | Solo/co-op readiness, movement, wave progression | T | HTTP tests; live UI pending |
 | Timed attacks, parry, wipe | T | Simulation and attack-after-power regression tests |
 | Adaptive Warden boss | T | Repeated-signature resistance and rage phase |
@@ -19,7 +19,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Martial customization | P | Conditional moves, three saved profiles, eight moves, augmentation unlocks; richer pose sets pending |
 | Smithing/metallurgy/enchanting/alchemy | P | Named resources, proficiencies, mythic forge, alchemy infusions, tempering and words of power; deeper experimentation and shared experimental orders pending |
 | Cooperative professions | T | Targeted equipment request, exact ownership, specialist station, refund, restart and concurrent repeat acceptance tested; expanded shared experimental recipes and live UI pending |
-| Gothic entry menu and workshop interfaces | I | Actual sprite previews, resource quotes, class descriptions and controller selectors; live browser visual verification pending |
+| Gothic entry menu and workshop interfaces | I | Full-screen tabbed workspace, data-driven HUD, inventory inspector and sprite previews; live browser verification pending |
 | Full dungeon-clear restoration | T | Living party HP, mana, stamina, harmful statuses; optional mimic cannot repeat refill |
 | Sanctuary and merchants | T | Cathedral hub, physical gates, twelve range-validated service stations and service-specific panels; live browser test pending |
 | Bank and profile persistence | T | Restart test |

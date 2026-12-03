@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), c=$('view'),ctx=c.getContext('2d');let 
 async function api(action,extra={}){let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,room:$('room').value,...extra})});let j=await res.json();if(j.error)throw Error(j.error);return j}
 $('enter').onclick=async()=>{AetherAudio.start();try{let j=await api('join',{name:$('name').value,cls:$('cls').value,ancestry:$('ancestry').value});token=j.token;localStorage.aetherToken=token;$('join').style.display='none';$('game').style.display='block';state=await api('state');a=state.me.a;lastEvent=state.me.event;loadEditor();updateUI();minimap();}catch(e){$('error').textContent=e.message}};
 let controller=new AetherController(),padState=null,lastInputFrame=0;
-let inputMode='keyboard',panelFocus=0,panelMode='personal',recipeKey='';
+let inputMode='keyboard',panelFocus=0,panelMode='personal',workspacePage='backpack',recipeKey='';
 const inputSettings={deadzone:[.10,.20,.30],controllerLook:[1.8,2.8,4.2],mouseLook:[.0018,.003,.0045]};
 let inputPreferences={deadzone:.20,controllerLook:2.8,mouseLook:.003};
 try{
@@ -43,6 +43,7 @@ window.addEventListener('keydown',e=>{
    }
    return;
  }
+ if($('game').classList.contains('show-panels'))return;
  if(e.target.matches('input,select,textarea')&&document.pointerLockElement!==c)return;
  if(!e.repeat){
    const tabs={KeyZ:'favorites',KeyI:'inventory',KeyK:'controls',Escape:'expedition'};
@@ -87,6 +88,8 @@ $('soundEnabled').checked=AetherAudio.enabled;$('soundVolume').value=AetherAudio
 function changeSound(){AetherAudio.start();AetherAudio.settings($('soundEnabled').checked,Number($('soundVolume').value))}
 $('soundEnabled').onchange=changeSound;$('soundVolume').oninput=changeSound;
 $('attackButton').onclick=()=>queue('attack');$('castButton').onclick=()=>queue('spell');
+for(const button of document.querySelectorAll('[data-spell-slot]'))button.onclick=()=>queue('select_spell',{slot:button.dataset.spellSlot});
+$('usePotion').onclick=()=>queue('potion');$('useGreaterPotion').onclick=()=>queue('greater_potion');
 setInterval(async()=>{
  if(!state||busy)return;busy=true;
  try{
@@ -101,8 +104,8 @@ setInterval(async()=>{
    if(!pending.some(x=>x.action===action))queue(action);
  }
  let act=pending.shift();if(act)state=await api(act.action,act.extra);if(act?.action==='enter_station')openPanels('station');if(state.seed!==previousSeed||state.hub!==previousHub||act?.action==='return_sanctuary')a=state.me.a;if(['select_spell','select_style'].includes(act?.action))loadEditor();if(['spellbook','train_style'].includes(act?.action)){$('spellName').value=state.me.spell_name||'';$('styleName').value=state.me.style_name||''}if(['swap_weapon','equip','assign_backup','activate_favorite','temper','inscribe_words','forge_mythic'].includes(act?.action))loadAppearance();
- updateUI();minimap();try{AetherAudio.tick(state,a,AetherRenderer.makeProps(state))}catch{};if(performance.now()>errorUntil){$('error').textContent='';$('gameError').textContent='';$('quickError').textContent=''}
- }catch(e){$('error').textContent=e.message;$('gameError').textContent=e.message;$('quickError').textContent=e.message;errorUntil=performance.now()+4500}
+ updateUI();minimap();try{AetherAudio.tick(state,a,AetherRenderer.makeProps(state))}catch{};if(performance.now()>errorUntil){$('error').textContent='';$('gameError').textContent='';$('quickError').textContent='';$('panelError').textContent=''}
+ }catch(e){$('error').textContent=e.message;$('gameError').textContent=e.message;$('quickError').textContent=e.message;$('panelError').textContent=e.message;errorUntil=performance.now()+4500}
  finally{busy=false}
 },65);
 const classes=['Warrior','Berserker','Paladin','Rogue','Ranger','Wizard','Sorcerer','Warlock','Cleric','Necromancer','Summoner','Druid','Monk','Spellsword'];
@@ -257,7 +260,7 @@ function renderStation(){
  }
  $('stationTitle').textContent=station.title;
  paintWorkshopIcon('stationIcon',station.kind);
- $('stationHelp').textContent='Use the services at this station. Press Esc or controller B to close and move again.';
+ $('stationHelp').textContent='Services available at this station. Use the Backpack tab to select equipment.';
  const names=Object.keys(state.recipes||{}),key=names.join('|');
  if(key!==recipeKey){
    recipeKey=key;const previous=$('recipe').value;
@@ -266,19 +269,35 @@ function renderStation(){
    previewRecipe();
  }
 }
+function renderWorkspace(){
+ const atStation=panelMode==='station'&&state?.hub&&state.me.station;
+ const coop=state?.hub;
+ if(workspacePage==='station'&&!atStation||workspacePage==='cooperative'&&!coop)workspacePage='backpack';
+ for(const button of document.querySelectorAll('[data-workspace-tab]')){
+   const page=button.dataset.workspaceTab;
+   button.hidden=page==='station'&&!atStation||page==='cooperative'&&!coop;
+   button.setAttribute('aria-current',String(page===workspacePage));
+ }
+ for(const panel of document.querySelectorAll('[data-workspace-page]'))panel.hidden=panel.dataset.workspacePage!==workspacePage;
+ $('workspaceContext').textContent=atStation?'Cathedral · '+$('stationTitle').textContent:'Adventurer · '+(state?.me.name||'');
+ $('workspaceTitle').textContent={station:$('stationTitle').textContent,backpack:'Equipment and backpack',cooperative:'Cooperative workshop'}[workspacePage];
+}
+function chooseWorkspace(page){
+ workspacePage=page;renderWorkspace();document.querySelector('.workspace-scroll').scrollTop=0;
+}
+for(const button of document.querySelectorAll('[data-workspace-tab]'))button.onclick=()=>chooseWorkspace(button.dataset.workspaceTab);
 function openPanels(mode='personal'){
  closeQuick();clearInput();document.exitPointerLock?.();
- panelMode=mode;$('game').classList.add('show-panels');$('game').classList.toggle('station-panel',mode==='station');panelFocus=0;
- renderStation();
- const aside=document.querySelector('aside');aside.scrollTop=0;
- if(!document.fullscreenElement)aside.scrollIntoView({block:'nearest'});
+ panelMode=mode;workspacePage=mode==='station'?'station':'backpack';$('game').classList.add('show-panels');$('game').classList.toggle('station-panel',mode==='station');panelFocus=0;
+ renderStation();renderEquipmentRequests();renderWorkspace();
+ document.querySelector('.workspace-scroll').scrollTop=0;
  if(inputMode==='controller')focusPanel(0);
 }
 function closePanels(){
  if(panelMode==='station'&&state?.me.station)queue('exit_station');
  panelMode='personal';$('game').classList.remove('show-panels','station-panel');clearInput();renderStation();
 }
-$('panelClose').onclick=closePanels;
+$('panelClose').onclick=closePanels;$('playCharacter').onclick=()=>openPanels();
 $('playSwap').onclick=()=>queue('swap_weapon');
 $('assignBackup').onclick=()=>{if(selected)queue('assign_backup',{item:selected})};
 $('favoriteSelected').onclick=()=>{if(selected)queue('toggle_favorite',{item:selected})};
@@ -420,22 +439,51 @@ function updateUI(){
  if(p.event!==lastEvent){lastEvent=p.event;flashType=p.animation;flash=performance.now()}
  syncRunes();syncStyle();previewRecipe();refreshComponents();refreshMythic();$('grimoire').textContent=Object.entries(p.grimoire).map(([slot,spell])=>slot+' · '+(spell.name?spell.name+' · ':'')+spell.runes.join('+')+' '+spell.form).join(' | ')||'No saved spell slots';$('attackFeedback').textContent=p.attack_feedback||'';
  const cooldown=(at)=>Math.max(0,Math.ceil(at-p.seen));
- $('powerStatus').textContent='Q '+powers[p.cls]+(cooldown(p.power_at)?' ('+cooldown(p.power_at)+'s)':' · Ready')+(p.secondary?' | E '+powers[p.secondary]+(cooldown(p.secondary_at)?' ('+cooldown(p.secondary_at)+'s)':' · Ready'):'')+' | H Potions '+p.potions+' | J Greater '+p.greater_potions+' | X Pebbles '+p.stones;
+ $('powerStatus').textContent='Q '+powers[p.cls]+(cooldown(p.power_at)?' ('+cooldown(p.power_at)+'s)':' · Ready')+(p.secondary?' | E '+powers[p.secondary]+(cooldown(p.secondary_at)?' ('+cooldown(p.secondary_at)+'s)':' · Ready'):'')+' · Pebbles '+p.stones;
  $('themeDescription').textContent=state.hub?'Cathedral sanctuary · blue minimap markers are service stations · '+((state.gateways||[]).find(g=>g.available)?.encounter||'golden gate markers indicate the next expedition')+' '+((state.gateways||[]).find(g=>g.available)?.hint||''):(state.theme_description||'')+(state.encounter?' · Mythic hunt: '+state.encounter:'');
- $('status').textContent=(state.hub?'Cathedral sanctuary':'Floor '+state.floor+' · '+state.theme)+' | Wave '+state.wave+' | '+state.status+' | '+state.enemies.length+' remaining | '+(state.others.length+1)+' adventurers';
- $('meters').innerHTML=[['HP',p.hp,p.maxhp,''],['Mana',p.mana,p.maxmana,'mana'],['Stamina',p.stamina,100,'stamina']].map(([n,v,m,cls])=>n+' '+Math.floor(v)+' / '+m+'<div class="meter '+cls+'"><i style="width:'+Math.max(0,Math.min(100,v/m*100))+'%"></i></div>').join('');
+ $('status').textContent=state.hub?'Cathedral sanctuary':'Floor '+state.floor+' · '+state.theme;
+ $('mapLegend').textContent=state.hub?'Blue: stations · Gold: next gate':'Explored map · Red: visible foes';
+ for(const button of document.querySelectorAll('[data-spell-slot]')){
+   const slot=button.dataset.spellSlot,spell=p.grimoire[slot];
+   button.disabled=!spell;button.textContent=slot+' · '+(spell?(spell.name||spell.runes.join('+')):'Empty');
+   button.setAttribute('aria-pressed',String(!!spell&&spell.runes.join(',')===p.runes.join(',')&&spell.form===p.spell_form&&spell.modifier===p.spell_modifier&&JSON.stringify(spell.links||[])===JSON.stringify(p.spell_links||[])));
+ }
+ $('usePotion').textContent='H · Heal × '+p.potions;$('usePotion').disabled=!p.potions;
+ $('useGreaterPotion').textContent='J · Greater × '+p.greater_potions;$('useGreaterPotion').disabled=!p.greater_potions;
+ $('activeWeapon').textContent=p.weapon.material+' '+p.weapon.kind;
+ $('backupWeapon').textContent=p.backup_weapon.material+' '+p.backup_weapon.kind;
+ paintWorkshopIcon('activeIcon',weaponIcon(p.weapon.kind));paintWorkshopIcon('backupIcon',weaponIcon(p.backup_weapon.kind));
+ $('meters').innerHTML=[['HP',p.hp,p.maxhp,''],['Mana',p.mana,p.maxmana,'mana'],['Stamina',p.stamina,100,'stamina']].map(([n,v,m,cls])=>'<div class="resource-meter"><div class="resource-label"><span>'+n+'</span><span>'+Math.floor(v)+' / '+m+'</span></div><div class="meter '+cls+'"><i style="width:'+Math.max(0,Math.min(100,v/m*100))+'%"></i></div></div>').join('');
  $('notice').textContent=p.notice;
- $('playStatus').textContent=(state.hub?'Cathedral':'Floor '+state.floor)+' · Wave '+state.wave+' · '+state.enemies.length+' remaining · '+p.notice;
- $('playFeedback').textContent=(p.sprinting?'Sprinting · ':p.warding?'Ward · ':'')+(p.attack_feedback||'')+' · '+powers[p.cls]+(cooldown(p.power_at)?' '+cooldown(p.power_at)+'s':' ready');
+ $('playStatus').textContent=state.hub?(p.notice||'Explore the cathedral'):'Wave '+state.wave+' · '+state.enemies.length+' remaining · '+state.status+(p.notice?' · '+p.notice:'');
+ $('playFeedback').textContent=(p.sprinting?'Sprinting · ':p.warding?'Ward · ':'')+(p.attack_feedback||'');
  if(!$('quickMenu').hidden)renderQuick();
- renderStation();renderEquipmentRequests();$('departShortcut').hidden=!state.safe;$('returnShortcut').hidden=!state.safe||state.hub;
- $('character').textContent=p.name+' · '+p.ancestry+' · Gen '+p.generation+' · '+p.talent+' · '+p.cls+(p.secondary?' / '+p.secondary:'')+' Lv '+p.level+' · XP '+p.xp+' | Gold '+p.gold+' | Bank '+state.bank+' | Materials '+p.materials+' | '+p.profession+' '+p.skill+' | '+itemName(p.weapon)+' ('+p.active_weapon_slot+') | Other weapon '+itemName(p.backup_weapon)+' | Armor '+p.armor.material+' | Durability '+p.weapon.durability+' | '+p.runes.join(' + ')+' '+p.spell_form+' / '+p.spell_modifier+' | '+p.stance+' '+p.technique+(p.relic?' | Relic '+(p.relic.awakened?'awakened':'dormant'):'')+(p.ready?' | Ready':'');
+ renderStation();renderEquipmentRequests();renderWorkspace();$('departShortcut').hidden=!state.safe;$('returnShortcut').hidden=!state.safe||state.hub;
+ $('characterName').textContent=p.name+' · Level '+p.level;
+ $('character').textContent=p.ancestry+' · '+p.cls+(p.secondary?' / '+p.secondary:'')+' · Generation '+p.generation+' · XP '+p.xp+' · '+p.profession+' '+p.skill+' · Gold '+p.gold+' · Bank '+state.bank+' · Materials '+p.materials;
+ $('inventoryCapacity').textContent=p.items.length+' / '+state.capacity+' slots';
  $('relicStatus').textContent=p.relic?itemName(p.relic.item)+' · '+(p.relic.equipped?'Equipped':p.relic.awakened?'Awakened':'Dormant')+' · Worthiness '+p.worthiness+'/5 (level 3 required)':'No ancestral relic yet';
- let key=JSON.stringify([p.lineage,p.items,state.market,state.archive,state.orders,selected,state.capacity,p.profession,p.favorites,state.safe,p.weapon.id,p.backup_weapon.id,p.equipment_escrow]);if(key===uiKey)return;uiKey=key;
+ let key=JSON.stringify([p.lineage,p.items,state.market,state.archive,state.orders,selected,state.capacity,p.profession,p.favorites,state.safe,p.weapon,p.backup_weapon,p.armor,p.equipment_escrow]);if(key===uiKey)return;uiKey=key;
  $('lineage').replaceChildren();for(const ancestor of [...p.lineage].reverse())row($('lineage'),'Gen '+ancestor.generation+' · '+ancestor.name+' · '+ancestor.ancestry+' · Lv '+ancestor.level+' · Wave '+ancestor.wave,()=>{});
- $('inventory').replaceChildren();if(!p.items.length)$('inventory').textContent='Empty';else $('inventory').append(document.createTextNode(p.items.length+' / '+state.capacity+' slots'));
+ $('inventory').replaceChildren();if(!p.items.length)$('inventory').textContent='Empty';
  for(const i of p.items){let el=row($('inventory'),(p.favorites.includes(i.id)?'★ ':'')+itemName(i)+(p.equipment_escrow?.target===i.id?' · Reserved':''),()=>{selected=i.id;updateUI()});let icon=document.createElement('canvas');icon.width=30;icon.height=34;icon.className='itemIcon';el.prepend(icon);let g=icon.getContext('2d');g.imageSmoothingEnabled=false;AetherRenderer.loaded.then(()=>AetherRenderer.drawAsset(g,i.kind==='Armor'?'Helm':weaponIcon(i.kind),0,0,30,34));if(i.id===selected)el.classList.add('selected')}
- const picked=p.items.find(i=>i.id===selected);$('assignBackup').disabled=!state.safe||!picked||picked.kind==='Armor';$('favoriteSelected').disabled=!picked||picked.kind==='Armor';$('favoriteSelected').textContent=p.favorites.includes(selected)?'★ Remove favorite':'☆ Favorite selected';
+ const cards=$('equipmentCards');cards.replaceChildren();
+ for(const [gear,label] of [[p.weapon,'Active weapon'],[p.backup_weapon,'Backup weapon'],[p.armor,'Armor']]){
+   const card=document.createElement('div');card.className='loadout-card';
+   const icon=document.createElement('canvas');icon.width=50;icon.height=58;
+   const info=document.createElement('div'),heading=document.createElement('small'),name=document.createElement('strong'),detail=document.createElement('span');
+   heading.textContent=label;name.textContent=gear.material+' '+gear.kind;detail.textContent='EP '+gear.ep+' · Durability '+gear.durability+' · '+(gear.enchant||'None');
+   info.append(heading,name,detail);card.append(icon,info);cards.append(card);
+   AetherRenderer.loaded.then(()=>AetherRenderer.drawAsset(icon.getContext('2d'),gear.kind==='Armor'?'Helm':weaponIcon(gear.kind),0,0,50,58));
+ }
+ const picked=p.items.find(i=>i.id===selected);
+ $('selectedName').textContent=picked?picked.material+' '+picked.kind:'Select equipment';
+ $('selectedDescription').textContent=picked?'Evolution points: '+picked.ep+'\nDurability: '+picked.durability+'\nEnchantment: '+(picked.enchant||'None')+'\nTemper: '+(picked.temper||'Balanced')+(picked.affinity?'\nAffinity: '+picked.affinity:'')+(p.equipment_escrow?.target===picked.id?'\nReserved for specialist work':''):'Choose a backpack item to inspect its properties.';
+ $('equipSelected').disabled=!state.safe||!picked;
+ for(const button of document.querySelectorAll('[data-station-action]'))button.disabled=!picked||p.equipment_escrow?.target===picked.id;
+ if(picked)paintWorkshopIcon('selectedIcon',picked.kind==='Armor'?'Helm':weaponIcon(picked.kind));
+ else{const icon=$('selectedIcon');delete icon.dataset.asset;icon.getContext('2d').clearRect(0,0,icon.width,icon.height)}
+$('assignBackup').disabled=!state.safe||!picked||picked.kind==='Armor';$('favoriteSelected').disabled=!picked||picked.kind==='Armor';$('favoriteSelected').textContent=p.favorites.includes(selected)?'★ Remove favorite':'☆ Favorite selected';
  $('orders').replaceChildren();for(const order of state.orders){let mine=order.requester===p.public_id;row($('orders'),order.name+' · '+order.recipe+' ('+({weapon:'active weapon',backup_weapon:'other weapon',armor:'armor'}[order.slot]||order.slot)+')',()=>queue(mine?'cancel_order':'fulfill_order',{id:order.id}),mine?'Cancel':'Fulfill')}
  $('market').replaceChildren();for(const m of state.market)row($('market'),itemName(m.item)+' · '+m.price+' gold',()=>queue('buy',{item:m.id}),'Buy');
  $('archive').replaceChildren();for(const rec of state.archive){let d=rec.data;row($('archive'),rec.kind+' · '+d.name+' · '+(d.item?itemName(d.item):d.runes?d.runes.join(' + '):'wave '+d.wave),()=>queue('recover',{id:rec.id}),rec.kind==='Echo'&&!d.recovered?'Recover':null)}
@@ -481,7 +529,7 @@ function draw(now=performance.now()){
  pollController(now);
  if(!state||now-rendered<33)return;
  rendered=now;
- AetherRenderer.draw(ctx,state,a,now-flash,flashType,inputMode);
+ AetherRenderer.draw(ctx,state,a,now-flash,flashType,inputMode,true);
 }
 
 /* Quick-access menu. The network keeps running while a private overlay is open. */
@@ -503,6 +551,7 @@ const controls=[
 ];
 function openQuick(tab){
  if(!state)return;
+ if($('game').classList.contains('show-panels'))closePanels();
  clearInput();pending=pending.filter(entry=>!['attack','spell','power','secondary_power','dodge'].includes(entry.action));
  document.exitPointerLock?.();
  $('game').classList.remove('show-panels');

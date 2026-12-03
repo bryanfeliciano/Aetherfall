@@ -260,7 +260,36 @@ class ExplorationTests(unittest.TestCase):
         s.db.execute('UPDATE expeditions SET data=? WHERE code=?',(s.json.dumps(payload),'OLDGEN'));s.db.commit()
         old=s.new_room('OLDGEN')
         self.assertEqual(old['map'],r['map']);self.assertEqual(old['generator_version'],1)
-        s.advance_floor(old);self.assertEqual(old['generator_version'],3)
+        s.advance_floor(old);self.assertEqual(old['generator_version'],5)
+    def test_organic_dungeon_seed_variation_and_connectivity(self):
+        for version in (5,6):
+            for theme in s.THEMES:
+                layouts=set()
+                for seed in range(25):
+                    grid=s.dungeon(seed,version,theme)
+                    self.assertEqual((len(grid[0]),len(grid)),(39,29))
+                    self.assertEqual(grid,s.dungeon(seed,version,theme))
+                    self.assertTrue(all(c=='#' for c in grid[0]+grid[-1]))
+                    self.assertTrue(all(row[0]==row[-1]=='#' for row in grid))
+                    self.assertEqual(len(s.distance_map({'map':grid},2.5,2.5)),sum(row.count('.') for row in grid))
+                    self.assertTrue(all(grid[y][x]=='.' for y in range(1,6) for x in range(1,7)))
+                    if version==6:self.assertTrue(all(grid[y][x]=='.' for y in range(19,26) for x in range(28,35)))
+                    layouts.add(tuple(grid))
+                self.assertEqual(len(layouts),25)
+
+    def test_organic_boss_spawns(self):
+        for floor,kind in ((3,'Manticore'),(5,'Hydra'),(7,'Lich'),(9,'Dragon')):
+            for seed in range(5):
+                r=s.new_room();p=s.new_player({},'organic-boss')
+                r.update(floor=floor,wave=floor-1,cleared=floor-2,theme=s.theme_for_floor(floor),generator_version=6)
+                r['map']=s.dungeon(seed,6,r['theme']);r['players']={'organic-boss':p}
+                s.spawn(r)
+                boss=next(e for e in r['enemies'] if e.get('boss'))
+                self.assertEqual(boss['kind'],kind)
+                self.assertTrue(all(s.walk(r,boss['x']+dx,boss['y']+dy) for dx in range(-3,4) for dy in range(-3,4)))
+                if kind=='Hydra':self.assertEqual(sum(e['kind']=='Hydra Head' for e in r['enemies']),5)
+                if kind=='Lich':self.assertEqual(sum(e['kind']=='Phylactery' for e in r['enemies']),1)
+
     def test_chests_after_wave_and_sanctuary_return(self):
         r=s.new_room();p=s.new_player({},'exploration');r['players']={'exploration':p}
         r.update(wave=2,cleared=2,safe=True,hub=False,chests=[dict(id=0,x=3.4,y=2.5,state='closed',mimic=True)])

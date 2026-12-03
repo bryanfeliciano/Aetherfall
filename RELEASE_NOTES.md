@@ -1,6 +1,8 @@
-# Aetherfall Alpha 0.9 development preview
+# Aetherfall Alpha 0.10 development preview
 
-New in this preview: Gothic start menu and physical station styling, equipment requests directed to friends at their forge or enchanting station, guaranteed owner-held equipment with escrowed ingredients, refunds for rejected or expired requests, and full restoration when a dungeon is cleared. See the README for the cooperative workshop steps.
+Alpha 0.10 replaces the cramped gameplay sidebar with a full-width HUD and large tabbed workspace, and adds irregular seeded 39 × 29 dungeon layouts. Existing saved expeditions retain their old layout until the next floor.
+
+Alpha 0.9: Gothic start menu and physical station styling, equipment requests directed to friends at their forge or enchanting station, guaranteed owner-held equipment with escrowed ingredients, refunds for rejected or expired requests, and full restoration when a dungeon is cleared. See the README for the cooperative workshop steps.
 
 The cathedral now has twelve physical service stations. Face a nearby named prop and press G / D-pad up. Menus open only for that station, and the server validates proximity and service permissions for every action. Blue minimap markers identify stations; close with Escape / B. The ancestral altar is accessible to defeated characters. Personal quick inventory and saved combat loadouts remain accessible.
 

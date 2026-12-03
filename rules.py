@@ -66,6 +66,8 @@ def dungeon(seed,version=2,theme=None):
     """Connected room-and-corridor map; version one preserves older saves."""
     if version==1:
         return legacy_dungeon(seed)
+    if version in (5,6):
+        return organic_dungeon(seed,theme,mythic=version==6)
     if version in (3,4):
         return themed_dungeon(seed,theme,mythic=version==4)
     if version!=2:
@@ -175,6 +177,85 @@ def themed_dungeon(seed,theme,mythic=False):
     for _ in range(15):
         x,y=rng.randrange(1,width-1),rng.randrange(1,height-1)
         if grid[y][x]=='#' and sum(grid[y+dy][x+dx]=='.' for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))==1:carve(x,y)
+    return [''.join(row) for row in grid]
+
+def organic_dungeon(seed,theme,mythic=False):
+    """Seeded irregular chambers, branching passages and alternate routes."""
+    rng=random.Random(seed)
+    width,height=39,29
+    grid=[['#']*width for _ in range(height)]
+    rooms=[]
+    # Chamber footprints include margins so individual rooms retain their identity.
+    def add_room(x,y,w,h,shape):
+        if any(x<rx+rw+2 and x+w+2>rx and y<ry+rh+2 and y+h+2>ry
+               for rx,ry,rw,rh,_ in rooms):
+            return False
+        rooms.append((x,y,w,h,shape))
+        for yy in range(h):
+            for xx in range(w):
+                cut=min(2,(min(w,h)-1)//3)
+                corner=(xx<cut or xx>=w-cut) and (yy<cut or yy>=h-cut)
+                if shape=='cross' and corner:continue
+                if shape=='octagon' and ((xx in (0,w-1)) and (yy in (0,h-1))):continue
+                if shape=='ell' and xx>=w//2 and yy<h//3:continue
+                grid[y+yy][x+xx]='.'
+        return True
+    add_room(1,1,6,5,'rectangle')
+    if mythic:add_room(26,17,11,10,'octagon')
+    shapes={
+        'Crypt of Embers':('rectangle','ell','octagon'),
+        'Glacial Catacombs':('ell','rectangle','rectangle'),
+        'Scholastic Undercroft':('cross','rectangle','octagon'),
+        'Serpent Cistern':('ell','cross','octagon'),
+        'Veiled Archive':('cross','octagon','ell'),
+        'Silver Ossuary':('rectangle','ell','cross'),
+        'Obsidian Halls':('octagon','cross','rectangle'),
+    }.get(theme,('rectangle','cross','octagon','ell'))
+    # Large halls and compact side cells occupy different positions every seed.
+    for attempt in range(250):
+        if len(rooms)>=10:break
+        if attempt<55:
+            w,h=rng.randint(7,11),rng.randint(6,9)
+        else:
+            w,h=rng.randint(4,8),rng.randint(4,7)
+        add_room(rng.randint(1,width-w-1),rng.randint(1,height-h-1),w,h,rng.choice(shapes))
+    centers=[(x+w//2,y+h//2) for x,y,w,h,_ in rooms]
+    # Minimum spanning tree ensures every chamber is reachable.
+    edges=sorted((abs(ax-bx)+abs(ay-by)+rng.random()*4,a,b)
+                 for a,(ax,ay) in enumerate(centers)
+                 for b,(bx,by) in enumerate(centers) if a<b)
+    groups=list(range(len(rooms)));chosen=[];alternate=[]
+    for _,a,b in edges:
+        if groups[a]!=groups[b]:
+            old,new=groups[b],groups[a]
+            groups=[new if group==old else group for group in groups]
+            chosen.append((a,b))
+        else:alternate.append((a,b))
+    # A few nearby connections create loops without turning every route into a shortcut.
+    extras=alternate[:min(3,len(alternate))]
+    wide=theme in ('Scholastic Undercroft','Serpent Cistern','Veiled Archive')
+    def carve(x,y):
+        if 0<x<width-1 and 0<y<height-1:grid[y][x]='.'
+    for a,b in chosen+extras:
+        x,y=centers[a];tx,ty=centers[b]
+        # Staggered three-leg passages and mixed corridor widths.
+        if rng.random()<.5:
+            mid=rng.randint(min(x,tx),max(x,tx))
+            points=((x,y),(mid,y),(mid,ty),(tx,ty))
+        else:
+            mid=rng.randint(min(y,ty),max(y,ty))
+            points=((x,y),(x,mid),(tx,mid),(tx,ty))
+        breadth=2 if wide and rng.random()<.7 else 1
+        for (ax,ay),(bx,by) in zip(points,points[1:]):
+            for yy in range(min(ay,by),max(ay,by)+1):
+                for xx in range(min(ax,bx),max(ax,bx)+1):
+                    carve(xx,yy)
+                    if breadth==2:carve(xx+(ax==bx),yy+(ay==by and ax!=bx))
+    # Dead-end niches and short side passages give treasure places to hide.
+    candidates=[(x,y) for y in range(2,height-2) for x in range(2,width-2)
+                if grid[y][x]=='#' and sum(grid[y+dy][x+dx]=='.' for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))==1]
+    rng.shuffle(candidates)
+    for x,y in candidates[:min(18,len(candidates))]:carve(x,y)
     return [''.join(row) for row in grid]
 
 def item(cls, material='Iron', kind=None):

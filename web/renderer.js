@@ -218,7 +218,7 @@
      g.drawImage(sprite.img,sprite.x+u,sprite.y+(start-top)/height*sprite.h,sw,(end-start)/height*sprite.h,x,start,2,end-start);
    }
  }
- function draw(g,state,a,elapsed,flashType,inputMode="keyboard"){
+ function draw(g,state,a,elapsed,flashType,inputMode="keyboard",externalHud=false){
    const W=g.canvas.width,H=g.canvas.height,p=state.me,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,scale=(W/2)/Math.tan(.525),z=new Float32Array(W);
    const region=regionFor(state);g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,region,W,H);
    const tex=images.textures,wallTile=region.wall;
@@ -357,7 +357,7 @@
    }
    if(!cast&&p.ward_until>p.seen){g.strokeStyle='rgba(216,189,100,.35)';g.lineWidth=3;g.strokeRect(4,4,W-8,H-8)}
    g.fillStyle='#e8d8b0';g.fillRect(W/2-5,H/2,10,1);g.fillRect(W/2,H/2-5,1,11);
-   hud(g,state,inputMode);
+   if(!externalHud)hud(g,state,inputMode);
    const boss=state.enemies.find(e=>e.boss);
    if(boss){
      const heads=state.enemies.filter(e=>e.kind==='Hydra Head').length;

@@ -1,4 +1,4 @@
-# Alpha 0.9 development preview verification
+# Alpha 0.10 development preview verification
 
 - 45 Python gameplay and HTTP integration test methods pass, including linked compilation and validation, named spell persistence, conditional move selection and profile switching, augmentation purchase, tonic brewing and consumption, temper/repair, enchanting, backup components, visual part persistence and salvage ownership.
 - Node recognized all six glyph guide templates in both stroke directions; degenerate and locked inputs rejected.
@@ -23,3 +23,6 @@ Alpha 0.9: 53 Python tests pass (48 prior plus five workshop regressions). Direc
 Reproduce: python -m unittest -q test_game test_simulation test_workshop.
 
 Extracted Alpha 0.9 archive passed all 53 Python tests and the input/rune checks. ZIP integrity verified.
+
+
+Alpha 0.10: 55 Python test methods passed. New tests exercise 350 seeded layouts across ordinary and mythic regions, verify deterministic regeneration, sealed exterior, entrance, connectivity and the reserved arena, and test 20 spawned mythic encounters with clear seven-by-seven combat areas, Hydra heads and Lich phylactery. Additional 960 seeded layouts pass connectivity checks. The walkable tile count is 359–597 across that sample. Node controller, rune and JS syntax checks passed. Native Canvas2D render of a new layout averaged 10.05 ms/frame over five frames. Expanded optional Playwright smoke checks fullscreen workspace tabs, selected equipment, visible HUD and generator version. It could not launch because the Chromium executable was missing. Real browser visual/input testing remains pending.
