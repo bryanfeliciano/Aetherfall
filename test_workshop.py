@@ -86,6 +86,11 @@ class Workshop(unittest.TestCase):
         s.expire_equipment_orders(self.room,time.monotonic())
         self.assertEqual(self.owner['resources'],initial)
         order=self.request()
+        self.smith['seen']=time.monotonic()-26
+        s.expire_equipment_orders(self.room,time.monotonic())
+        self.assertEqual(self.owner['resources'],initial)
+        self.smith['seen']=time.monotonic()
+        order=self.request()
         s.refund_orders(self.room,self.smith)
         self.assertEqual(self.owner['resources'],initial)
         order=self.request()

@@ -21,3 +21,5 @@ Extracted 0.8.3 archive passed all 47 tests and the controller/glyph checks. A r
 Alpha 0.9: 53 Python tests pass (48 prior plus five workshop regressions). Direct tests cover owner-held target identity, destructive action rejection, specialist-only authority, station proximity/state, exact operation, profession XP, ingredient cost, cancellation/decline, timeout, departure, restart refund, insufficient ingredients and dungeon departure. An actual threaded HTTP test submits a request, rejects a stranger and races two acceptance calls; exactly one returns 200, the other returns 400, with a single upgrade and experience award. Node input, rune and JS syntax tests pass; 45 native cathedral arch crossing/turning render combinations pass (5.66 ms/frame development average). HTML IDs checked for duplicates. Chromium smoke failed at launcher startup because /usr/lib/chromium/chromium was missing, so the new menu/crafting layout and physical Xbox inputs require real browser verification.
 
 Reproduce: python -m unittest -q test_game test_simulation test_workshop.
+
+Extracted Alpha 0.9 archive passed all 53 Python tests and the input/rune checks. ZIP integrity verified.
