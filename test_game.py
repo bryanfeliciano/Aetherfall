@@ -28,8 +28,9 @@ class Game(unittest.TestCase):
                 return json.load(urllib.request.urlopen(req))
             proc=start()
             try:
-                a=call('join',cls='Warrior')['token'];b=call('join',cls='Wizard')['token']
+                a=call('join',cls='Warrior')['token'];b=call('join',cls='Wizard',ancestry='Paloma')['token']
                 self.assertEqual(len(call('state',a)['others']),1)
+                self.assertEqual(call('state',a)['others'][0]['ancestry'],'Paloma')
                 self.assertEqual(call('deposit',a)['bank'],8)
                 self.assertEqual(call('withdraw',a)['bank'],3)
                 self.assertEqual(call('spellbook',a,runes=['Storm','Frost'],form='Nova',modifier='Focus',slot='1')['me']['runes'],['Storm','Frost'])
@@ -57,6 +58,7 @@ class Game(unittest.TestCase):
                 self.assertFalse(resumed['safe']);self.assertEqual(resumed['wave'],original['wave']);self.assertEqual(resumed['seed'],original['seed'])
                 self.assertEqual(call('join',b)['token'],b)
                 self.assertEqual(len(call('state',a)['others']),1)
+                self.assertEqual(call('state',a)['others'][0]['ancestry'],'Paloma')
                 self.assertEqual(call('state',a)['bank'],3)
                 self.assertEqual(call('state',a)['me']['runes'],['Storm','Frost'])
                 self.assertEqual(call('state',a)['me']['spell_form'],'Nova')

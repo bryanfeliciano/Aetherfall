@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id), c=$('view'),ctx=c.getContext('2d');let token=localStorage.aetherToken||'',state=null,a=0,busy=false,keys={},pending=[],mouseHeld=false,errorUntil=0;const W=c.width,H=c.height,FOV=1.05;
 async function api(action,extra={}){let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,room:$('room').value,...extra})});let j=await res.json();if(j.error)throw Error(j.error);return j}
-$('enter').onclick=async()=>{try{let j=await api('join',{name:$('name').value,cls:$('cls').value});token=j.token;localStorage.aetherToken=token;$('join').style.display='none';$('game').style.display='block';state=await api('state');a=state.me.a;lastEvent=state.me.event;loadEditor();updateUI();minimap();draw();}catch(e){$('error').textContent=e.message}};
+$('enter').onclick=async()=>{try{let j=await api('join',{name:$('name').value,cls:$('cls').value,ancestry:$('ancestry').value});token=j.token;localStorage.aetherToken=token;$('join').style.display='none';$('game').style.display='block';state=await api('state');a=state.me.a;lastEvent=state.me.event;loadEditor();updateUI();minimap();draw();}catch(e){$('error').textContent=e.message}};
 window.addEventListener('keydown',e=>{
  if(e.target.matches('input,select,textarea')&&document.pointerLockElement!==c)return;
  keys[e.code]=true;
@@ -46,7 +46,7 @@ function queue(action,extra={}){
  }
  if(action==='attack'&&pending.some(x=>x.action==='attack'))return;if(pending.length<8)pending.push({action,extra})}
 function options(id,values){for(const value of values)$(id).add(new Option(value||'—',value))}
-options('cls',classes);options('multiclass',classes);
+options('cls',classes);options('multiclass',classes);options('ancestry',['Random','Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn','Paloma']);
 for(let i=1;i<=3;i++)options('rune'+i,[...(i===1?[]:['']),'Flame','Frost','Storm','Light']);
 const cosmetics={trim:['Bronze','Silver','Gold'],palette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],heraldry:['None','Sun','Raven','Cross','Star','Diamond'],guard:['Cross','Ring','Wing'],grip:['Leather','Cloth'],finish:['Matte','Polished'],style:['Plate','Cloth']};
 for(const [key,values] of Object.entries(cosmetics)){let el=document.createElement('select');el.id=key;el.title=key;$('cosmetics').append(el);options(key,values)}
@@ -62,8 +62,8 @@ $('palette').onchange=paintArmor;AetherRenderer.loaded.then(paintArmor);
 $('appearance').onclick=()=>queue('appearance',{slot:$('slot').value,...Object.fromEntries(Object.keys(cosmetics).map(k=>[k,$(k).value])),...($('customColors').checked?{cloth_color:$('clothColor').value,trim_color:$('trimColor').value,metal_color:$('metalColor').value}:{reset_colors:true})});
 $('interactButton').onclick=()=>queue('interact');
 $('fullscreen').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else $('viewport').requestFullscreen?.()};
-function paintClass(){let canvas=$('classPreview'),g=canvas.getContext('2d');g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,$('cls').value,0,0,canvas.width,canvas.height)}
-$('cls').onchange=paintClass;AetherRenderer.loaded.then(paintClass);
+function paintClass(){let canvas=$('classPreview'),g=canvas.getContext('2d');g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;AetherRenderer.drawAsset(g,$('ancestry').value==='Paloma'?'PalomaPlate:0':$('cls').value,0,0,canvas.width,canvas.height)}
+$('cls').onchange=paintClass;$('ancestry').onchange=paintClass;AetherRenderer.loaded.then(paintClass);
 
 $('listing').onclick=()=>queue('list',{item:selected,price:Number($('price').value)});
 const powers={Warrior:'Shield Bash',Berserker:'Blood Fury',Paladin:'Radiant Oath',Rogue:'Shadowstep',Ranger:'Piercing Arrow',Wizard:'Glacial Sigil',Sorcerer:'Wildfire',Warlock:'Life Siphon',Cleric:'Restoration',Necromancer:'Grave Touch',Summoner:'Astral Familiar',Druid:'Thornbind',Monk:'Iron Palm',Spellsword:'Arcane Edge'};

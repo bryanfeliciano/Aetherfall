@@ -90,9 +90,11 @@ def advance_floor(r):
 def new_player(q,t):
     cls=q.get('cls','Warrior')
     if cls not in CLASSES: raise ValueError('Unknown class')
+    ancestry=q.get('ancestry','Random')
+    if ancestry!='Random' and ancestry not in ANCESTRIES: raise ValueError('Unknown ancestry')
     p=dict(cls=cls,secondary='',level=1,xp=0,items=[],weapon=item(cls),armor=item(cls,kind='Armor'),pack=0,
            profession='Smithing',skill=0,runes=['Flame'],stance='Balanced',technique='Slash',
-           ancestry=rng.choice(ANCESTRIES),generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire={},lineage=[],talent='None',worthiness=0)
+           ancestry=rng.choice(ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},grimoire={},lineage=[],talent='None',worthiness=0)
     p.update(profile(t))
     for k,v in p['order_escrow'].items(): p['resources'][k]+=v
     p['order_escrow']={}
@@ -585,7 +587,7 @@ def combat_action(action,p,r,now):
 
 def snapshot(r,t,p):
     return dict(map=r['map'],seed=r['seed'],floor=r['floor'],theme=r['theme'],cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['safe'] else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
-                others=[{k:v[k] for k in ('x','y','a','name','hp','cls','weapon','armor','ready')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
+                others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),orders=r['orders'] if r['safe'] else [],recipes=RECIPES if r['safe'] else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if r['safe'] else [],
                 archive=[dict(id=i,kind=kind,data=json.loads(data)) for i,kind,data in db.execute('SELECT id,kind,data FROM archive ORDER BY id DESC LIMIT 30')] if r['safe'] else [])

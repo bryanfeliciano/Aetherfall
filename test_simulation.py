@@ -212,4 +212,11 @@ class ChestAndEquipment(unittest.TestCase):
         self.assertNotIn('cloth_color',p['armor'])
         r['safe']=False;s.combat_action('attack',p,r,time.monotonic())
         self.assertEqual(p['strike']['range'],2.5);self.assertEqual(p['stamina'],72)
+class AncestryTests(unittest.TestCase):
+    def test_paloma_selection_and_persistence(self):
+        p=s.new_player({'ancestry':'Paloma','cls':'Warrior'},'pigeon')
+        self.assertEqual(p['ancestry'],'Paloma')
+        s.persist('pigeon',p)
+        self.assertEqual(s.new_player({'ancestry':'Human'},'pigeon')['ancestry'],'Paloma')
+        with self.assertRaises(ValueError):s.new_player({'ancestry':'Duck'},'invalid')
 if __name__=='__main__':unittest.main()

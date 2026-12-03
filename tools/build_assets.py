@@ -57,6 +57,11 @@ for path,subjects in [(K1/'character_directions.png',['ally','adventurer']),
                      (K2/'archer_sentinel_directions.png',['Archer','Sentinel']),
                      (K2/'warden_echo_directions.png',['Warden','Echo'])]:
     for i,img in enumerate(cells(path,8,2)):actors.append((subjects[i//8]+':'+str(i%8),img))
+paloma=ROOT/'art_sources'/'paloma'
+for i,img in enumerate(cells(paloma/'directions.png',8,2)):
+    # Remove the source sheet ground guide line before chroma isolation.
+    img=img.crop((0,0,img.width,img.height-17))
+    actors.append((('PalomaPlate' if i<8 else 'PalomaCloth')+':'+str(i%8),img))
 atlas('actors',actors,(80,112))
 atlas('mimics',[(f'Mimic:{i}',img) for i,img in enumerate(cells(K2/'mimic_states.png',4,2))],(128,96),4)
 props=['Chest','OpenChest','Barrels','Crate','Anvil','Forge','AlchemyBench','RuneLectern','Torch','Brazier','Altar','MerchantTable']
@@ -71,7 +76,9 @@ atlas('armor_styles',[(f'armor:{i}',img) for i,img in enumerate(cells(K1/'armor_
 icons=['Flame','Frost','Storm','Light','Void','Radiance','SwordIcon','Shield','Helmet','Pack','Scroll','Potion','ore','coal','silver','obsidian','essence','herb','hide','fiber','Gold','Grimoire','Bag','GreaterPotion']
 atlas('icons',[(f'icon:{key}',img) for key,img in zip(icons,cells(K1/'inventory_rune_icons.png',6,4))],(48,48),6)
 ancestries=['Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn']
-atlas('portraits',[(f'{ancestries[i%7]}:{i//7}',img) for i,img in enumerate(cells(K1/'ancestry_portraits.png',7,2))],(88,100),7)
+portraits=[(f'{ancestries[i%7]}:{i//7}',img) for i,img in enumerate(cells(K1/'ancestry_portraits.png',7,2))]
+portraits.extend((f'Paloma:{i}',img) for i,img in enumerate(cells(paloma/'portraits.png',2,1)))
+atlas('portraits',portraits,(88,100),7)
 atlas('gear',[(key,img) for key,img in zip(['Helm','Sallet','Breastplate','Pauldrons','Gauntlets','Greaves','Shield','Cape','Belt','Tabard','Backpack','Trim'],cells(K1/'modular_equipment.png',6,2))],(80,88),6)
 texture=Image.new('RGB',(256,128))
 for i,img in enumerate(cells(K1/'dungeon_materials.png',4,2)):

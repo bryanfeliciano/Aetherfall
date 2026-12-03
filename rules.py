@@ -12,7 +12,7 @@ CLASSES = {
 RUNES={'Flame':(24,15),'Frost':(19,12),'Storm':(28,20),'Light':(16,10)}
 MATERIALS={'Iron':(0,30),'Steel':(6,50),'Silver':(3,42),'Obsidian':(10,35)}
 PROFESSIONS=['Smithing','Enchanting','Alchemy','Runecrafting','Tailoring']
-ANCESTRIES=['Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn']
+ANCESTRIES=['Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn','Paloma']
 
 def dungeon(seed):
     rng=random.Random(seed)

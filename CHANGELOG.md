@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 alpha
+- Added Paloma, the pigeon-headed humanoid ancestry, with two portraits and sixteen plate/cloth directional sprite cells.
+- Character creation now offers a choice of all eight ancestries or Random.
+- Ancestry persists through reconnects and is shared in multiplayer snapshots; Paloma uses its dedicated in-world sprite.
+- Seventeen automated test methods; verified Paloma in a rendered Canvas2D test fixture.
+
 ## 0.6 alpha
 - Replaced placeholder dungeon blocks and enemies with optimized art-kit textures, perspective floor/ceiling rendering and eight-direction pixel sprites.
 - First-person sword pose animation, rune-casting poses, inventory icons, class and armor previews, ancestry portraits, in-world sanctuary props and HUD.

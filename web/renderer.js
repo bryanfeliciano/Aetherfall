@@ -25,7 +25,7 @@
    for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++){
      let i=(y*a.w+x)*4;if(!d[i+3])continue;
      let lum=(d[i]+d[i+1]+d[i+2])/3,neutral=Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])<38;
-     if(!neutral)continue;
+     if(!neutral||(id.startsWith('Paloma')&&y<a.h*.22))continue;
      const center=Math.abs(x-a.w/2)<a.w*.17;
      let channel=(center&&y>a.h*.47&&y<a.h*.77)?cloth:metal;
      if(center&&y>a.h*.46&&y<a.h*.5)channel=trim;
@@ -132,7 +132,9 @@
      else if(e.kind==='Mimic')sprite=asset('Mimic:'+(e.reveal_until>p.seen?3:e.windup?5:4));
      else{
        const toward=Math.atan2(p.y-e.y,p.x-e.x),dir=((Math.round(angle(e.a-toward)/(Math.PI/4))%8)+8)%8;
-       sprite=e.kind==='ally'?ally((e.armor.style==='Cloth'?'adventurer':'ally')+':'+dir,e.armor):asset(e.kind+':'+dir);
+       const isPaloma=e.ancestry?.split(' / ')[0]==='Paloma';
+       const base=isPaloma?(e.armor?.style==='Cloth'?'PalomaCloth':'PalomaPlate'):(e.armor?.style==='Cloth'?'adventurer':'ally');
+       sprite=e.kind==='ally'?ally(base+':'+dir,e.armor):asset(e.kind+':'+dir);
      }
      if(!sprite)continue;
      const h=Math.min(H*2,scale*e.size/e.depth),w=h*sprite.w/sprite.h,center=W/2+e.lateral/e.depth*scale;
