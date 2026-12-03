@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4 alpha
+- Buffered attacks during recovery, held Space and mouse strikes, independent Strike/Cast buttons, practice swings and authoritative attack feedback. Errors remain visible briefly instead of vanishing on the next poll.
+- Named ingredients with wave-dependent loot and generic-material fallback, armor/weapon crafting targets, individual profession levels.
+- Cooperative specialist work orders with reserved materials, cancellation, completion checks and restart refunds.
+- Greater potions, Frost Ward, discoverable Void/Radiance rune aspects and three persistent grimoire slots.
+- Twelve automated test methods, including normal attack after Shield Bash and order escrow tests.
+
 ## 0.3 alpha
 - Fourteen class powers and secondary-class skill access, with resource costs and cooldowns.
 - Weapon-specific attack damage, reach, windup, recovery and first-person silhouettes.

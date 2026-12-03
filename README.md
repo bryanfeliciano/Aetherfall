@@ -1,4 +1,4 @@
-# Aetherfall — browser alpha 0.3
+# Aetherfall — browser alpha 0.4
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -12,7 +12,7 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 6. Choose a name, private room code and class. Enter the dungeon, click Ready / depart and explore the crypt.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
-## Upgrade from Alpha 0.2
+## Upgrade from Alpha 0.2 / 0.3
 
 Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields.
 
@@ -25,9 +25,9 @@ Stop the old server with Ctrl+C. Back up your current folder and save.db. Extrac
 
 ## Controls and systems
 
-WASD moves. Left and right arrows turn, or click the view for pointer lock. Left click while locked or Space strikes, F casts the inscribed rune combination, Q uses your class power, E uses your second class power, R evades backward, T cycles stances, H consumes a crafted healing potion, and Shift guards. Time guard onset just before an enemy attack to parry. Escape releases the mouse. Use the minimap to locate enemies. Every third wave features a Warden that adapts to repeatedly used techniques/spells and attacks faster below half health. Archers appear from wave two, shielded Sentinels from wave four. Nearby party members receive shared progression and materials on enemy defeat.
+WASD moves. Left and right arrows turn, or click the view for pointer lock. Hold left mouse or Space to strike (or use the Strike button), F casts the inscribed rune combination, 1–3 equip saved grimoire slots, Q uses your class power, E uses your second class power, R evades backward, T cycles stances, H consumes a crafted healing potion, J consumes a greater potion, and Shift guards. Time guard onset just before an enemy attack to parry. Escape releases the mouse. Use the minimap to locate enemies. Every third wave features a Warden that adapts to repeatedly used techniques/spells and attacks faster below half health. Archers appear from wave two, shielded Sentinels from wave four. Nearby party members receive shared progression and materials on enemy defeat.
 
-Between waves, use the sanctuary buttons and expandable panels. Restore health, bank carried gold, withdraw in sets of five, select inventory items to equip/sell/list/archive. Kills grant class-specific weapons or armor, XP, materials, gold and weapon EP. Materials improve metallurgy, enchantment, storage and restoration. Potion crafting stocks consumable healing potions. Successful strikes improve mastery of the chosen technique or spell signature. Select profession for a matching crafting discount. At level three choose a second class. Combine up to three elemental runes with Bolt, Cone or Nova and an optional Focus or Lingering modifier, choose a stance/technique and customize equipment appearance. Buy escrowed gear with banked gold in the Aether Exchange. Publish learned spell configurations to the community Library. Death loses carried gold and inventory, records an echo, and generates a descendant; the initial relic is reserved and may awaken through experience. Restore after death for free.
+Between waves, use the sanctuary buttons and expandable panels. Restore health, bank carried gold, withdraw in sets of five, select inventory items to equip/sell/list/archive. Kills grant class-specific weapons or armor, XP, materials, gold and weapon EP. Materials improve metallurgy, enchantment, storage and restoration. Potion crafting stocks consumable healing potions; Greater Potion restores 85 HP. Crafting uses named ingredients, with generic materials as the solo fallback. Choose a weapon or armor as the crafting target. Profession levels are tracked separately. Post one specialist order by reserving ingredients; another member of the party with the matching profession can fulfill it for a gold/experience reward. Orders are cancelled and ingredients restored on leaving, dying or restarting. Rune Research unlocks Void and Radiance. Inscribe up to three spell slots and equip them during an expedition using 1–3. Successful strikes improve mastery of the chosen technique or spell signature. Select profession for a matching crafting discount. At level three choose a second class. Combine up to three elemental runes with Bolt, Cone or Nova and an optional Focus or Lingering modifier, choose a stance/technique and customize equipment appearance. Buy escrowed gear with banked gold in the Aether Exchange. Publish learned spell configurations to the community Library. Death loses carried gold and inventory, records an echo, and generates a descendant; the initial relic is reserved and may awaken through experience. Restore after death for free.
 
 ## Troubleshooting
 
@@ -38,6 +38,7 @@ Between waves, use the sanctuary buttons and expandable panels. Restore health, 
 - Bank appears empty: use the same browser profile and URL origin. Local storage contains the account token. Keep that data private and do not clear it. There is no password recovery.
 - Server shutdown: stop with Ctrl+C before copying save.db. Back up the browser profile and database. Delete the database only if intentionally starting all characters from scratch.
 - Slow client: close other tabs and lower system display scaling or window size. The renderer is capped at approximately 30 FPS with a 640x360 internal canvas.
+- Basic attack: press or hold Space, left mouse or use Strike. Practice swings work in sanctuary. During combat the feedback displays windup, queued attack, damage, resource shortage or a miss. If you still cannot attack, report that feedback and whether the swing animates.
 - Browser error: open Developer Tools Console and report the exact message and server terminal output.
 
 ## Developer commands
