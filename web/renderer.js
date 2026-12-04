@@ -81,8 +81,13 @@
      else {g.fillRect(x-2,y-2,4,4);g.fillRect(x-4,y-1,8,2);g.fillRect(x-1,y-4,2,8)}
    }
    const parts=armor.visual_parts||{},dir=Number(id.split(':').at(-1));
+   if(['Crescent','Wolf','Tower','Flame'].includes(armor.heraldry)&&[0,1,7].includes(dir))
+     drawAsset(g,'Custom'+armor.heraldry,a.w*.40,a.h*.26,a.w*.20,a.h*.17);
+
    if(!id.startsWith('Paloma')){
      if(parts.cape==='Cape'&&[3,4,5].includes(dir))drawAsset(g,'Cape',a.w*.21,a.h*.29,a.w*.58,a.h*.57);
+     if(parts.shoulders==='Mantle')drawAsset(g,'CustomMantle',a.w*.20,a.h*.23,a.w*.60,a.h*.22);
+     if(parts.head==='Hood'&&[0,1,7].includes(dir))drawAsset(g,'CustomHood',a.w*.36,a.h*.035,a.w*.28,a.h*.23);
      if(parts.shoulders==='Pauldrons')drawAsset(g,'Pauldrons',a.w*.20,a.h*.23,a.w*.60,a.h*.20);
      if(['Helm','Sallet'].includes(parts.head)&&[0,1,7].includes(dir))drawAsset(g,parts.head,a.w*.36,a.h*.04,a.w*.28,a.h*.21);
    }
@@ -92,13 +97,38 @@
    const a=asset(id);if(!a)return null;
    const affinity={Flame:'#c47c4d',Frost:'#a9d8e5',Storm:'#a8a0e4',Venom:'#85bb7d',Radiance:'#e4cf8a',Void:'#8e76a9'}[gear.affinity];
    const tint=gear.metal_color||affinity||(gear.material==='Obsidian'?'#54445f':gear.material==='Silver'?'#d0d6dc':gear.material==='Steel'?'#b8bfc9':null);
-   if(!tint&&gear.finish!=='Polished')return a;
-   const key='weapon:'+id+':'+tint+':'+gear.finish;if(cache.has(key))return cache.get(key);
+   const decorated=gear.trim&&gear.trim!=='Bronze'||gear.grip==='Cloth'||['Ring','Wing'].includes(gear.guard)||gear.palette&&gear.palette!=='Ash';
+   if(!tint&&gear.finish!=='Polished'&&!decorated)return a;
+   const key='weapon:'+id+':'+JSON.stringify([tint,gear.finish,gear.trim,gear.grip,gear.guard,gear.palette,gear.cloth_color,gear.trim_color]);if(cache.has(key))return cache.get(key);
    const canvas=document.createElement('canvas');canvas.width=a.w;canvas.height=a.h;
    const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,a.w,a.h);
    const data=g.getImageData(0,0,a.w,a.h),pixels=data.data,rgb=color(tint||'#b9bfc4');
    for(let i=0;i<pixels.length;i+=4){if(!pixels[i+3])continue;let max=Math.max(pixels[i],pixels[i+1],pixels[i+2]),min=Math.min(pixels[i],pixels[i+1],pixels[i+2]);if(max-min<30&&max>48){let lum=(pixels[i]+pixels[i+1]+pixels[i+2])/3/160*(gear.finish==='Polished'?1.15:1);for(let c=0;c<3;c++)pixels[i+c]=Math.min(255,rgb[c]*lum)}}
-   g.putImageData(data,0,0);const result={img:canvas,x:0,y:0,w:a.w,h:a.h};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
+   const swordPose=id.startsWith('SwordPose:')?[[133,164,.13],[118,108,.48],[113,151,-1.1],[135,165,.25]][Number(id.split(':')[1])]:null;
+   const grip=color(gear.cloth_color||(PALETTES[gear.palette]||PALETTES.Ash)[0]);
+   const trim=color(gear.trim_color||(gear.trim==='Gold'?'#d5ae59':gear.trim==='Silver'?'#c8ced5':'#9e8054'));
+   for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++){
+     const i=(y*a.w+x)*4;if(!pixels[i+3])continue;
+     const brown=pixels[i]>pixels[i+1]*1.17&&pixels[i+1]>pixels[i+2]*1.08;
+     if(brown&&gear.grip==='Cloth'){const lum=(pixels[i]+pixels[i+1]+pixels[i+2])/3/100;for(let c=0;c<3;c++)pixels[i+c]=Math.min(255,grip[c]*lum)}
+     if(swordPose&&gear.trim&&gear.trim!=='Bronze'){
+       const [cx,cy,angle]=swordPose,dx=x-cx,dy=y-cy,u=dx*Math.cos(angle)+dy*Math.sin(angle),v=-dx*Math.sin(angle)+dy*Math.cos(angle);
+       if(Math.abs(u)<28&&Math.abs(v)<3.5&&Math.abs(u)>5){const lum=(pixels[i]+pixels[i+1]+pixels[i+2])/3/150;for(let c=0;c<3;c++)pixels[i+c]=Math.min(255,trim[c]*lum)}
+     }
+     if(['Sword','ArmingSword','Dagger','Greatsword'].includes(id)&&y>=36&&y<=44&&Math.abs(x-a.w/2)>5&&gear.trim!=='Bronze'){
+       const lum=(pixels[i]+pixels[i+1]+pixels[i+2])/3/150;for(let c=0;c<3;c++)pixels[i+c]=Math.min(255,trim[c]*lum);
+     }
+   }
+   g.putImageData(data,0,0);
+   if(['Sword','ArmingSword','Dagger','Greatsword'].includes(id)&&['Ring','Wing'].includes(gear.guard)){
+     g.clearRect(0,37,a.w/2-5,8);g.clearRect(a.w/2+5,37,a.w/2-5,8);
+     drawAsset(g,'Custom'+gear.guard+'Guard',a.w*.26,30,a.w*.48,20);
+   }
+   if(swordPose&&['Ring','Wing'].includes(gear.guard)){
+     const [cx,cy,angle]=swordPose;g.save();g.translate(cx,cy);g.rotate(angle);
+     drawAsset(g,'Custom'+gear.guard+'Guard',-27,-13,54,26);g.restore();
+   }
+   const result={img:canvas,x:0,y:0,w:a.w,h:a.h};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
  }
  function drawWeapon(g,id,gear,x,y,w,h){const a=weaponAsset(id,gear);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h)}
  const backdrop=document.createElement('canvas');backdrop.width=320;backdrop.height=180;

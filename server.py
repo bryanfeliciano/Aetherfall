@@ -13,16 +13,23 @@ db.executescript("""
 PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS bank(token TEXT PRIMARY KEY,gold INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS profiles(token TEXT PRIMARY KEY,data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS character_accounts(token TEXT PRIMARY KEY,account TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS market(id TEXT PRIMARY KEY,seller TEXT NOT NULL,price INTEGER NOT NULL,item TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS archive(id INTEGER PRIMARY KEY,kind TEXT,data TEXT);
 CREATE TABLE IF NOT EXISTS expeditions(code TEXT PRIMARY KEY,data TEXT NOT NULL);
 """)
 db.commit()
 
+def account_for(t):
+    row=db.execute('SELECT account FROM character_accounts WHERE token=?',(t,)).fetchone()
+    return row[0] if row else t
+
 def bank(t):
+    t=account_for(t)
     row=db.execute('SELECT gold FROM bank WHERE token=?',(t,)).fetchone()
     return row[0] if row else 0
 def save(t,g):
+    t=account_for(t)
     db.execute('INSERT OR REPLACE INTO bank VALUES(?,?)',(t,g))
 def profile(t):
     row=db.execute('SELECT data FROM profiles WHERE token=?',(t,)).fetchone()
@@ -30,7 +37,7 @@ def profile(t):
 def persist(t,p):
     sync_relic(p)
     prune_favorites(p)
-    fields=('cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','equipment_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot','mythic_materials','spell_links','spell_name','style_conditions','styles','style_name','unlocked_augments','tonics')
+    fields=('name','cls','secondary','level','xp','items','weapon','armor','pack','profession','skill','runes','stance','technique','ancestry','generation','relic','gold','materials','spell_form','spell_modifier','mastery','potions','resources','profession_levels','known_runes','greater_potions','order_escrow','equipment_escrow','grimoire','lineage','talent','worthiness','circle_open','circle_rank','circle_uses','training_open','style_moves','augmentation','martial_hits','favorites','backup_weapon','active_weapon_slot','mythic_materials','spell_links','spell_name','style_conditions','styles','style_name','unlocked_augments','tonics')
     db.execute('INSERT OR REPLACE INTO profiles VALUES(?,?)',(t,json.dumps({k:p[k] for k in fields})))
 HUB_MAP=sanctuary_map()
 HUB_SPAWN=(2.5,9.5)
@@ -97,7 +104,7 @@ def sight(r,x,y,xx,yy,solid_floor=False):
     return all(tile_at(r,x+(xx-x)*i/n,y+(yy-y)*i/n) in ('.' if solid_floor else '.O') for i in range(n+1))
 def active(r):
     return [p for p in r['players'].values() if time.monotonic()-p['seen']<25 and p['hp']>0]
-ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests','generator_version','traps','hub','boss_markers')
+ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests','generator_version','traps','hub','boss_markers','party_limit','solo_owner')
 RUNTIME_FIELDS=('name','x','y','a','hp','mana','stamina','stones')
 THEMES=('Crypt of Embers','Glacial Catacombs','Scholastic Undercroft','Serpent Cistern','Veiled Archive','Silver Ossuary','Obsidian Halls')
 REGIONAL_ENEMIES={
@@ -119,7 +126,7 @@ THEME_DESCRIPTIONS={
 
 def new_room(code=None):
     seed=rng.randrange(2**31)
-    r=dict(seed=seed,map=dungeon(seed,9,THEMES[0]),generator_version=9,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],equipment_orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
+    r=dict(seed=seed,map=dungeon(seed,9,THEMES[0]),generator_version=9,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],equipment_orders=[],party_limit=4,solo_owner=None,chat=[],pings=[],leader=None,cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
     if code:
         row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
         if row:
@@ -184,11 +191,28 @@ def new_player(q,t):
            ancestry=rng.choice(STANDARD_ANCESTRIES) if ancestry=='Random' else ancestry,generation=1,relic=None,gold=8,materials=0,spell_form='Bolt',spell_modifier='None',mastery={},potions=0,resources={k:0 for k in RESOURCE_NAMES},profession_levels={},known_runes=['Flame','Frost','Storm','Light'],greater_potions=0,order_escrow={},equipment_escrow={},grimoire=starter_grimoire(),lineage=[],talent='None',worthiness=0,circle_open=False,circle_rank=1,circle_uses=0,training_open=False,style_moves=[],augmentation='None',martial_hits=0,favorites=['potion','greater_potion'],mythic_materials={},spell_links=[],spell_name='',style_conditions=[],styles={},style_name='',unlocked_augments=[],tonics={'mana_tonic':0,'stamina_tonic':0,'cleansing_tonic':0})
     stored=profile(t)
     p.update(stored)
+    if not stored:
+        profession=q.get('profession','Smithing');palette=q.get('palette','Ash');heraldry=q.get('heraldry','None')
+        style=q.get('armor_style','Plate');trim=q.get('trim','Bronze');finish=q.get('finish','Matte')
+        if profession not in PROFESSIONS or palette not in PALETTES or heraldry not in HERALDRIES or style not in ARMOR_STYLES or trim not in ('Bronze','Silver','Gold') or finish not in ('Matte','Polished'):
+            raise ValueError('Invalid character customization')
+        p['profession']=profession
+        talent=q.get('talent','None')
+        if talent not in ('None','Vitality','Attunement','Resolve'):raise ValueError('Invalid starting talent')
+        p['talent']=talent
+        p['armor'].update(palette=palette,heraldry=heraldry,style=style,trim=trim)
+        parts={key:q.get(key,'Default') for key in ('head','shoulders','cape')}
+        if parts['head'] not in ('Default','Helm','Sallet','Hood') or parts['shoulders'] not in ('Default','Pauldrons','Mantle') or parts['cape'] not in ('Default','Cape'):raise ValueError('Invalid armor parts')
+        p['armor']['visual_parts']=parts
+        p['weapon'].update(palette=palette,trim=trim,finish=finish,guard=q.get('guard_style','Cross'),grip=q.get('grip_style','Leather'))
+        if p['weapon']['guard'] not in ('Cross','Ring','Wing') or p['weapon']['grip'] not in ('Leather','Cloth'):raise ValueError('Invalid weapon decoration')
     p['spell_links']=normalize_links(p['runes'],stored.get('spell_links'))
     for entry in p['grimoire'].values():entry['links']=normalize_links(entry['runes'],entry.get('links'))
     p['style_conditions']=normalize_style_conditions(p['style_moves'],stored.get('style_conditions'))
     if p['augmentation']!='None' and p['augmentation'] not in p['unlocked_augments']:p['unlocked_augments'].append(p['augmentation'])
-    if 'backup_weapon' not in p: p['backup_weapon']=item(p['cls'],kind=SIDEARMS[p['cls']])
+    if 'backup_weapon' not in p:
+        p['backup_weapon']=item(p['cls'],kind=SIDEARMS[p['cls']])
+        if not stored:p['backup_weapon'].update({key:p['weapon'][key] for key in ('palette','trim','finish','guard','grip')})
     p.setdefault('active_weapon_slot','primary')
     if stored and 'training_open' not in stored:p['training_open']=True
     # Existing spellbooks remain available after migration.
@@ -201,7 +225,7 @@ def new_player(q,t):
     for k,v in p['equipment_escrow'].get('cost',{}).items(): p['resources'][k]+=v
     p['equipment_escrow']={}
     hp,mana=resource_limits(p)
-    p.update(name=str(q.get('name','Adventurer'))[:20],x=2.5,y=2.5,a=0,hp=hp,mana=mana,stamina=100,
+    p.update(name=stored.get('name') or (str(q.get('name','Adventurer')).strip()[:20] or 'Adventurer'),x=2.5,y=2.5,a=0,hp=hp,mana=mana,stamina=100,
              seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,warding=False,ward_exhausted=False,sprinting=False,sprint_exhausted=False,ready=False,
              strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8),stones=3,style_index=0,style_last=0,station=None)
     return p
@@ -1199,12 +1223,12 @@ def sanctuary(action,q,t,p,r):
         if cost>p['materials']: raise ValueError('Insufficient materials for assembly')
         p['materials']-=cost;gear['components']=dict(chosen);p['notice']='Equipment components assembled'
     elif action=='appearance':
-        choices={'trim':['Bronze','Silver','Gold'],'palette':list(PALETTES),'heraldry':['None','Sun','Raven','Cross','Star','Diamond'],'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished'],'style':['Plate','Cloth','Royal Plate']}
+        choices={'trim':['Bronze','Silver','Gold'],'palette':list(PALETTES),'heraldry':HERALDRIES,'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished'],'style':ARMOR_STYLES}
         slot=q.get('slot','weapon')
         if slot not in ('weapon','backup_weapon','armor'):raise ValueError('Unknown equipment slot')
         gear=p[slot]
         if slot=='armor':
-            visuals={'head':['Default','Helm','Sallet'],'cape':['Default','Cape'],'shoulders':['Default','Pauldrons']}
+            visuals={'head':['Default','Helm','Sallet','Hood'],'cape':['Default','Cape'],'shoulders':['Default','Pauldrons','Mantle']}
             parts=gear.setdefault('visual_parts',{})
             for key,values in visuals.items():
                 if q.get(key) in values:parts[key]=q[key]
@@ -1325,8 +1349,37 @@ def combat_action(action,p,r,now):
         p['attack_feedback']=strike['signature']+' windup'
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
+def character_list(account):
+    if not isinstance(account,str) or not account or not profile(account) or account_for(account)!=account:return []
+    tokens=[account]+[row[0] for row in db.execute('SELECT token FROM character_accounts WHERE account=? AND token<>? ORDER BY rowid',(account,account))]
+    return [dict(token=token,name=data.get('name','Adventurer'),cls=data['cls'],ancestry=data['ancestry'],level=data['level'],
+                 profession=data.get('profession','Smithing'),talent=data.get('talent','None'),armor=data['armor'],weapon=data['weapon']) for token in tokens if (data:=profile(token))]
+
+def party_info(r,t):
+    if r.get('leader') not in r['players']:r['leader']=next(iter(r['players']),None)
+    now=time.monotonic()
+    r['pings']=[ping for ping in r['pings'] if ping['until']>now and ping['seed']==r['seed'] and ping['hub']==in_hub(r)]
+    return dict(pings=r['pings'],limit=r['party_limit'],leader=r['players'][r['leader']]['public_id'] if r['leader'] else None,
+                members=[dict(id=hero['public_id'],name=hero['name'],cls=hero['cls'],ancestry=hero['ancestry'],level=hero['level'],
+                              hp=hero['hp'],maxhp=hero['maxhp'],mana=hero['mana'],maxmana=hero['maxmana'],ready=hero['ready'],
+                              online=now-hero['seen']<25,profession=hero['profession'],self=token==t) for token,hero in r['players'].items()],
+                chat=r['chat'])
+
+def party_message(r,p,q,now):
+    if now-p.get('chat_at',-100)<.65:raise ValueError('Wait before sending another message')
+    message=q.get('message','')
+    if not isinstance(message,str):raise ValueError('Invalid message')
+    message=' '.join(message.split())[:140]
+    if not message or not message.isprintable():raise ValueError('Enter a printable message')
+    p['chat_at']=now
+    r['chat'].append(dict(id=secrets.token_hex(6),name=p['name'],message=message))
+    del r['chat'][:-30]
+    if q.get('ping') is True and message in ('Need healing','Need help','Regroup at entrance'):
+        r['pings'].append(dict(x=p['x'],y=p['y'],name=p['name'],message=message,until=now+12,seed=r['seed'],hub=in_hub(r)))
+        del r['pings'][:-8]
+
 def snapshot(r,t,p):
-    return dict(map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],layout=layout_name(r['generator_version']),floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(party=party_info(r,t),map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],layout=layout_name(r['generator_version']),floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id','profession','station','profession_levels')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),equipment_orders=[o for o in r['equipment_orders'] if p['public_id'] in (o['requester'],o['recipient'])],equipment_recipes={name:RECIPES[name] for name in EQUIPMENT_RECIPES},orders=r['orders'] if p.get('station')=='guild' and in_hub(r) else [],recipes={name:recipe for name,recipe in RECIPES.items() if PROFESSION_STATIONS[recipe[0]]==p.get('station')} if in_hub(r) else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if in_hub(r) and p.get('station')=='exchange' else [],
@@ -1389,21 +1442,60 @@ class Handler(SimpleHTTPRequestHandler):
             q=json.loads(self.rfile.read(n));action=q['action'];code=str(q.get('room','')).upper();t=q.get('token','')
             if not 1<=len(code)<=12 or not code.isascii() or not code.isalnum(): raise ValueError('Room code: 1–12 letters/numbers')
             with lock:
-                if action=='join':
-                    if not isinstance(t,str) or not profile(t): t=secrets.token_hex(24)
-                    if any((t in other['players'] or (not other['safe'] and t in other['resume_slots'])) for key,other in rooms.items() if key!=code): raise ValueError('Leave previous room or wait for timeout')
-                    if code not in rooms: rooms[code]=new_room(code)
-                    r=rooms[code]
+                if action=='characters':
+                    account=q.get('account') or t
+                    characters=character_list(account);result=dict(characters=characters,account=account if characters else '')
+                elif action=='room_info':
+                    exists=code in rooms or db.execute('SELECT 1 FROM expeditions WHERE code=?',(code,)).fetchone()
+                    r=rooms.get(code) or (new_room(code) if exists else None)
+                    result=dict(exists=bool(exists),members=len(r['players']) if r else 0,limit=r['party_limit'] if r else 4,
+                                floor=r['floor'] if r else 1,safe=r['safe'] if r else True)
+                elif action=='join':
+                    account=q.get('account','')
+                    creating=bool(q.get('create_new'))
+                    mode=q.get('mode','legacy')
+                    if mode not in ('legacy','host','solo','join','resume'):raise ValueError('Unknown expedition mode')
+                    if account and (not isinstance(account,str) or not profile(account) or account_for(account)!=account):raise ValueError('Unknown account')
+                    if creating:
+                        if account and len(character_list(account))>=4:raise ValueError('Four character slots maximum')
+                        t=secrets.token_hex(24)
+                    elif not isinstance(t,str) or not profile(t):
+                        if account:raise ValueError('Select a saved character or create a new one')
+                        t=secrets.token_hex(24)
+                    elif account and account_for(t)!=account:raise ValueError('Character is not owned by this account')
+                    account=account or account_for(t)
+                    for key,other in rooms.items():
+                        occupied=set(other['players'])| (set(other['resume_slots']) if not other['safe'] else set())
+                        if any(account_for(member)==account and (member!=t or key!=code) for member in occupied):
+                            raise ValueError('Leave previous expedition before switching character or room')
+                    # Unloaded active checkpoints still reserve their character roster after restart.
+                    if profile(account):
+                        members={entry['token'] for entry in character_list(account)}
+                        for previous,payload in db.execute('SELECT code,data FROM expeditions'):
+                            if previous in rooms:continue
+                            record=json.loads(payload)
+                            if not record.get('safe',True) and any(member in members and (member!=t or previous!=code) for member in record.get('resume_slots',{})):
+                                raise ValueError('Resume previous active expedition before switching character or room')
+                    exists=code in rooms or db.execute('SELECT 1 FROM expeditions WHERE code=?',(code,)).fetchone()
+                    if mode in ('host','solo') and exists:raise ValueError('Room code already exists; choose a new code or resume')
+                    if mode in ('join','resume') and not exists:raise ValueError('Room not found; create a new expedition')
+                    r=rooms.get(code) or new_room(code)
+                    if mode=='solo':r['party_limit']=1;r['solo_owner']=t
                     if t not in r['players']:
-                        if len(r['players'])>=4 or (not r['safe'] and t not in r['resume_slots']): raise ValueError('Room full or wave active')
+                        if len(r['players'])>=r['party_limit'] or (not r['safe'] and t not in r['resume_slots']):raise ValueError('Room full or wave active')
+                        if r['party_limit']==1 and r.get('solo_owner') not in (None,t):raise ValueError('Solo expedition is reserved')
                         r['players'][t]=restore_player(r,t,new_player(q,t));persist(t,r['players'][t])
+                        db.execute('INSERT OR IGNORE INTO character_accounts VALUES(?,?)',(t,account))
+                    rooms[code]=r
                     r['players'][t]['seen']=time.monotonic()
                     r['players'][t]['station']=None
+                    if not r['leader']:r['leader']=t
                     checkpoint(code,r);db.commit()
-                    result=dict(token=t)
+                    result=dict(token=t,account=account)
                 else:
                     r=rooms[code];p=r['players'][t];now=time.monotonic();p['seen']=now
-                    if action=='move':
+                    if action=='party_message':party_message(r,p,q,now)
+                    elif action=='move':
                         move_player(r,p,q,now)
                     elif action in ('attack','spell','power','secondary_power','dodge',*POTION_HEAL,*TONIC_NAMES):
                         if action in POTION_HEAL or action in TONIC_NAMES:

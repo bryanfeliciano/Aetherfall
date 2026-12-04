@@ -1,4 +1,6 @@
-# Aetherfall Alpha 0.12 development preview
+# Aetherfall Alpha 0.13 development preview
+
+Alpha 0.13 adds four character slots and a shared account vault, creator customization, private party hosting/joining/resuming, chat, positional pings and original modular equipment art. See the README for setup and party flow.
 
 Alpha 0.12 adds four distinct expedition layout families with rotating progression. Labyrinths feature maze corridors and loops, while pits have walkable bridges, visible chasms and sprint fall penalties.
 

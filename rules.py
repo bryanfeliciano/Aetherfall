@@ -23,6 +23,8 @@ MYTHIC_FORGE={'DragonScale':('Dragon Scale','both'),'DragonFang':('Dragon Fang',
 PROFESSIONS=['Smithing','Enchanting','Alchemy','Runecrafting','Tailoring']
 ANCESTRIES=['Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn','Paloma']
 STANDARD_ANCESTRIES=[name for name in ANCESTRIES if name!='Paloma']
+HERALDRIES=['None','Sun','Raven','Cross','Star','Diamond','Crescent','Wolf','Tower','Flame']
+ARMOR_STYLES=['Plate','Cloth','Royal Plate']
 
 def ancestry_multiplier(player):
     # A deliberate challenge ancestry: no compensation or special bonuses.

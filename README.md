@@ -1,4 +1,4 @@
-# Aetherfall — Alpha 0.12 development preview
+# Aetherfall — Alpha 0.13 development preview
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -12,9 +12,22 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 6. Choose a name, private room code, class and ancestry. Paloma, the rotund, decidedly unheroic pigeon-headed humanoid, is available alongside the other seven ancestries. Paloma is an opt-in meme ancestry with 35% lower maximum health, maximum mana, damage, movement speed and resource regeneration; no random new character receives it. Existing characters retain their saved ancestry; use a different browser profile to create another character. Join the room. You begin inside the cathedral sanctuary. Follow the nave to the glowing gate and face it, then press G (controller D-pad up) to ready your party. The Ready / enter next gate button is a convenient alternative.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
-## Upgrade from Alpha 0.2–0.11
+## Upgrade from Alpha 0.2–0.12
 
 Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields, including a class-appropriate sidearm and a favorites list. Keep the old folder and database backup until you have confirmed the upgrade. If the browser displays an older interface, refresh it with Ctrl+F5.
+
+## Character creation and private parties (Alpha 0.13)
+
+Choose Create new character in the starting ledger, then name, class, ancestry, profession and starting talent. Vitality adds 10 base HP, Attunement adds 10 base mana, and Resolve reduces guard damage. Choose armor style, headpiece, shoulders, cape, palette, heraldry, trim, grip and guard with live sprite previews. The starting outfit remains editable at the Armory. Existing characters retain their equipment and progression.
+
+Up to four saved characters share one account vault. Their progression, inventory and ancestral histories are independent. The original browser token becomes the account owner on migration. Use the same browser profile and server address to recover your character list. When upgrading a previous active expedition, choose Resume expedition and enter its original room code (often CRYPT). The account uses local bearer credentials; clearing browser data loses that credential.
+
+- Host private party creates an unused invite code for up to four distinct accounts. Share the host address and room code.
+- Join friends checks the room code and shows capacity and expedition status before joining.
+- Solo expedition creates a one-player reserved room.
+- Resume expedition uses an existing room and saved character. Active expeditions reserve their member roster; finish or return safely before switching characters.
+
+Open Party in gameplay to see the roster, HP, connection and ready state, leader, invite code, room chat and quick pings. Healing/help/regroup pings mark the sender's position on the minimap for 12 seconds. All living connected party members must ready together. Leave expedition in the Party menu during a sanctuary to return to character selection. Chat/pings are transient and do not survive server restart. The host address still follows the LAN/VPN setup below.
 
 ## Private multiplayer
 
@@ -141,7 +154,7 @@ Between waves, return to the cathedral and interact with the physical service st
 ## Developer commands
 
 Linux/macOS: python3 server.py. Windows: py -3 server.py.
-Tests: python -m unittest -v test_game test_simulation
+Tests: python -m unittest -v test_game test_simulation test_workshop test_party
 Syntax: python -m py_compile server.py rules.py; node --check web/game.js; node --check web/input.js. Controller mapping verification: node tools/test_input.js; node tools/test_runes.js. Optional browser smoke: python tools/test_browser.py (Playwright and Chromium required for development only; set AETHER_CHROMIUM to the executable path when using an existing Chromium install).
 Configuration: --host, --port and AETHER_DB environment variable. Optional art rebuild: python tools/build_assets.py PATH_TO_ART_KIT_01 PATH_TO_ART_KIT_02 (requires Pillow, NumPy and SciPy only when regenerating the atlas). No additional game runtime libraries are needed.
 SQLite schema is initialized automatically at startup; no database or credentials are shipped.

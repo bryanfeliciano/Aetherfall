@@ -1,4 +1,4 @@
-# Alpha 0.12 development preview verification
+# Alpha 0.13 development preview verification
 
 - 45 Python gameplay and HTTP integration test methods pass, including linked compilation and validation, named spell persistence, conditional move selection and profile switching, augmentation purchase, tonic brewing and consumption, temper/repair, enchanting, backup components, visual part persistence and salvage ownership.
 - Node recognized all six glyph guide templates in both stroke directions; degenerate and locked inputs rejected.
@@ -32,3 +32,6 @@ Alpha 0.11: 57 automated tests passed, including 280 normal/mythic cave maps acr
 
 
 Alpha 0.12: 59 tests passed including 160 new layout variants, sealed perimeter, deterministic connectivity, broad boss arenas, pit floor collision, line of sight across void, walking safety and sprint fall recovery. Native Canvas2D pit rendering exercised the chasm floor and ray behavior. Actual browser visual/gamepad verification remains pending.
+
+
+Alpha 0.13: 60 Python test methods pass, including the new threaded HTTP party/account test covering four character slots, server-owned starting customization and talent, shared bank, invalid input, owner-only slot selection, private host/mode/capacity, party roster, messages/ping and throttling, safe leave and group readiness. Native Canvas customization test renders four distinct armor and weapon variants from shipped atlases. JS syntax, controller mapping and rune tests pass. Playwright could not launch because the installed Chromium executable is missing. Actual Windows/browser/controller visual verification remains pending.

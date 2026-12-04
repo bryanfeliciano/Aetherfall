@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13 development preview — Characters, parties and modular equipment
+- Four saved character slots with shared account vault, persistent names, profession/talent selection and live race, armor and weapon previews.
+- Host, solo, join and resume modes, generated room codes, party roster, ready states, room chat and positional pings.
+- Eight original modular pixel sprites: four crests, two guards, hood and mantle; additional appearance options for creation and Armory.
+- Guard geometry, grip/trim and material preview rendering; sword pose overlays; account/room ownership validation.
+- 60 automated Python tests and native customization renders.
+
 ## 0.12 development preview — Four expedition layouts
 - Distinct dungeon, cave, labyrinth and pit layouts rotate through floors independently of regional themes.
 - Seeded labyrinths, looping paths and landmarks; open chasms, bridges, walkways and fall penalties; layout labels on gates/HUD.

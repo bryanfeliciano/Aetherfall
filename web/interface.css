@@ -121,3 +121,16 @@ main:has(#game[style*="block"]){max-width:1800px;padding:10px}
 #game #playStatus,#game #playFeedback{pointer-events:none}
 #game:not(:fullscreen) #playStatus,#game:not(:fullscreen) #playFeedback{display:block}
 #game:not(:fullscreen) #playStatus:empty,#game:not(:fullscreen) #playFeedback:empty{display:none}
+.creation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px;margin:8px 0}
+.creation-grid label{margin:4px 0}
+.creation-preview{display:flex;align-items:center;gap:12px;padding:8px;border:1px solid #6d5639;background:#18131a}
+.creation-preview canvas{width:68px;height:86px;flex:none;border:0;background:none}
+.creation-preview div{font-size:13px;color:#c8b28e}
+.room-code-row{display:flex;align-items:end;gap:8px}
+.room-code-row label{flex:1;min-width:0}
+.room-code-row button{flex:none;margin:0 0 8px}
+#roomInfo{font-size:13px;color:#ccb796;margin:4px 0 12px;min-height:1em}
+.party-chat{max-height:190px;overflow:auto;border:1px solid #6c553e;padding:8px;margin:12px 0;background:#19151b}
+.party-chat p{margin:5px 0;line-height:1.4;overflow-wrap:anywhere}
+
+.party-member .primary:disabled{opacity:1;color:#dfccb0;cursor:default}

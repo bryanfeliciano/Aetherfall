@@ -178,3 +178,6 @@ arch.save(OUT/'cathedral_arch.png',optimize=True);manifest['CathedralArch']=['ca
 
 (OUT/'manifest.js').write_text('window.AETHER_ASSETS='+json.dumps(manifest,separators=(',',':'))+';\n')
 print(len(manifest),'sprite cells;',sum(f.stat().st_size for f in OUT.iterdir()),'bytes')
+
+# Extend the base atlas with the original modular customization overlays.
+import build_customization

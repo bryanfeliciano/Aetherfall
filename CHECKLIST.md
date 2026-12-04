@@ -7,13 +7,13 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Original prototype extraction and execution | T | Syntax and two-client smoke |
 | Hidden chest mimics | T | Reveal, loot once, checkpoint persistence |
 | Procedural connected dungeon | T | Versions 9–16 four layout families, 160 new layouts, 280 prior cave tests, chasm navigation, broad mythic arenas |
-| Solo/co-op readiness, movement, wave progression | T | HTTP tests; live UI pending |
+| Solo/co-op readiness, movement, wave progression | T | Host/join/resume/solo, party roster, chat/pings and HTTP ready tests; live UI pending |
 | Timed attacks, parry, wipe | T | Simulation and attack-after-power regression tests |
 | Adaptive Warden boss | T | Repeated-signature resistance and rage phase |
 | Mythic bosses and regional enemies | T | Four boss encounters, staged attacks, regional abilities, Hydra and Lich objectives tested; live playtest/balance pending |
 | Mythic materials and provenance | T | Finite loot, persistent stock, elemental gear and forging validation tested |
 | Classes, multidiscipline and progression | P | 14 class powers, stat sets, secondary power and class loot; deeper skill trees and feats pending |
-| Modular equipment and EP | P | Structured gear, per-slot editing, material upgrades, sprite overlays, salvage; full direction-specific modular artwork pending |
+| Modular equipment and EP | P | Per-slot editing, material upgrades, original modular crests, guards, hood/mantle, customization previews and salvage; full direction-specific modular artwork pending |
 | Inventory, pack, bag | T | Capacity test |
 | Rune spellcraft | P | Four-ring linked compiler, forms/modifiers/mastery, named grimoire and six recognized glyphs; general arbitrary graph drawing pending |
 | Martial customization | P | Conditional moves, three saved profiles, eight moves, augmentation unlocks; richer pose sets pending |
@@ -22,7 +22,8 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Gothic entry menu and workshop interfaces | I | Full-screen tabbed workspace, data-driven HUD, inventory inspector and sprite previews; live browser verification pending |
 | Full dungeon-clear restoration | T | Living party HP, mana, stamina, harmful statuses; optional mimic cannot repeat refill |
 | Sanctuary and merchants | T | Cathedral hub, physical gates, twelve range-validated service stations and service-specific panels; live browser test pending |
-| Bank and profile persistence | T | Restart test |
+| Character creation | T | Four account-owned slots, names, class/ancestry/talent/profession, appearance and HTTP validation |
+| Bank and profile persistence | T | Shared account vault, prior token migration and restart tests |
 | Aether Exchange | T | Escrow purchase and repeat rejection |
 | Community Armory/Library | I | Publish and browse |
 | Echoes and equipment recovery | P | Encounter and one-time record recovery; encounter UI not verified |
