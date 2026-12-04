@@ -1,4 +1,7 @@
-# Aetherfall Alpha 0.16 private beta preview
+# Aetherfall Alpha 0.17 private beta preview
+
+Alpha 0.17 introduces the Ossuary swordsman. A keyed Blender model supplies eight directional sprite views for idle, walking, windup, impact and recovery. Enter the first dungeon and circle a sword skeleton to see the change. Its raised sword telegraphs the existing server-timed attack.
+
 
 Master Orvan commissions weapons for components and carried gold, with craftability filtering and comparison against either equipped weapon. Alpha 0.15 refocused the browser edition on multi-floor expeditions, class-relevant randomized equipment, six layout families, physical descent/extraction, gold supplies and optimization. Player-run smithing, enchanting, alchemy and professions move to the full standalone RPG. Cosmetic customization remains free.
 

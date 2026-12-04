@@ -330,9 +330,13 @@
        const isPaloma=e.ancestry?.split(' / ')[0]==='Paloma';
        const base=isPaloma?(e.armor?.style==='Cloth'?'PalomaCloth':'PalomaPlate'):(e.armor?.style==='Royal Plate'?'RoyalPlate':e.armor?.style==='Cloth'?'adventurer':'ally');
        sprite=e.kind==='ally'?ally(base+':'+dir,e.armor):asset(e.kind+':'+dir)||asset(e.kind+':cardinal:'+(Math.round(dir/2)%4));
-       if(e.kind==='Skeleton'&&[0,1,7].includes(dir)){
-         const pose=motion==='windup'?'Windup':motion==='strike'?'Strike':motion==='recovery'?'Recovery':motion==='walk'?'Walk'+(1+Math.floor((p.seen-(e.animation_at||p.seen))*8)%4):'Ready';
-         sprite=asset('SkeletonMotion:'+pose)||sprite;
+       if(e.kind==='Skeleton'){
+         let pose='Ready';
+         if(motion==='walk')pose='Walk'+(1+Math.floor(Math.max(0,p.seen-e.animation_at)*8)%4);
+         if(motion==='windup')pose=progress<.4?'Draw':'Raised';
+         if(motion==='strike')pose=progress<.5?'Impact':'Follow';
+         if(motion==='recovery')pose=progress<.55?'Recover':'Ready';
+         sprite=asset('Ossuary:'+pose+':'+dir)||sprite;
        }
      }
      if(!sprite)continue;

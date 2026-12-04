@@ -1,5 +1,8 @@
 # Changelog
 
+Alpha 0.17 introduces the Ossuary swordsman. A keyed Blender model supplies eight directional sprite views for idle, walking, windup, impact and recovery. Enter the first dungeon and circle a sword skeleton to see the change. Its raised sword telegraphs the existing server-timed attack.
+
+
 ## 0.16 private beta preview — NPC blacksmith
 
 - Master Orvan, a weathered veteran smith with a custom pixel sprite and sanctuary forge.

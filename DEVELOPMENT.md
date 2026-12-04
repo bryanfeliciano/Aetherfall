@@ -229,3 +229,7 @@ The enchantment table includes martial damage/status options, spell Focus/Channe
 ## Alpha 0.16 — NPC blacksmith
 
 Blacksmithing returns as a sanctuary NPC service. Master Orvan uses a hand-authored low-resolution sprite inspired by veteran fantasy smith archetypes. He accepts fixed game component and gold prices. Craftability, component inventory and equipment quotes are computed by the server, validated again at purchase, and persisted in the existing profile. Common drops and boss components are restored solely for commissions. The UI compares weapon damage, reach, stamina, windup, recovery, maximum durability and spell modifiers. Comparison excludes temporary stance, mastery and ancestry effects. Quotes are hash-keyed so unchanged requests carry no catalog. Player professions and the full standalone systems remain deferred.
+
+## Alpha 0.17
+
+Alpha 0.17 introduces the Ossuary swordsman. A keyed Blender model supplies eight directional sprite views for idle, walking, windup, impact and recovery. Enter the first dungeon and circle a sword skeleton to see the change. Its raised sword telegraphs the existing server-timed attack. The editable model, offline bake scripts and build instructions are in the archive.

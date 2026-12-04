@@ -47,3 +47,7 @@ Native Canvas render profile fixture (12 frames each): 480×270 6.68 ms, 640×36
 Alpha 0.16: two additional regression tests cover real HTTP station entry, remote order rejection, unknown recipe rejection, exact gold and component deductions, repeated unaffordable commission rejection, unchanged equipped item, quote cache reuse, persistent new item, legacy crafting rejection, full inventory rejection, and elemental mythic commissions. All 67 Python tests passed together. Controller, rune and cosmetic sprite checks passed, as did JS syntax and HTML ID checks. A native Canvas2D sanctuary rendering with the blacksmith sprite averaged 13.80 ms over five frames in this environment. The live browser smoke was attempted, but the Playwright Chromium executable is missing. Visual menu behavior and physical Windows/controller input still need live testing.
 
 The extracted Alpha 0.16 archive passed all 67 Python tests. A synthetic DOM fixture also verified green improvement and red tradeoff styling, including lower windup, plus submission of the selected recipe ID. ZIP integrity passed.
+
+## Alpha 0.17
+
+67 automated tests passed. All 80 frames were checked for visible, unclipped bounds. Native Canvas2D rendered a 20-skeleton fixture at 8.12 ms/frame at 480×270, 8.27 at 640×360 and 8.31 at 960×540 across 12 frames per resolution. The atlas uses 13.18 MiB of raw RGBA pixels. Windows browser frame time, controller play and subjective parry readability remain unverified.
