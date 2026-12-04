@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id), c=$('view'),ctx=c.getContext('2d');let token=localStorage.aetherToken||'',account=localStorage.aetherAccount||token,state=null,a=0,busy=false,keys={},pending=[],mouseHeld=false,mouseGuard=false,errorUntil=0;const W=c.width,H=c.height,FOV=1.05;
 async function api(action,extra={}){let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,room:$('room').value,...extra})});let j=await res.json();if(j.error)throw Error(j.error);return j}
 let savedCharacters=[];
-const creationFields={creationProfession:['Smithing','Enchanting','Alchemy','Runecrafting','Tailoring'],creationTalent:['None','Vitality','Attunement','Resolve'],creationArmor:['Plate','Cloth','Royal Plate'],creationPalette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],creationHeraldry:['None','Sun','Raven','Cross','Star','Diamond','Crescent','Wolf','Tower','Flame'],creationTrim:['Bronze','Silver','Gold'],creationFinish:['Matte','Polished'],creationGuard:['Cross','Ring','Wing'],creationGrip:['Leather','Cloth'],creationHead:['Default','Helm','Sallet','Hood'],creationShoulders:['Default','Pauldrons','Mantle'],creationCape:['Default','Cape']};
+const creationFields={creationProfession:['Smithing','Enchanting','Alchemy','Runecrafting','Tailoring'],creationTalent:['None','Vitality','Attunement','Resolve'],creationArmor:['Plate','Cloth','Royal Plate'],creationPalette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],creationHeraldry:['None','Sun','Raven','Cross','Star','Diamond','Crescent','Wolf','Tower','Flame'],creationTrim:['Bronze','Silver','Gold'],creationFinish:['Matte','Polished'],creationGuard:['Cross','Ring','Wing','None'],creationBlade:['Original','Broad','Tapered','Flamberge','Curved'],creationPommel:['Original','Wheel','Faceted','Stopper','None'],creationGrip:['Leather','Cloth'],creationHead:['Default','Helm','Sallet','Hood','Great Helm','Barbute'],creationShoulders:['Default','Pauldrons','Mantle','Rounded','Fluted','Winged'],creationBreastplate:['Default','Fluted','Brigandine','Ribbed'],creationFaceplate:['Default','Visor','Slit','Grille'],creationCape:['Default','Cape']};
 for(const [id,values] of Object.entries(creationFields))for(const value of values)$(id).add(new Option(value,value));
 function generateRoom(){const bytes=crypto.getRandomValues(new Uint8Array(5));$('room').value=Array.from(bytes,n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');$('roomInfo').textContent='Share this code with your party.'}
 $('generateRoom').onclick=generateRoom;
@@ -17,7 +17,7 @@ function selectCharacter(){
  for(const id of ['name','cls','ancestry',...Object.keys(creationFields)])$(id).disabled=!!profile;
  if(profile){
    $('name').value=profile.name;$('cls').value=profile.cls;$('ancestry').value=profile.ancestry.split(' / ')[0];
-   $('creationProfession').value=profile.profession;$('creationTalent').value=profile.talent||'None';$('creationArmor').value=profile.armor.style||'Plate';$('creationPalette').value=profile.armor.palette||'Ash';$('creationHeraldry').value=profile.armor.heraldry||'None';$('creationTrim').value=profile.armor.trim||'Bronze';$('creationFinish').value=profile.weapon.finish||'Matte';$('creationGuard').value=profile.weapon.guard||'Cross';$('creationGrip').value=profile.weapon.grip||'Leather';$('creationHead').value=profile.armor.visual_parts?.head||'Default';$('creationShoulders').value=profile.armor.visual_parts?.shoulders||'Default';$('creationCape').value=profile.armor.visual_parts?.cape||'Default';
+   $('creationProfession').value=profile.profession;$('creationTalent').value=profile.talent||'None';$('creationArmor').value=profile.armor.style||'Plate';$('creationPalette').value=profile.armor.palette||'Ash';$('creationHeraldry').value=profile.armor.heraldry||'None';$('creationTrim').value=profile.armor.trim||'Bronze';$('creationFinish').value=profile.weapon.finish||'Matte';$('creationGuard').value=profile.weapon.guard||'Cross';$('creationBlade').value=profile.weapon.blade_style||'Original';$('creationPommel').value=profile.weapon.pommel_style||'Original';$('creationBreastplate').value=profile.armor.visual_parts?.breastplate||'Default';$('creationFaceplate').value=profile.armor.visual_parts?.faceplate||'Default';$('creationGrip').value=profile.weapon.grip||'Leather';$('creationHead').value=profile.armor.visual_parts?.head||'Default';$('creationShoulders').value=profile.armor.visual_parts?.shoulders||'Default';$('creationCape').value=profile.armor.visual_parts?.cape||'Default';
  }
  paintClass();paintCreation();
 }
@@ -35,7 +35,7 @@ $('enter').onclick=async()=>{
  if(busy)return;busy=true;AetherAudio.start();$('enter').disabled=true;
  try{
    const slot=$('characterSlot').value,mode=$('roomMode').value;
-   const extra={name:$('name').value,cls:$('cls').value,ancestry:$('ancestry').value,account,token:slot,create_new:!slot,mode,profession:$('creationProfession').value,talent:$('creationTalent').value,armor_style:$('creationArmor').value,palette:$('creationPalette').value,heraldry:$('creationHeraldry').value,trim:$('creationTrim').value,finish:$('creationFinish').value,guard_style:$('creationGuard').value,grip_style:$('creationGrip').value,head:$('creationHead').value,shoulders:$('creationShoulders').value,cape:$('creationCape').value};
+   const extra={name:$('name').value,cls:$('cls').value,ancestry:$('ancestry').value,account,token:slot,create_new:!slot,mode,profession:$('creationProfession').value,talent:$('creationTalent').value,armor_style:$('creationArmor').value,palette:$('creationPalette').value,heraldry:$('creationHeraldry').value,trim:$('creationTrim').value,finish:$('creationFinish').value,guard_style:$('creationGuard').value,grip_style:$('creationGrip').value,blade_style:$('creationBlade').value,pommel_style:$('creationPommel').value,breastplate:$('creationBreastplate').value,faceplate:$('creationFaceplate').value,head:$('creationHead').value,shoulders:$('creationShoulders').value,cape:$('creationCape').value};
    const j=await api('join',extra);token=j.token;account=j.account;localStorage.aetherToken=token;localStorage.aetherAccount=account;localStorage.aetherRoom=$('room').value;
    state=await api('state');$('join').style.display='none';$('game').style.display='block';a=state.me.a;lastEvent=state.me.event;loadEditor();updateUI();minimap();
  }catch(e){$('error').textContent=e.message}finally{busy=false;$('enter').disabled=false}
@@ -153,7 +153,7 @@ setInterval(async()=>{
    const action=padState?.attack&&!keys.Space&&!mouseHeld&&focus&&!state.safe?'spell':'attack';
    if(!pending.some(x=>x.action===action))queue(action);
  }
- let act=pending.shift();if(act)state=await api(act.action,act.extra);if(act?.action==='enter_station')openPanels('station');if(state.seed!==previousSeed||state.hub!==previousHub||act?.action==='return_sanctuary')a=state.me.a;if(['select_spell','select_style'].includes(act?.action))loadEditor();if(['spellbook','train_style'].includes(act?.action)){$('spellName').value=state.me.spell_name||'';$('styleName').value=state.me.style_name||''}if(['swap_weapon','equip','assign_backup','activate_favorite','temper','inscribe_words','forge_mythic'].includes(act?.action))loadAppearance();
+ let act=pending.shift();if(act)state=await api(act.action,act.extra);if(act?.action==='enter_station')openPanels('station');if(state.seed!==previousSeed||state.hub!==previousHub||act?.action==='return_sanctuary')a=state.me.a;if(['select_spell','select_style'].includes(act?.action))loadEditor();if(['spellbook','train_style'].includes(act?.action)){$('spellName').value=state.me.spell_name||'';$('styleName').value=state.me.style_name||''}if(['swap_weapon','equip','assign_backup','activate_favorite','temper','inscribe_words','forge_mythic','appearance'].includes(act?.action))loadAppearance();if(act?.action==='appearance')$('appearanceStatus').textContent='Saved · combat statistics unchanged';
  updateUI();minimap();try{AetherAudio.tick(state,a,AetherRenderer.makeProps(state))}catch{};if(performance.now()>errorUntil){$('error').textContent='';$('gameError').textContent='';$('quickError').textContent='';$('panelError').textContent=''}
  }catch(e){$('error').textContent=e.message;$('gameError').textContent=e.message;$('quickError').textContent=e.message;$('panelError').textContent=e.message;errorUntil=performance.now()+4500}
  finally{busy=false}
@@ -192,8 +192,11 @@ $('trainStyle').onclick=()=>{
 $('styleSlot').onchange=()=>{$('loadStyle').disabled=!state?.me.styles?.[$('styleSlot').value]};
 $('loadStyle').onclick=()=>queue('select_style',{slot:$('styleSlot').value});
 for(const id of ['move1','move2','move3','move4','condition1','condition2','condition3','condition4','augmentation'])$(id).onchange=previewStyle;
-const cosmetics={trim:['Bronze','Silver','Gold'],palette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],heraldry:['None','Sun','Raven','Cross','Star','Diamond','Crescent','Wolf','Tower','Flame'],guard:['Cross','Ring','Wing'],grip:['Leather','Cloth'],finish:['Matte','Polished'],style:['Plate','Cloth','Royal Plate']};
-for(const [key,values] of Object.entries(cosmetics)){let el=document.createElement('select');el.id=key;el.title=key;$('cosmetics').append(el);options(key,values)}
+const cosmetics={trim:['Bronze','Silver','Gold'],palette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],heraldry:['None','Sun','Raven','Cross','Star','Diamond','Crescent','Wolf','Tower','Flame'],guard:['Cross','Ring','Wing','None'],grip:['Leather','Cloth'],finish:['Matte','Polished'],style:['Plate','Cloth','Royal Plate']};
+const cosmeticLabels={trim:'Decorative trim',palette:'Color palette',heraldry:'Heraldry',guard:'Crossguard',grip:'Grip material',finish:'Metal finish',style:'Armor silhouette'};
+for(const [key,values] of Object.entries(cosmetics)){
+ const label=document.createElement('label'),el=document.createElement('select');label.id='cosmetic-label-'+key;label.textContent=cosmeticLabels[key];el.id=key;el.title=cosmeticLabels[key];label.append(el);$('cosmetics').append(label);options(key,values);
+}
 $('reforgeRelic').onclick=()=>queue('reforge',{form:$('relicForm').value});
 $('professionSave').onclick=()=>queue('profession',{value:$('profession').value});
 $('forgeMythic').onclick=()=>queue('forge_mythic',{material:$('mythicRecipe').value,slot:$('craftSlot').value});
@@ -233,20 +236,31 @@ $('loadSpell').onclick=()=>queue('select_spell',{slot:$('spellSlot').value});
 $('spellSave').onclick=()=>{const runes=selectedRunes();queue('spellbook',{runes,links:selectedLinks(runes),form:$('spellForm').value,modifier:$('spellModifier').value,slot:$('spellSlot').value,name:$('spellName').value})};
 $('stanceSave').onclick=()=>queue('stance',{value:$('stance').value,technique:$('technique').value});
 $('multiSave').onclick=()=>queue('multiclass',{value:$('multiclass').value});
-function appearanceParts(){return {head:$('headPart').value,cape:$('capePart').value,shoulders:$('shoulderPart').value}}
+const armorPartInputs={head:'headPart',cape:'capePart',shoulders:'shoulderPart',breastplate:'breastplatePart',faceplate:'faceplatePart'};
+function appearanceParts(){return Object.fromEntries(Object.entries(armorPartInputs).map(([key,id])=>[key,$(id).value]))}
+function swordFamily(gear){return ['Sword','Short Sword','Dagger','Greatsword'].includes(gear.kind)}
+function cosmeticPayload(slot){
+ const values=Object.fromEntries(Object.keys(cosmetics).filter(key=>slot==='armor'?['trim','palette','heraldry','style'].includes(key):!['heraldry','style'].includes(key)).map(key=>[key,$(key).value]));
+ if(slot==='armor')Object.assign(values,appearanceParts());
+ else if(swordFamily(state?.me?.[slot]||{kind:'Sword'}))Object.assign(values,{blade_style:$('bladeStyle').value,pommel_style:$('pommelStyle').value});
+ return values;
+}
 function paintArmor(){
- const slot=$('slot').value,canvas=$('armorPreview'),g=canvas.getContext('2d');
- $('armorParts').hidden=$('previewDirectionLabel').hidden=slot!=='armor';
- const gear={...(state?.me?.[slot]||{kind:'Sword',material:'Iron'}),...Object.fromEntries(Object.keys(cosmetics).map(key=>[key,$(key).value]))};
+ const slot=$('slot').value,canvas=$('armorPreview'),g=canvas.getContext('2d'),base=state?.me?.[slot]||{kind:'Sword',material:'Iron'};
+ const armor=slot==='armor',sword=!armor&&swordFamily(base);
+ $('armorParts').hidden=$('previewDirectionLabel').hidden=!armor;$('weaponParts').hidden=!sword;
+ for(const key of Object.keys(cosmetics))$('cosmetic-label-'+key).hidden=armor?['guard','grip','finish'].includes(key):['heraldry','style'].includes(key)||key==='guard'&&!sword;
+ const gear={...base,...cosmeticPayload(slot)};
  for(const [channel,id] of [['cloth_color','clothColor'],['trim_color','trimColor'],['metal_color','metalColor']]){
    if($('customColors').checked)gear[channel]=$(id).value;else delete gear[channel];
  }
- if(slot==='armor')gear.visual_parts=appearanceParts();
+ if(armor)gear.visual_parts=appearanceParts();
  g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;
  AetherRenderer.previewEquipment(g,gear,slot,state?.me?.ancestry||'Human',Number($('previewDirection').value));
 }
-for(const key of [...Object.keys(cosmetics),'headPart','capePart','shoulderPart','previewDirection','customColors','clothColor','trimColor','metalColor'])$(key).onchange=paintArmor;AetherRenderer.loaded.then(paintArmor);
-$('appearance').onclick=()=>queue('appearance',{slot:$('slot').value,...appearanceParts(),...Object.fromEntries(Object.keys(cosmetics).map(k=>[k,$(k).value])),...($('customColors').checked?{cloth_color:$('clothColor').value,trim_color:$('trimColor').value,metal_color:$('metalColor').value}:{reset_colors:true})});
+for(const key of [...Object.keys(cosmetics),...Object.values(armorPartInputs),'bladeStyle','pommelStyle','previewDirection','customColors','clothColor','trimColor','metalColor'])$(key).onchange=()=>{paintArmor();$('appearanceStatus').textContent='Preview only — save to apply'};
+AetherRenderer.loaded.then(paintArmor);
+$('appearance').onclick=()=>{$('appearanceStatus').textContent='Saving appearance…';queue('appearance',{slot:$('slot').value,...cosmeticPayload($('slot').value),...($('customColors').checked?{cloth_color:$('clothColor').value,trim_color:$('trimColor').value,metal_color:$('metalColor').value}:{reset_colors:true})})};
 const componentChoices={
  weapon:{profile:{Balanced:[1,1,1],Light:[.9,.85,.85],Heavy:[1.15,1.2,1.15]},balance:{Neutral:[1,1,1],Quick:[.95,1,.92],Guarded:[1,.95,1.05]},pommel:{Plain:[1,1,1],Weighted:[1.06,1.06,1.04],Decorated:[1,1,1]}},
  armor:{chest:{Balanced:[1,1],Light:[1.1,1.06],Reinforced:[.88,.94]},pauldrons:{Balanced:[1,1],Light:[1.04,1.02],Reinforced:[.95,.98]},greaves:{Balanced:[1,1],Light:[1.04,1.04],Reinforced:[.95,.97]}}
@@ -258,7 +272,7 @@ function refreshComponents(){
  const key=slot+':'+gear.id+':'+JSON.stringify(current);if(componentKey===key)return;componentKey=key;
  $('componentChoices').replaceChildren();
  for(const [name,choices] of Object.entries(componentChoices[componentCategory(slot)])){
-   const label=document.createElement('label'),select=document.createElement('select');label.textContent=name+' ';select.id='component-'+name;label.append(select);$('componentChoices').append(label);
+   const label=document.createElement('label'),select=document.createElement('select');label.textContent=({profile:'Attack profile',balance:'Handling',pommel:'Counterweight',chest:'Chest reinforcement',pauldrons:'Shoulder reinforcement',greaves:'Leg reinforcement'}[name]||name)+' ';select.id='component-'+name;label.append(select);$('componentChoices').append(label);
    options(select.id,Object.keys(choices));select.value=current[name]||Object.keys(choices)[0];select.onchange=previewComponents;
  }
  previewComponents();
@@ -275,9 +289,11 @@ function previewComponents(){
 }
 function loadAppearance(){
  if(!state)return;
+ $('appearanceStatus').textContent='';
  const gear=state.me[$('slot').value];
  for(const [key,values] of Object.entries(cosmetics))$(key).value=values.includes(gear[key])?gear[key]:values[0];
- for(const [key,id] of [['head','headPart'],['cape','capePart'],['shoulders','shoulderPart']])$(id).value=gear.visual_parts?.[key]||'Default';
+ for(const [key,id] of Object.entries(armorPartInputs))$(id).value=gear.visual_parts?.[key]||'Default';
+ $('bladeStyle').value=gear.blade_style||'Original';$('pommelStyle').value=gear.pommel_style||'Original';
  $('customColors').checked=Boolean(gear.cloth_color||gear.trim_color||gear.metal_color);
  for(const [key,id,fallback] of [['cloth_color','clothColor','#98282d'],['trim_color','trimColor','#d1a74e'],['metal_color','metalColor','#a7adb4']])$(id).value=gear[key]||fallback;
  paintArmor();refreshComponents();
@@ -361,7 +377,8 @@ function paintClass(){
 function paintCreation(){
  const stats={Warrior:[130,70,'Sword'],Berserker:[145,50,'Axe'],Paladin:[125,100,'Mace'],Rogue:[95,75,'Dagger'],Ranger:[100,90,'Bow'],Wizard:[85,150,'Staff'],Sorcerer:[90,140,'Staff'],Warlock:[100,125,'Scepter'],Cleric:[110,120,'Mace'],Necromancer:[90,135,'Scepter'],Summoner:[95,130,'Staff'],Druid:[105,115,'Staff'],Monk:[115,85,'Gauntlets'],Spellsword:[110,115,'Sword']};
  const profile=savedCharacters.find(p=>p.token===$('characterSlot').value),[hp,mana,kind]=stats[$('cls').value]||stats.Warrior;
- const appearance={material:'Iron',palette:$('creationPalette').value,heraldry:$('creationHeraldry').value,trim:$('creationTrim').value,style:$('creationArmor').value,finish:$('creationFinish').value,guard:$('creationGuard').value,grip:$('creationGrip').value,visual_parts:{head:$('creationHead').value,shoulders:$('creationShoulders').value,cape:$('creationCape').value}};
+ for(const id of ['creationBlade','creationPommel','creationGuard'])$(id).parentElement.hidden=!swordFamily({kind:profile?.weapon.kind||kind});
+ const appearance={material:'Iron',palette:$('creationPalette').value,heraldry:$('creationHeraldry').value,trim:$('creationTrim').value,style:$('creationArmor').value,finish:$('creationFinish').value,guard:$('creationGuard').value,grip:$('creationGrip').value,blade_style:$('creationBlade').value,pommel_style:$('creationPommel').value,visual_parts:{breastplate:$('creationBreastplate').value,faceplate:$('creationFaceplate').value,head:$('creationHead').value,shoulders:$('creationShoulders').value,cape:$('creationCape').value}};
  for(const [id,slot,gear] of [['creationArmorPreview','armor',profile?.armor||appearance],['creationWeaponPreview','weapon',profile?.weapon||{...appearance,kind}]]){
    const canvas=$(id),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=false;
    AetherRenderer.previewEquipment(ctx,gear,slot,$('ancestry').value==='Random'?'Human':$('ancestry').value,0);
@@ -791,7 +808,7 @@ function pollController(now){
  if(!padState)return;
  const {edge,navigate}=padState;
  if(!state){
-   const controls=[$('characterSlot'),$('name'),$('roomMode'),$('cls'),$('ancestry'),...Object.keys(creationFields).map($),$('room'),$('generateRoom'),$('enter')].filter(el=>!el.disabled);
+   const controls=[$('characterSlot'),$('name'),$('roomMode'),$('cls'),$('ancestry'),...Object.keys(creationFields).map($),$('room'),$('generateRoom'),$('enter')].filter(el=>!el.disabled&&el.getClientRects().length);
    const step=padState.inventoryStep||navigate;
    if(step){const index=controls.indexOf(document.activeElement);controls[(index<0?0:(index+step+controls.length)%controls.length)].focus()}
    if(edge(14)||edge(15))adjustPanel(edge(14)?-1:1);

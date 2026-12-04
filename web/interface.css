@@ -134,3 +134,14 @@ main:has(#game[style*="block"]){max-width:1800px;padding:10px}
 .party-chat p{margin:5px 0;line-height:1.4;overflow-wrap:anywhere}
 
 .party-member .primary:disabled{opacity:1;color:#dfccb0;cursor:default}
+#safe .armory-editor{grid-column:1/-1}
+.armory-grid{display:grid;grid-template-columns:minmax(190px,.8fr) minmax(0,1.4fr);gap:20px;align-items:start}
+.armory-preview{position:sticky;top:0;padding:12px;border:1px solid #816541;background:radial-gradient(ellipse,#4a3632,#16121a 75%)}
+#armorPreview{display:block;width:100%;height:auto;max-width:240px;margin:0 auto;background:transparent;border:0}
+.armory-fields #cosmetics,.armory-fields #armorParts,.armory-fields #weaponParts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
+.armory-fields h4{grid-column:1/-1;color:#e6c78d;margin:10px 0 4px;border-bottom:1px solid #58452f;padding-bottom:8px}
+.armory-fields [hidden]{display:none!important}
+@media(max-width:760px){.armory-grid{grid-template-columns:1fr}.armory-preview{position:static}}
+
+.creation-grid [hidden]{display:none!important}
+#appearanceStatus{min-height:1.3em;color:#c4d9b7;font-size:14px;margin:8px 0 0}

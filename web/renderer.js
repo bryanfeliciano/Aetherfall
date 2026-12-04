@@ -9,23 +9,6 @@
  const texCanvas=document.createElement('canvas');texCanvas.width=256;texCanvas.height=384;
  let texPixels=null;
  loaded.then(()=>{if(images.textures.naturalWidth){const g=texCanvas.getContext('2d',{willReadFrequently:true});g.drawImage(images.textures,0,0);texPixels=g.getImageData(0,0,256,384).data}});
- // Fixed architectural surfaces use their source-alpha runs for per-column occlusion.
- let archAlphaRuns=null;
- loaded.then(()=>{
-   const a=asset('CathedralArch');if(!a)return;
-   const canvas=document.createElement('canvas');canvas.width=a.w;canvas.height=a.h;
-   const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,a.w,a.h);
-   const pixels=g.getImageData(0,0,a.w,a.h).data;
-   archAlphaRuns=Array.from({length:a.w},(_,x)=>{
-     const runs=[];let start=-1;
-     for(let y=0;y<=a.h;y++){
-       const opaque=y<a.h&&pixels[(y*a.w+x)*4+3]>127;
-       if(opaque&&start<0)start=y;
-       if(!opaque&&start>=0){runs.push([start,y]);start=-1}
-     }
-     return runs;
-   });
- });
  const REGIONS={
    'Cathedral':{height:2.8,wall:16,floor:17,ceil:18,glow:'rgba(244,207,128,.25)',decor:[]},
    'Crypt of Embers':{height:1.25,wall:0,floor:4,ceil:7,glow:'rgba(255,142,46,.19)',decor:['Barrels','Torch','Crate','Brazier']},
@@ -45,6 +28,21 @@
  function drawAsset(g,id,x,y,w,h){const a=asset(id);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h);return !!a}
  function color(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
  // Apply material and cloth color channels to a cached, directional ally sprite.
+ function drawMetalPart(g,id,x,y,w,h,tint){
+   const a=asset(id);if(!a)return;
+   if(!tint){g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h);return}
+   const canvas=document.createElement('canvas');canvas.width=a.w;canvas.height=a.h;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,a.w,a.h);
+   const data=ctx.getImageData(0,0,a.w,a.h),rgb=color(tint);
+   for(let i=0;i<data.data.length;i+=4){
+     if(!data.data[i+3])continue;
+     const channels=data.data.subarray(i,i+3),max=Math.max(...channels),min=Math.min(...channels);
+     if(max-min>40||max<40)continue;
+     const shade=(channels[0]+channels[1]+channels[2])/450;
+     for(let c=0;c<3;c++)data.data[i+c]=Math.min(255,rgb[c]*shade);
+   }
+   ctx.putImageData(data,0,0);g.drawImage(canvas,x,y,w,h);
+ }
  function ally(id,armor){
    const key=id+JSON.stringify(armor);if(cache.has(key))return cache.get(key);
    const a=asset(id);if(!a)return null;
@@ -73,38 +71,54 @@
      if(channel){let shade=lum/128;for(let k=0;k<3;k++)d[i+k]=Math.min(255,channel[k]*shade)}
    }
    g.putImageData(data,0,0);
-   if(!id.startsWith('RoyalPlate')&&armor.heraldry&&armor.heraldry!=='None'&&[0,1,7].includes(Number(id.split(':')[1]))){
+   const parts=armor.visual_parts||{},dir=Number(id.split(':').at(-1));
+
+   {
+     const front=[0,1,7].includes(dir),side=[2,6].includes(dir);
+     const metalColor=armor.metal_color||null;
+     if(['Fluted','Brigandine','Ribbed'].includes(parts.breastplate)&&(front||side))
+       drawMetalPart(g,'Breast'+parts.breastplate,a.w*(side?.41:.30),a.h*.29,a.w*(side?.25:.40),a.h*.25,metalColor);
+     if(['Rounded','Fluted','Winged'].includes(parts.shoulders))
+       drawMetalPart(g,'Shoulder'+parts.shoulders,a.w*(side?.34:.20),a.h*.22,a.w*(side?.36:.60),a.h*.23,metalColor);
+     if(['Great Helm','Barbute'].includes(parts.head))
+       drawMetalPart(g,'Helmet'+parts.head.replaceAll(' ',''),a.w*.355,a.h*.035,a.w*.29,a.h*.22,metalColor);
+     if(parts.cape==='Cape'&&[3,4,5].includes(dir))drawAsset(g,'Cape',a.w*.21,a.h*.29,a.w*.58,a.h*.57);
+     if(parts.shoulders==='Mantle')drawAsset(g,'CustomMantle',a.w*.20,a.h*.23,a.w*.60,a.h*.22);
+     if(parts.head==='Hood'&&[0,1,7].includes(dir))drawAsset(g,'CustomHood',a.w*.36,a.h*.035,a.w*.28,a.h*.23);
+     if(parts.shoulders==='Pauldrons')drawAsset(g,'Pauldrons',a.w*.20,a.h*.23,a.w*.60,a.h*.20);
+     if(['Helm','Sallet'].includes(parts.head)&&[0,1,7].includes(dir))drawAsset(g,parts.head,a.w*.36,a.h*.04,a.w*.28,a.h*.21);
+     if(['Visor','Slit','Grille'].includes(parts.faceplate)&&front)
+       drawMetalPart(g,'Face'+parts.faceplate,a.w*.39,a.h*.095,a.w*.22,a.h*.135,metalColor);
+   }
+   if(!['Crescent','Wolf','Tower','Flame'].includes(armor.heraldry)&&armor.heraldry&&armor.heraldry!=='None'&&[0,1,7].includes(Number(id.split(':')[1]))){
      g.fillStyle=armor.trim_color||palette[1];const x=a.w/2,y=a.h*.32;
      if(armor.heraldry==='Cross'){g.fillRect(x-1,y-4,2,8);g.fillRect(x-4,y-1,8,2)}
      else if(armor.heraldry==='Diamond'){g.beginPath();g.moveTo(x,y-4);g.lineTo(x+4,y);g.lineTo(x,y+4);g.lineTo(x-4,y);g.fill()}
      else if(armor.heraldry==='Raven'){g.fillRect(x-4,y-2,8,2);g.fillRect(x-1,y,2,4)}
      else {g.fillRect(x-2,y-2,4,4);g.fillRect(x-4,y-1,8,2);g.fillRect(x-1,y-4,2,8)}
    }
-   const parts=armor.visual_parts||{},dir=Number(id.split(':').at(-1));
    if(['Crescent','Wolf','Tower','Flame'].includes(armor.heraldry)&&[0,1,7].includes(dir))
-     drawAsset(g,'Custom'+armor.heraldry,a.w*.40,a.h*.26,a.w*.20,a.h*.17);
-
-   if(!id.startsWith('Paloma')){
-     if(parts.cape==='Cape'&&[3,4,5].includes(dir))drawAsset(g,'Cape',a.w*.21,a.h*.29,a.w*.58,a.h*.57);
-     if(parts.shoulders==='Mantle')drawAsset(g,'CustomMantle',a.w*.20,a.h*.23,a.w*.60,a.h*.22);
-     if(parts.head==='Hood'&&[0,1,7].includes(dir))drawAsset(g,'CustomHood',a.w*.36,a.h*.035,a.w*.28,a.h*.23);
-     if(parts.shoulders==='Pauldrons')drawAsset(g,'Pauldrons',a.w*.20,a.h*.23,a.w*.60,a.h*.20);
-     if(['Helm','Sallet'].includes(parts.head)&&[0,1,7].includes(dir))drawAsset(g,parts.head,a.w*.36,a.h*.04,a.w*.28,a.h*.21);
-   }
+     drawAsset(g,'Custom'+armor.heraldry,a.w*.40,a.h*.34,a.w*.20,a.h*.17);
    const result={img:b,x:0,y:0,w:b.width,h:b.height};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
  }
  function weaponAsset(id,gear){
    const a=asset(id);if(!a)return null;
    const affinity={Flame:'#c47c4d',Frost:'#a9d8e5',Storm:'#a8a0e4',Venom:'#85bb7d',Radiance:'#e4cf8a',Void:'#8e76a9'}[gear.affinity];
    const tint=gear.metal_color||affinity||(gear.material==='Obsidian'?'#54445f':gear.material==='Silver'?'#d0d6dc':gear.material==='Steel'?'#b8bfc9':null);
-   const decorated=gear.trim&&gear.trim!=='Bronze'||gear.grip==='Cloth'||['Ring','Wing'].includes(gear.guard)||gear.palette&&gear.palette!=='Ash';
+   const decorated=gear.trim&&gear.trim!=='Bronze'||gear.grip==='Cloth'||['Ring','Wing','None'].includes(gear.guard)||gear.blade_style&&gear.blade_style!=='Original'||gear.pommel_style&&gear.pommel_style!=='Original'||gear.palette&&gear.palette!=='Ash';
    if(!tint&&gear.finish!=='Polished'&&!decorated)return a;
-   const key='weapon:'+id+':'+JSON.stringify([tint,gear.finish,gear.trim,gear.grip,gear.guard,gear.palette,gear.cloth_color,gear.trim_color]);if(cache.has(key))return cache.get(key);
+   const key='weapon:'+id+':'+JSON.stringify([tint,gear.finish,gear.trim,gear.grip,gear.guard,gear.palette,gear.cloth_color,gear.trim_color,gear.blade_style,gear.pommel_style]);if(cache.has(key))return cache.get(key);
    const canvas=document.createElement('canvas');canvas.width=a.w;canvas.height=a.h;
    const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,a.w,a.h);
    const data=g.getImageData(0,0,a.w,a.h),pixels=data.data,rgb=color(tint||'#b9bfc4');
    for(let i=0;i<pixels.length;i+=4){if(!pixels[i+3])continue;let max=Math.max(pixels[i],pixels[i+1],pixels[i+2]),min=Math.min(pixels[i],pixels[i+1],pixels[i+2]);if(max-min<30&&max>48){let lum=(pixels[i]+pixels[i+1]+pixels[i+2])/3/160*(gear.finish==='Polished'?1.15:1);for(let c=0;c<3;c++)pixels[i+c]=Math.min(255,rgb[c]*lum)}}
-   const swordPose=id.startsWith('SwordPose:')?[[133,164,.13],[118,108,.48],[113,151,-1.1],[135,165,.25]][Number(id.split(':')[1])]:null;
+   const poseFamily=id.split(':')[0],frame=Number(id.split(':')[1]);
+   const poseData={
+     SwordPose:[[133,164,177,38,111,226],[118,108,188,8,79,164],[113,151,15,115,171,170],[135,165,185,48,111,226]],
+     DaggerPose:[[105,158,68,86,129,216],[93,102,140,38,60,148],[73,151,6,109,null,null],[105,158,68,86,129,216]],
+     GreatswordPose:[[127,181,7,80,null,null],[104,124,150,34,null,null],[145,169,6,63,null,null],[126,166,22,49,null,null]]
+   }[poseFamily]?.[frame];
+   const swordPose=poseData?[poseData[0],poseData[1],Math.atan2(poseData[2]-poseData[0],poseData[1]-poseData[3])]:null;
    const grip=color(gear.cloth_color||(PALETTES[gear.palette]||PALETTES.Ash)[0]);
    const trim=color(gear.trim_color||(gear.trim==='Gold'?'#d5ae59':gear.trim==='Silver'?'#c8ced5':'#9e8054'));
    for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++){
@@ -120,13 +134,53 @@
      }
    }
    g.putImageData(data,0,0);
-   if(['Sword','ArmingSword','Dagger','Greatsword'].includes(id)&&['Ring','Wing'].includes(gear.guard)){
-     g.clearRect(0,37,a.w/2-5,8);g.clearRect(a.w/2+5,37,a.w/2-5,8);
-     drawAsset(g,'Custom'+gear.guard+'Guard',a.w*.26,30,a.w*.48,20);
+   const swordIcon=['Sword','ArmingSword','Dagger','Greatsword'].includes(id);
+   const metalColor=gear.metal_color||affinity||null;
+   const trimColor=gear.trim_color||(gear.trim==='Gold'?'#d5ae59':gear.trim==='Silver'?'#c8ced5':null);
+   if(swordIcon){
+     const cx=a.w/2,guardY=41;
+     if(['Broad','Tapered','Flamberge','Curved'].includes(gear.blade_style)){
+       g.clearRect(0,45,a.w,a.h-45);
+       const bw=id==='Greatsword'?56:34;
+       g.save();g.translate(cx,guardY+3);g.rotate(Math.PI);
+       drawMetalPart(g,'Blade'+gear.blade_style,-bw/2,-(a.h-guardY-5),bw,a.h-guardY-5,metalColor);g.restore();
+     }
+     if(['Ring','Wing','None'].includes(gear.guard)){
+       g.clearRect(0,37,cx-5,8);g.clearRect(cx+5,37,cx-5,8);
+       if(gear.guard!=='None')drawMetalPart(g,'Custom'+gear.guard+'Guard',cx-a.w*.24,30,a.w*.48,20,trimColor);
+     }
+     if(['Wheel','Faceted','Stopper','None'].includes(gear.pommel_style)){
+       g.clearRect(cx-13,0,26,14);
+       if(gear.pommel_style!=='None')drawMetalPart(g,'Pommel'+gear.pommel_style,cx-9,0,18,18,trimColor);
+     }
    }
-   if(swordPose&&['Ring','Wing'].includes(gear.guard)){
-     const [cx,cy,angle]=swordPose;g.save();g.translate(cx,cy);g.rotate(angle);
-     drawAsset(g,'Custom'+gear.guard+'Guard',-27,-13,54,26);g.restore();
+   if(swordPose){
+     const [cx,cy,angle]=swordPose,tip=poseData.slice(2,4),pommel=poseData.slice(4,6);
+     const bladeWidth=poseFamily==='GreatswordPose'?65:poseFamily==='DaggerPose'?24:36;
+     const guardWidth=poseFamily==='GreatswordPose'?80:poseFamily==='DaggerPose'?42:54;
+     if(['Broad','Tapered','Flamberge','Curved'].includes(gear.blade_style)){
+       const dx=tip[0]-cx,dy=tip[1]-cy,length=Math.hypot(dx,dy),rotation=Math.atan2(dx,-dy);
+       if(poseFamily==='GreatswordPose'){
+         const outline=[
+           [[0,65],[35,69],[156,154],[150,177],[97,190],[0,118]],
+           [[90,28],[171,28],[145,135],[64,111]],
+           [[0,48],[120,88],[142,140],[127,173],[0,146]],
+           [[15,40],[45,40],[159,136],[164,157],[97,184],[15,97]]
+         ][frame];
+         g.save();g.globalCompositeOperation='destination-out';g.beginPath();
+         outline.forEach(([x,y],index)=>index?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();g.restore();
+       }
+       g.save();g.translate(cx,cy);g.rotate(rotation);g.clearRect(-bladeWidth/2-5,-length-10,bladeWidth+10,length+2);
+       drawMetalPart(g,'Blade'+gear.blade_style,-bladeWidth/2,-length,bladeWidth,length-3,metalColor);g.restore();
+     }
+     if(['Ring','Wing','None'].includes(gear.guard)){
+       g.save();g.translate(cx,cy);g.rotate(angle);g.clearRect(-guardWidth/2-5,-7,guardWidth/2,14);g.clearRect(5,-7,guardWidth/2,14);
+       if(gear.guard!=='None')drawMetalPart(g,'Custom'+gear.guard+'Guard',-guardWidth/2,-guardWidth*.24,guardWidth,guardWidth*.48,trimColor);g.restore();
+     }
+     if(pommel[0]!==null&&['Wheel','Faceted','Stopper','None'].includes(gear.pommel_style)){
+       g.clearRect(pommel[0]-7,pommel[1]-7,14,14);
+       if(gear.pommel_style!=='None')drawMetalPart(g,'Pommel'+gear.pommel_style,pommel[0]-9,pommel[1]-9,18,18,trimColor);
+     }
    }
    const result={img:canvas,x:0,y:0,w:a.w,h:a.h};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
  }
@@ -142,7 +196,6 @@
      for(const station of state.stations||[])worldProps.push({...station,station:station.id});
      for(const [x,y] of [[8,8],[8,11],[16,8],[16,11]])worldProps.push({kind:'Brazier',x,y,size:.85});
      worldProps.push({kind:'Anvil',x:4.6,y:4.5,size:.7});
-     for(const x of [7,12,17])worldProps.push({kind:'CathedralArch',x,y:9.5,size:2.65});
      for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+' · '+(gate.layout||'Dungeon')+(gate.encounter?' · '+gate.encounter:'')+(gate.available?' · OPEN':' · CLEARED'),gate:true});
      return worldProps;
    }
@@ -184,7 +237,7 @@
    if(!texPixels){g.fillStyle='#25212a';g.fillRect(0,0,W,H/2);g.fillStyle='#39302b';g.fillRect(0,H/2,W,H/2);return}
    const w=320,h=180,out=plane.data,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,k=Math.tan(.525);
    const floorTile=region.floor,ceilTile=region.ceil;
-   for(let y=0;y<h;y++){
+   for(let y=region.wall===16?h/2:0;y<h;y++){
      const lower=y>=h/2,dist=(w*.5/k)*(lower?.5:(region.height||1)-.5)/Math.max(1,Math.abs(y+.5-h/2));
      let wx=p.x+dist*(fx-rx*k),wy=p.y+dist*(fy-ry*k),dx=dist*rx*k*2/w,dy=dist*ry*k*2/w;
      const tile=lower?floorTile:ceilTile;
@@ -202,60 +255,18 @@
    }
    bg.putImageData(plane,0,0);g.drawImage(backdrop,0,0,W,H);
  }
- function fixedArchColumn(arch,p,dx,dy){
-   if(Math.abs(dx)<1e-8)return null;
-   const depth=(arch.x-p.x)/dx;
-   if(depth<=.12||!Number.isFinite(depth))return null;
-   const width=arch.size*192/168;
-   const offset=(p.y+dy*depth-arch.y)/width+.5;
-   if(offset<0||offset>=1)return null;
-   return {depth,offset};
- }
- function drawFixedArches(g,props,p,fx,fy,rx,ry,scale,z){
-   const arches=props.filter(prop=>prop.kind==='CathedralArch');
-   const sprite=asset('CathedralArch');
-   if(!arches.length||!sprite||!archAlphaRuns)return null;
-   const W=g.canvas.width,H=g.canvas.height,occlusion=Array.from({length:Math.ceil(W/2)},()=>[]);
-   // Parallel vertical planes are sorted far-to-near per camera side. No
-   // rotation or camera-facing billboard can occur whilst crossing an arch.
-   for(const arch of arches.sort((a,b)=>Math.abs(b.x-p.x)-Math.abs(a.x-p.x))){
-     if(Math.abs(arch.x-p.x)<.12)continue;
-     for(let x=0;x<W;x+=2){
-       const camera=(x+.5-W/2)/scale,hit=fixedArchColumn(arch,p,fx+rx*camera,fy+ry*camera);
-       if(!hit||hit.depth>=z[x])continue;
-       const height=scale*arch.size/hit.depth,top=H/2-scale*(arch.size-.5)/hit.depth;
-       const u=Math.min(sprite.w-1,Math.floor(hit.offset*sprite.w));
-       for(const [first,last] of archAlphaRuns[u]){
-         const upper=Math.max(0,top+first/sprite.h*height),lower=Math.min(H,top+last/sprite.h*height);
-         if(lower<=upper)continue;
-         const sy=(upper-top)/height*sprite.h,sh=(lower-upper)/height*sprite.h;
-         g.drawImage(sprite.img,sprite.x+u,sprite.y+sy,1,sh,x,upper,2,lower-upper);
-         occlusion[x>>1].push({upper,lower,depth:hit.depth});
-       }
-     }
-   }
-   return occlusion;
- }
- function spriteStrip(g,sprite,u,sw,x,top,height,depth,occlusion){
-   if(!occlusion?.[x>>1]?.length){
-     g.drawImage(sprite.img,sprite.x+u,sprite.y,sw,sprite.h,x,top,2,height);return;
-   }
-   let spans=[[Math.max(0,top),Math.min(g.canvas.height,top+height)]];
-   for(const blocker of occlusion[x>>1]){
-     if(blocker.depth>=depth)continue;
-     spans=spans.flatMap(([start,end])=>blocker.lower<=start||blocker.upper>=end?[[start,end]]:[
-       ...(blocker.upper>start?[[start,blocker.upper]]:[]),
-       ...(blocker.lower<end?[[blocker.lower,end]]:[])
-     ]);
-   }
-   for(const [start,end] of spans){
-     if(end<=start)continue;
-     g.drawImage(sprite.img,sprite.x+u,sprite.y+(start-top)/height*sprite.h,sw,(end-start)/height*sprite.h,x,start,2,end-start);
-   }
+ function drawNightSky(g,a,W,H){
+   const sky=asset('SanctuarySky');
+   if(!sky){g.fillStyle='#11162e';g.fillRect(0,0,W,H/2);return}
+   const field=sky.w*1.05/(Math.PI*2),start=((a/(Math.PI*2)*sky.w-field/2)%sky.w+sky.w)%sky.w;
+   const first=Math.min(field,sky.w-start),screen=W*first/field;
+   g.drawImage(sky.img,sky.x+start,sky.y,first,sky.h,0,0,screen,H/2);
+   if(first<field)g.drawImage(sky.img,sky.x,sky.y,field-first,sky.h,screen,0,W-screen,H/2);
  }
  function draw(g,state,a,elapsed,flashType,inputMode="keyboard",externalHud=false){
    const W=g.canvas.width,H=g.canvas.height,p=state.me,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,scale=(W/2)/Math.tan(.525),z=new Float32Array(W);
    const region=regionFor(state);g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,region,W,H,state.layout==='Pit'?state.map:null);
+   if(state.hub)drawNightSky(g,a,W,H);
    const tex=images.textures,wallTile=region.wall;
    const props=makeProps(state);
    for(let x=0;x<W;x+=2){
@@ -282,7 +293,6 @@
      glow.addColorStop(0,torch.kind==='Altar'?'rgba(70,185,220,.17)':region.glow);
      glow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=glow;g.fillRect(x-rad,y-rad,2*rad,2*rad);
    }
-   const archOcclusion=drawFixedArches(g,props,p,fx,fy,rx,ry,scale,z);
    const things=[
       ...state.enemies.map(e=>({...e,type:'enemy',size:e.kind==='Dragon'?2.25:e.kind==='Hydra'?2.3:e.kind==='Manticore'?1.9:e.kind==='Lich'?1.6:e.kind==='Hydra Head'?.75:e.kind==='Phylactery'?.72:e.kind==='Warden'?1.05:e.kind==='Mimic'?.62:.84})),
       ...state.others.filter(e=>e.hp>0).map(e=>({...e,kind:'ally',type:'ally',size:.85})),
@@ -290,7 +300,7 @@
       ...(state.traps||[]).filter(t=>t.state==='armed').map(t=>({...t,kind:'icon:'+t.rune,type:'trap',size:.30})),
       ...(state.hazards||[]).map(e=>({...e,kind:'RuneBurst',type:'trap',size:.8})),
       ...(state.boss_markers||[]).map(e=>({...e,type:'prop'})),
-      ...props.filter(e=>e.kind!=='CathedralArch').map(e=>({...e,type:'prop'}))
+      ...props.map(e=>({...e,type:'prop'}))
    ].map(e=>({...e,depth:(e.x-p.x)*fx+(e.y-p.y)*fy,lateral:(e.x-p.x)*rx+(e.y-p.y)*ry})).sort((a,b)=>b.depth-a.depth);
    for(const e of things){
      if(e.depth<=.09||Math.abs(e.lateral/e.depth)>1.5)continue;
@@ -336,7 +346,7 @@
        const u=Math.max(0,Math.min(sprite.w-1,Math.floor((x-left)/w*sprite.w)));
        if(e.type==='trap'){
          g.save();g.globalAlpha=.86;g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,base-h*.32,2,h*.32);g.restore()
-       }else spriteStrip(g,sprite,u,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),x,top,h,e.depth,archOcclusion);
+       }else g.drawImage(sprite.img,sprite.x+u,sprite.y,Math.min(sprite.w-u,Math.max(1,2/w*sprite.w)),sprite.h,x,top,2,h);
      }
      const cx=Math.floor(center);if(e.type==='enemy'&&cx>=0&&cx<W&&e.depth<z[cx]){
        const barTop=Math.max(24,top-8);g.fillStyle='#281c20';g.fillRect(cx-17,barTop,34,4);
@@ -439,5 +449,5 @@
      const a=weaponAsset(id,gear);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,W,H);
    }
  }
- window.AetherRenderer={draw,drawAsset,loaded,makeProps,previewEquipment,fixedArchColumn};
+ window.AetherRenderer={draw,drawAsset,loaded,makeProps,previewEquipment};
 })();

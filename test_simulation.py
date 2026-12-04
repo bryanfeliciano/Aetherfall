@@ -447,6 +447,31 @@ class ComponentAndMigrationTests(unittest.TestCase):
         self.assertEqual(p['materials'],1)
         s.sanctuary('assemble_equipment',{'slot':'armor','components':{'chest':'Reinforced','pauldrons':'Balanced','greaves':'Balanced'}},'assembler',p,r)
         self.assertEqual(p['materials'],0);self.assertLess(s.component_factors(p['armor'],'armor')[0],1)
+    def test_cosmetic_components_leave_combat_statistics_unchanged(self):
+        r=s.new_room();p=s.new_player({'ancestry':'Human'},'cosmetic-stat-test');r['players']={'cosmetic-stat-test':p}
+        p['materials']=8
+        s.sanctuary('assemble_equipment',{'slot':'weapon','components':{'profile':'Heavy','balance':'Quick','pommel':'Weighted'}},'cosmetic-stat-test',p,r)
+        s.sanctuary('assemble_equipment',{'slot':'armor','components':{'chest':'Reinforced','pauldrons':'Light','greaves':'Balanced'}},'cosmetic-stat-test',p,r)
+        before_weapon=s.component_factors(p['weapon'],'weapon');before_armor=s.component_factors(p['armor'],'armor')
+        materials=p['materials'];weapon_id=p['weapon']['id'];durability=p['weapon']['durability'];base_value=s.value(p['weapon'])
+        s.combat_action('attack',p,r,time.monotonic());before_strike={key:p['strike'][key] for key in ('damage','range','signature')}
+        p.update(strike=None,last=0,stamina=100)
+        s.sanctuary('appearance',{'slot':'weapon','blade_style':'Curved','pommel_style':'Wheel','guard':'None','palette':'Azure','trim':'Gold','metal_color':'#99aabb','components':{'profile':'Light'}},'cosmetic-stat-test',p,r)
+        s.sanctuary('appearance',{'slot':'armor','head':'Great Helm','breastplate':'Fluted','faceplate':'Grille','shoulders':'Winged','heraldry':'Wolf','palette':'Crimson'},'cosmetic-stat-test',p,r)
+        self.assertEqual(p['weapon']['blade_style'],'Curved');self.assertEqual(p['weapon']['pommel_style'],'Wheel')
+        self.assertEqual(p['weapon']['guard'],'None');self.assertEqual(p['armor']['visual_parts']['faceplate'],'Grille')
+        self.assertEqual(p['armor']['visual_parts']['breastplate'],'Fluted')
+        self.assertEqual(s.component_factors(p['weapon'],'weapon'),before_weapon)
+        self.assertEqual(s.component_factors(p['armor'],'armor'),before_armor)
+        self.assertEqual(p['materials'],materials);self.assertEqual(p['weapon']['id'],weapon_id)
+        self.assertEqual(p['weapon']['durability'],durability-1)
+        self.assertEqual(s.value(p['weapon']),base_value)
+        s.combat_action('attack',p,r,time.monotonic()+1)
+        self.assertEqual({key:p['strike'][key] for key in before_strike},before_strike)
+        restored=s.new_player({},'cosmetic-stat-test')
+        self.assertEqual(restored['weapon']['blade_style'],'Curved')
+        self.assertEqual(restored['armor']['visual_parts']['shoulders'],'Winged')
+
     def test_legacy_grimoire_survives_migration(self):
         p=s.new_player({'cls':'Wizard'},'old-circle')
         p.update(runes=['Flame','Frost','Storm'],spell_form='Nova',spell_modifier='Focus')

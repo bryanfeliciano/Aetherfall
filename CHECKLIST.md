@@ -13,7 +13,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Mythic bosses and regional enemies | T | Four boss encounters, staged attacks, regional abilities, Hydra and Lich objectives tested; live playtest/balance pending |
 | Mythic materials and provenance | T | Finite loot, persistent stock, elemental gear and forging validation tested |
 | Classes, multidiscipline and progression | P | 14 class powers, stat sets, secondary power and class loot; deeper skill trees and feats pending |
-| Modular equipment and EP | P | Per-slot editing, material upgrades, original modular crests, guards, hood/mantle, customization previews and salvage; full direction-specific modular artwork pending |
+| Modular equipment and EP | P | Per-slot editing, material upgrades, original modular blades, pommels, guards, breastplates, faceplates, helmets, shoulder pieces and heraldry, visual-only customization previews and salvage; full direction-specific modular artwork pending |
 | Inventory, pack, bag | T | Capacity test |
 | Rune spellcraft | P | Four-ring linked compiler, forms/modifiers/mastery, named grimoire and six recognized glyphs; general arbitrary graph drawing pending |
 | Martial customization | P | Conditional moves, three saved profiles, eight moves, augmentation unlocks; richer pose sets pending |
@@ -21,7 +21,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Cooperative professions | T | Targeted equipment request, exact ownership, specialist station, refund, restart and concurrent repeat acceptance tested; expanded shared experimental recipes and live UI pending |
 | Gothic entry menu and workshop interfaces | I | Full-screen tabbed workspace, data-driven HUD, inventory inspector and sprite previews; live browser verification pending |
 | Full dungeon-clear restoration | T | Living party HP, mana, stamina, harmful statuses; optional mimic cannot repeat refill |
-| Sanctuary and merchants | T | Cathedral hub, physical gates, twelve range-validated service stations and service-specific panels; live browser test pending |
+| Sanctuary and merchants | T | Open starry cathedral, arch-free rendering regression, physical gates, twelve range-validated service stations; live browser test pending |
 | Character creation | T | Four account-owned slots, names, class/ancestry/talent/profession, appearance and HTTP validation |
 | Bank and profile persistence | T | Shared account vault, prior token migration and restart tests |
 | Aether Exchange | T | Escrow purchase and repeat rejection |

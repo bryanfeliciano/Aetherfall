@@ -25,6 +25,16 @@ ANCESTRIES=['Human','Elf','Dwarf','Orc','Gnome','Revenant','Dragonborn','Paloma'
 STANDARD_ANCESTRIES=[name for name in ANCESTRIES if name!='Paloma']
 HERALDRIES=['None','Sun','Raven','Cross','Star','Diamond','Crescent','Wolf','Tower','Flame']
 ARMOR_STYLES=['Plate','Cloth','Royal Plate']
+COSMETIC_GUARDS=['Cross','Ring','Wing','None']
+COSMETIC_BLADES=['Original','Broad','Tapered','Flamberge','Curved']
+COSMETIC_POMMELS=['Original','Wheel','Faceted','Stopper','None']
+ARMOR_VISUALS={
+    'head':['Default','Helm','Sallet','Hood','Great Helm','Barbute'],
+    'cape':['Default','Cape'],
+    'shoulders':['Default','Pauldrons','Mantle','Rounded','Fluted','Winged'],
+    'breastplate':['Default','Fluted','Brigandine','Ribbed'],
+    'faceplate':['Default','Visor','Slit','Grille'],
+}
 
 def ancestry_multiplier(player):
     # A deliberate challenge ancestry: no compensation or special bonuses.

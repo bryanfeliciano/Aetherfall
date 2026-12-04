@@ -1,4 +1,6 @@
-# Aetherfall Alpha 0.13 development preview
+# Aetherfall Alpha 0.14 private beta preview
+
+Alpha 0.14 introduces a starry open-air sanctuary and removes freestanding arch render objects. The Armory has free cosmetic weapon and armor components with live previews, plus separate functional tuning. BETA_DEPLOYMENT.md contains Windows, LAN and private HTTPS deployment instructions.
 
 Alpha 0.13 adds four character slots and a shared account vault, creator customization, private party hosting/joining/resuming, chat, positional pings and original modular equipment art. See the README for setup and party flow.
 

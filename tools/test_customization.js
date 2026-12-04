@@ -9,14 +9,14 @@ for(const file of ['assets/manifest.js','renderer.js'])vm.runInThisContext(fs.re
  await AetherRenderer.loaded;
  await new Promise(resolve=>setImmediate(resolve));
  const variants=[
-  {label:'Crimson · Wolf',palette:'Crimson',heraldry:'Wolf',style:'Royal Plate',trim:'Gold',guard:'Ring',grip:'Cloth',finish:'Polished',visual_parts:{head:'Helm',shoulders:'Mantle'}},
-  {label:'Azure · Crescent',palette:'Azure',heraldry:'Crescent',style:'Cloth',trim:'Silver',guard:'Wing',grip:'Cloth',finish:'Polished',visual_parts:{head:'Hood',shoulders:'Mantle'}},
-  {label:'Verdant · Tower',palette:'Verdant',heraldry:'Tower',style:'Plate',trim:'Bronze',guard:'Cross',grip:'Leather',finish:'Matte',visual_parts:{head:'Sallet',shoulders:'Pauldrons'}},
-  {label:'Ivory · Flame',palette:'Ivory',heraldry:'Flame',style:'Royal Plate',trim:'Gold',guard:'Wing',grip:'Cloth',finish:'Polished',visual_parts:{head:'Default',shoulders:'Default'}}
+  {label:'Crimson · Wolf',palette:'Crimson',heraldry:'Wolf',style:'Royal Plate',trim:'Gold',guard:'Ring',grip:'Cloth',finish:'Polished',blade_style:'Broad',pommel_style:'Wheel',visual_parts:{head:'Great Helm',faceplate:'Grille',breastplate:'Fluted',shoulders:'Winged'}},
+  {label:'Azure · Crescent',palette:'Azure',heraldry:'Crescent',style:'Cloth',trim:'Silver',guard:'Wing',grip:'Cloth',finish:'Polished',blade_style:'Curved',pommel_style:'Faceted',visual_parts:{head:'Barbute',faceplate:'Slit',breastplate:'Brigandine',shoulders:'Rounded'}},
+  {label:'Verdant · Tower',palette:'Verdant',heraldry:'Tower',style:'Plate',trim:'Bronze',guard:'None',grip:'Leather',finish:'Matte',blade_style:'Tapered',pommel_style:'Stopper',visual_parts:{head:'Sallet',faceplate:'Visor',breastplate:'Ribbed',shoulders:'Fluted'}},
+  {label:'Ivory · Flame',palette:'Ivory',heraldry:'Flame',style:'Royal Plate',trim:'Gold',guard:'Cross',grip:'Cloth',finish:'Polished',blade_style:'Flamberge',pommel_style:'None',visual_parts:{head:'Default',shoulders:'Default'}}
  ];
  const montage=createCanvas(1000,574),g=montage.getContext('2d');
  g.fillStyle='#171319';g.fillRect(0,0,1000,574);g.fillStyle='#e8ca94';g.font='bold 25px Georgia';g.fillText('AETHERFALL · MODULAR EQUIPMENT',30,40);
- g.fillStyle='#bba98b';g.font='15px Georgia';g.fillText('Actual game sprite previews · armor, crest, headpiece, guard, grip and trim',30,65);
+ g.fillStyle='#bba98b';g.font='15px Georgia';g.fillText('Actual game sprite previews · Interchangeable blades, pommels, guards and armor plates · visual-only',30,65);
  const signatures=new Set(),weaponSignatures=new Set();
  for(const [index,v] of variants.entries()){
   const x=25+index*245,y=95;g.fillStyle='#221c24';g.fillRect(x,y,225,450);g.strokeStyle='#765c3d';g.strokeRect(x,y,225,450);
@@ -28,7 +28,7 @@ for(const file of ['assets/manifest.js','renderer.js'])vm.runInThisContext(fs.re
   assert(ac.getImageData(0,0,112,160).data.some((n,i)=>i%4===3&&n>0));
   assert(sc.getImageData(0,0,80,160).data.some((n,i)=>i%4===3&&n>0));
   g.imageSmoothingEnabled=false;g.drawImage(armor,x+55,y+50,112,160);g.drawImage(sword,x+72,y+225,80,160);
-  g.font='13px Georgia';g.fillStyle='#d7c3a3';g.fillText(v.style+' · '+v.guard+' guard',x+12,y+414);g.fillText(v.trim+' trim · '+v.grip+' grip',x+12,y+435);
+  g.font='13px Georgia';g.fillStyle='#d7c3a3';g.fillText(v.blade_style+' · '+v.guard+' guard',x+12,y+414);g.fillText(v.pommel_style+' pommel · '+v.trim+' trim',x+12,y+435);
  }
  assert.equal(signatures.size,variants.length);assert.equal(weaponSignatures.size,variants.length);
  if(process.argv[2])fs.writeFileSync(process.argv[2],montage.toBuffer('image/png'));

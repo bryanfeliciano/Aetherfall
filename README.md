@@ -1,4 +1,4 @@
-# Aetherfall — Alpha 0.13 development preview
+# Aetherfall — Alpha 0.14 private beta preview
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -12,13 +12,13 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 6. Choose a name, private room code, class and ancestry. Paloma, the rotund, decidedly unheroic pigeon-headed humanoid, is available alongside the other seven ancestries. Paloma is an opt-in meme ancestry with 35% lower maximum health, maximum mana, damage, movement speed and resource regeneration; no random new character receives it. Existing characters retain their saved ancestry; use a different browser profile to create another character. Join the room. You begin inside the cathedral sanctuary. Follow the nave to the glowing gate and face it, then press G (controller D-pad up) to ready your party. The Ready / enter next gate button is a convenient alternative.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
-## Upgrade from Alpha 0.2–0.12
+## Upgrade from Alpha 0.2–0.13
 
 Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields, including a class-appropriate sidearm and a favorites list. Keep the old folder and database backup until you have confirmed the upgrade. If the browser displays an older interface, refresh it with Ctrl+F5.
 
-## Character creation and private parties (Alpha 0.13)
+## Character creation and private parties (Alpha 0.14)
 
-Choose Create new character in the starting ledger, then name, class, ancestry, profession and starting talent. Vitality adds 10 base HP, Attunement adds 10 base mana, and Resolve reduces guard damage. Choose armor style, headpiece, shoulders, cape, palette, heraldry, trim, grip and guard with live sprite previews. The starting outfit remains editable at the Armory. Existing characters retain their equipment and progression.
+Choose Create new character in the starting ledger, then name, class, ancestry, profession and starting talent. Vitality adds 10 base HP, Attunement adds 10 base mana, and Resolve reduces guard damage. Choose armor silhouette, helmet, faceplate, breastplate, pauldrons, cape, palette, heraldry, trim, grip, crossguard, blade style and pommel with live sprite previews. Sword-family shape options are shown for relevant weapons. The starting outfit remains editable at the Armory. All appearance changes are free and purely cosmetic. The separate Performance tuning section changes combat stats only through functional crafting. Existing characters retain their equipment and progression.
 
 Up to four saved characters share one account vault. Their progression, inventory and ancestral histories are independent. The original browser token becomes the account owner on migration. Use the same browser profile and server address to recover your character list. When upgrading a previous active expedition, choose Resume expedition and enter its original room code (often CRYPT). The account uses local bearer credentials; clearing browser data loses that credential.
 
@@ -31,14 +31,16 @@ Open Party in gameplay to see the roster, HP, connection and ready state, leader
 
 ## Private multiplayer
 
+See [BETA_DEPLOYMENT.md](BETA_DEPLOYMENT.md) for complete Windows, LAN and private HTTPS/VPN deployment instructions, including the new single-interface private launcher.
+
 - LAN: use Start_Private_Multiplayer.bat on the host. Run ipconfig and find the host's private IPv4 address. Friends open http://HOST_IP:8080 and enter the same room code. Allow Python through the private Windows firewall profile if prompted. Each player should use a separate browser profile or device.
 - Remote private networking: install and configure a trusted private VPN such as Tailscale on the host and friends' devices. Use the host's VPN IP in the URL above. Limit network access to invited friends. HTTP traffic is unencrypted at the application layer. Do not forward port 8080 to the public internet. The included server is intended for trusted private play and does not have production authentication.
 - All active living players must ready up together. Join during a sanctuary. The room supports four players. Departing players become inactive after 25 seconds and are removed after a sanctuary timeout. Rejoin using the same browser and room code to resume while the server is running.
 - On restart, personal progress, gear, bank, map seed, wave, enemy HP and last checkpointed character position/resources survive. Resume using the same room code and browser token. Active expeditions are checkpointed approximately once per second and immediately when persistent combat rewards or transactions change. A disconnected living party pauses if nobody is active. Combat timers restart on load. A different room code begins a separate expedition when the prior room is no longer occupied.
 
-## Alpha 0.12 interface and expedition layouts
+## Interface and expedition layouts (Alpha 0.14)
 
-The expedition view now uses a separate location and menu header, larger explored map, and a full-width combat HUD. HP, mana, stamina, both weapon slots, spells, potions and interaction actions are visible in the HUD. Click Character to open the full-screen workspace. The Backpack page shows equipped items, inventory capacity and the selected item's details. At a sanctuary station, Station, Backpack and Cooperative workshop tabs switch between services without leaving the station. Esc or controller B returns to gameplay; D-pad navigation uses the existing panel controls.
+The open-air cathedral sanctuary has a rotating starry sky above its Gothic walls and pillars. The freestanding archway rendering path has been removed. The expedition view uses a separate location and menu header, larger explored map, and a full-width combat HUD. HP, mana, stamina, both weapon slots, spells, potions and interaction actions are visible in the HUD. Click Character to open the full-screen workspace. The Backpack page shows equipped items, inventory capacity and the selected item's details. At a sanctuary station, Station, Backpack and Cooperative workshop tabs switch between services without leaving the station. Esc or controller B returns to gameplay; D-pad navigation uses the existing panel controls.
 
 New expeditions rotate through four layouts: constructed dungeons (39 × 29), natural noise caves (45 × 33), labyrinths (39 × 29) and pits (39 × 29). Layout names appear on gates and the HUD. Labyrinths have seeded maze corridors and loops. Pits feature open chasms, perimeter walkways and bridges. Walking stops at a chasm edge; sprinting into one during an active encounter inflicts 22% maximum HP damage (minimum 10), drains stamina and returns the player to the entrance. Enemies navigate around chasms and ranged attacks can cross them. Mythic floors reserve a large open arena. Existing saved floors keep their original generator version and layout. The next newly generated floor uses the new generator, so no existing active expedition is relocated.
 

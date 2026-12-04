@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14 private beta preview — Starry sanctuary and cosmetic armory
+- Open-air cathedral sanctuary with a seamless night panorama and removal of freestanding arch rendering.
+- Eighteen new original equipment modules: four blade geometries, three pommels, three breastplates, three shoulder styles, two helmets and three faceplates, plus the sky panorama.
+- Free visual-only shape and palette customization for sword-family weapons and armor, persistent on equipped items, with a larger Armory preview and separate material-consuming performance tuning.
+- Customized sword, dagger and greatsword first-person poses.
+- Private Windows beta hosting launcher, LAN and remote private HTTPS instructions.
+- 61 automated Python tests and native sanctuary/equipment render checks.
+
 ## 0.13 development preview — Characters, parties and modular equipment
 - Four saved character slots with shared account vault, persistent names, profession/talent selection and live race, armor and weapon previews.
 - Host, solo, join and resume modes, generated room codes, party roster, ready states, room chat and positional pings.

@@ -201,18 +201,20 @@ def new_player(q,t):
         if talent not in ('None','Vitality','Attunement','Resolve'):raise ValueError('Invalid starting talent')
         p['talent']=talent
         p['armor'].update(palette=palette,heraldry=heraldry,style=style,trim=trim)
-        parts={key:q.get(key,'Default') for key in ('head','shoulders','cape')}
-        if parts['head'] not in ('Default','Helm','Sallet','Hood') or parts['shoulders'] not in ('Default','Pauldrons','Mantle') or parts['cape'] not in ('Default','Cape'):raise ValueError('Invalid armor parts')
+        parts={key:q.get(key,'Default') for key in ARMOR_VISUALS}
+        if any(value not in ARMOR_VISUALS[key] for key,value in parts.items()):raise ValueError('Invalid armor parts')
         p['armor']['visual_parts']=parts
-        p['weapon'].update(palette=palette,trim=trim,finish=finish,guard=q.get('guard_style','Cross'),grip=q.get('grip_style','Leather'))
-        if p['weapon']['guard'] not in ('Cross','Ring','Wing') or p['weapon']['grip'] not in ('Leather','Cloth'):raise ValueError('Invalid weapon decoration')
+        blade=q.get('blade_style','Original');pommel=q.get('pommel_style','Original')
+        if blade not in COSMETIC_BLADES or pommel not in COSMETIC_POMMELS:raise ValueError('Invalid weapon appearance')
+        p['weapon'].update(palette=palette,trim=trim,finish=finish,guard=q.get('guard_style','Cross'),grip=q.get('grip_style','Leather'),blade_style=blade,pommel_style=pommel)
+        if p['weapon']['guard'] not in COSMETIC_GUARDS or p['weapon']['grip'] not in ('Leather','Cloth'):raise ValueError('Invalid weapon decoration')
     p['spell_links']=normalize_links(p['runes'],stored.get('spell_links'))
     for entry in p['grimoire'].values():entry['links']=normalize_links(entry['runes'],entry.get('links'))
     p['style_conditions']=normalize_style_conditions(p['style_moves'],stored.get('style_conditions'))
     if p['augmentation']!='None' and p['augmentation'] not in p['unlocked_augments']:p['unlocked_augments'].append(p['augmentation'])
     if 'backup_weapon' not in p:
         p['backup_weapon']=item(p['cls'],kind=SIDEARMS[p['cls']])
-        if not stored:p['backup_weapon'].update({key:p['weapon'][key] for key in ('palette','trim','finish','guard','grip')})
+        if not stored:p['backup_weapon'].update({key:p['weapon'][key] for key in ('palette','trim','finish','guard','grip','blade_style','pommel_style')})
     p.setdefault('active_weapon_slot','primary')
     if stored and 'training_open' not in stored:p['training_open']=True
     # Existing spellbooks remain available after migration.
@@ -1223,15 +1225,18 @@ def sanctuary(action,q,t,p,r):
         if cost>p['materials']: raise ValueError('Insufficient materials for assembly')
         p['materials']-=cost;gear['components']=dict(chosen);p['notice']='Equipment components assembled'
     elif action=='appearance':
-        choices={'trim':['Bronze','Silver','Gold'],'palette':list(PALETTES),'heraldry':HERALDRIES,'guard':['Cross','Ring','Wing'],'grip':['Leather','Cloth'],'finish':['Matte','Polished'],'style':ARMOR_STYLES}
+        choices={'trim':['Bronze','Silver','Gold'],'palette':list(PALETTES),'heraldry':HERALDRIES,'guard':COSMETIC_GUARDS,'grip':['Leather','Cloth'],'finish':['Matte','Polished'],'style':ARMOR_STYLES}
         slot=q.get('slot','weapon')
         if slot not in ('weapon','backup_weapon','armor'):raise ValueError('Unknown equipment slot')
         gear=p[slot]
         if slot=='armor':
-            visuals={'head':['Default','Helm','Sallet','Hood'],'cape':['Default','Cape'],'shoulders':['Default','Pauldrons','Mantle']}
             parts=gear.setdefault('visual_parts',{})
-            for key,values in visuals.items():
+            for key,values in ARMOR_VISUALS.items():
                 if q.get(key) in values:parts[key]=q[key]
+        else:
+            # Independent visual fields; the functional component record is never modified here.
+            for key,values in (('blade_style',COSMETIC_BLADES),('pommel_style',COSMETIC_POMMELS)):
+                if q.get(key) in values:gear[key]=q[key]
 
         for k,values in choices.items():
             if q.get(k) in values: gear[k]=q[k]
@@ -1239,6 +1244,7 @@ def sanctuary(action,q,t,p,r):
             if q.get('reset_colors'): gear.pop(channel,None)
             color=q.get(channel)
             if isinstance(color,str) and len(color)==7 and color[0]=='#' and all(c in '0123456789abcdefABCDEF' for c in color[1:]): gear[channel]=color.lower()
+        p['notice']='Appearance saved — combat statistics unchanged'
     elif action=='publish_spell':
         db.execute('INSERT INTO archive(kind,data) VALUES(?,?)',('Library',json.dumps(dict(name=p['name'],runes=p['runes'],form=p['spell_form'],modifier=p['spell_modifier'],links=p['spell_links'],spell_name=p['spell_name'],stance=p['stance'],technique=p['technique']))))
     elif action=='recover':
