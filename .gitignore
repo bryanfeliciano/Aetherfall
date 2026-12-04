@@ -2,3 +2,12 @@ __pycache__/
 *.db
 *.db-wal
 *.db-shm
+
+# Local configuration and generated developer dependencies
+.env
+.env.*
+node_modules/
+.venv/
+*.sqlite
+*.sqlite3
+*.log
