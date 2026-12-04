@@ -62,7 +62,7 @@ The server is designed for trusted private play. Keep it accessible only to invi
 | Sprint | Left Shift | A |
 | Dodge | R | B |
 | Interact | G | D-pad up |
-| Favorites | X | X |
+| Favorites | Z | X |
 | Swap weapon | B | Tap Y |
 | Class power | Q | D-pad right |
 | Spell cast | F | D-pad left |
