@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12 development preview — Four expedition layouts
+- Distinct dungeon, cave, labyrinth and pit layouts rotate through floors independently of regional themes.
+- Seeded labyrinths, looping paths and landmarks; open chasms, bridges, walkways and fall penalties; layout labels on gates/HUD.
+- Eight versioned generators (normal/mythic for all four families), legacy floor preservation, pit-aware line of sight and AI navigation.
+- 59 tests pass, including 160 new layout cases and pit traversal.
+
 ## 0.11 development preview — Noise caverns
 - Original multi-scale noise cave generation with warped contours, winding tunnel walkers, rock bridges, large cave pockets and embedded regional ruins.
 - 45 × 33 bounded maps, proven connectivity and reserved mythic arenas; versions 1–6 preserved.

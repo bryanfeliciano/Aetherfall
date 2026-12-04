@@ -260,7 +260,7 @@ class ExplorationTests(unittest.TestCase):
         s.db.execute('UPDATE expeditions SET data=? WHERE code=?',(s.json.dumps(payload),'OLDGEN'));s.db.commit()
         old=s.new_room('OLDGEN')
         self.assertEqual(old['map'],r['map']);self.assertEqual(old['generator_version'],1)
-        s.advance_floor(old);self.assertEqual(old['generator_version'],7)
+        s.advance_floor(old);self.assertEqual(old['generator_version'],11)
     def test_organic_dungeon_seed_variation_and_connectivity(self):
         for version in (5,6):
             for theme in s.THEMES:
@@ -321,6 +321,48 @@ class ExplorationTests(unittest.TestCase):
                 self.assertTrue(all(s.walk(r,boss['x']+dx,boss['y']+dy) for dx in range(-3,4) for dy in range(-3,4)))
                 if kind=='Hydra':self.assertEqual(sum(e['kind']=='Hydra Head' for e in r['enemies']),5)
                 if kind=='Lich':self.assertEqual(sum(e['kind']=='Phylactery' for e in r['enemies']),1)
+
+    def test_four_dungeon_layout_families(self):
+        self.assertEqual([s.layout_name(s.generator_for_floor(floor)) for floor in range(1,5)],['Dungeon','Cave','Labyrinth','Pit'])
+        for version in range(9,17):
+            for seed in range(20):
+                grid=s.dungeon(seed,version,'Crypt of Embers')
+                self.assertEqual(grid,s.dungeon(seed,version,'Crypt of Embers'))
+                self.assertTrue(all(c=='#' for c in grid[0]+grid[-1]))
+                self.assertTrue(all(row[0]==row[-1]=='#' for row in grid))
+                self.assertEqual(len(s.distance_map({'map':grid},2.5,2.5)),sum(row.count('.') for row in grid))
+                if version in (15,16):self.assertGreater(sum(row.count('O') for row in grid),100)
+                if version%2==0:
+                    self.assertTrue(any(all(grid[y+dy][x+dx]=='.' for dx in range(-3,4) for dy in range(-3,4))
+                                        for y in range(10,len(grid)-3) for x in range(10,len(grid[0])-3)))
+        for floor in (3,5,7,9,11,13,15,17):
+            r=s.new_room();p=s.new_player({},'layout-boss')
+            version=s.generator_for_floor(floor)
+            r.update(floor=floor,wave=floor-1,cleared=floor-2,theme=s.theme_for_floor(floor),generator_version=version)
+            r['map']=s.dungeon(42,version,r['theme']);r['players']={'layout-boss':p}
+            s.spawn(r)
+            boss=next(e for e in r['enemies'] if e.get('boss'))
+            self.assertEqual(boss['kind'],s.boss_for(floor))
+            self.assertTrue(all(s.walk(r,boss['x']+dx,boss['y']+dy) for dx in range(-3,4) for dy in range(-3,4)))
+
+    def test_pit_walk_and_sprint_hazard(self):
+        r=s.new_room();p=s.new_player({'ancestry':'Human'},'pit-hero')
+        r.update(map=s.dungeon(15,15),generator_version=15,hub=False,safe=False)
+        r['players']={'pit-hero':p}
+        p.update(x=11.5,y=17.5,stamina=100)
+        # Find an exposed edge on the west walkway, away from a bridge.
+        y=next(y+.5 for y in range(9,25) if r['map'][y][12]=='O')
+        p['y']=y;hp=p['hp'];now=time.monotonic()
+        self.assertFalse(s.walk(r,12.5,y))
+        self.assertTrue(s.sight(r,11.5,y,35.5,y))
+        self.assertFalse(s.sight(r,11.5,y,35.5,y,solid_floor=True))
+        p['move']=now-.15
+        s.move_player(r,p,{'a':0,'dx':1,'dy':0},now)
+        self.assertEqual(p['hp'],hp);self.assertLess(p['x'],12)
+        p.update(x=11.5,y=y,move=now-.15)
+        s.move_player(r,p,{'a':0,'dx':1,'dy':0,'sprint':True},now)
+        self.assertEqual((p['x'],p['y']),(2.5,2.5))
+        self.assertLess(p['hp'],hp);self.assertEqual(p['stamina'],0)
 
     def test_chests_after_wave_and_sanctuary_return(self):
         r=s.new_room();p=s.new_player({},'exploration');r['players']={'exploration':p}

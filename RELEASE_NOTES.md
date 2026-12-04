@@ -1,4 +1,6 @@
-# Aetherfall Alpha 0.11 development preview
+# Aetherfall Alpha 0.12 development preview
+
+Alpha 0.12 adds four distinct expedition layout families with rotating progression. Labyrinths feature maze corridors and loops, while pits have walkable bridges, visible chasms and sprint fall penalties.
 
 Alpha 0.11 adds 45 × 33 noise-based caverns, branching curved tunnels, embedded ruins and open mythic arenas. Existing saved floors keep their original generator.
 

@@ -113,7 +113,7 @@
      for(const [x,y] of [[8,8],[8,11],[16,8],[16,11]])worldProps.push({kind:'Brazier',x,y,size:.85});
      worldProps.push({kind:'Anvil',x:4.6,y:4.5,size:.7});
      for(const x of [7,12,17])worldProps.push({kind:'CathedralArch',x,y:9.5,size:2.65});
-     for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+(gate.encounter?' · '+gate.encounter:'')+(gate.available?' · OPEN':' · CLEARED'),gate:true});
+     for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+' · '+(gate.layout||'Dungeon')+(gate.encounter?' · '+gate.encounter:'')+(gate.available?' · OPEN':' · CLEARED'),gate:true});
      return worldProps;
    }
    if(state.safe&&state.wave>0)worldProps.push({kind:'ArcaneDoorOpen',x:2.5,y:2.5,size:1.5,title:'Return to Cathedral',returnGate:true});
@@ -150,7 +150,7 @@
    }
    return worldProps;
  }
- function floorAndCeiling(g,p,a,region,W,H){
+ function floorAndCeiling(g,p,a,region,W,H,pitMap=null){
    if(!texPixels){g.fillStyle='#25212a';g.fillRect(0,0,W,H/2);g.fillStyle='#39302b';g.fillRect(0,H/2,W,H/2);return}
    const w=320,h=180,out=plane.data,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,k=Math.tan(.525);
    const floorTile=region.floor,ceilTile=region.ceil;
@@ -162,7 +162,12 @@
      for(let x=0;x<w;x++){
        const cell=lower&&region.wall===16&&Math.abs(wy-9.5)>1.6?2:tile,ox=cell%4*64,oy=Math.floor(cell/4)*64;
        const sx=wrap(Math.floor(wx*64)),sy=wrap(Math.floor(wy*64)),src=((oy+sy)*256+ox+sx)*4,i=(y*w+x)*4;
-       out[i]=texPixels[src]*shade;out[i+1]=texPixels[src+1]*shade;out[i+2]=texPixels[src+2]*shade;out[i+3]=255;wx+=dx;wy+=dy;
+       if(lower&&pitMap?.[Math.floor(wy)]?.[Math.floor(wx)]==='O'){
+         const gx=Math.floor(wx),gy=Math.floor(wy),fx=wx-gx,fy=wy-gy;
+         const rim=(fx<.16&&pitMap[gy]?.[gx-1]==='.')||(fx>.84&&pitMap[gy]?.[gx+1]==='.')||(fy<.16&&pitMap[gy-1]?.[gx]==='.')||(fy>.84&&pitMap[gy+1]?.[gx]==='.');
+         out[i]=rim?110*shade+20:7;out[i+1]=rim?76*shade+12:5;out[i+2]=rim?52*shade+8:12;
+       }else{out[i]=texPixels[src]*shade;out[i+1]=texPixels[src+1]*shade;out[i+2]=texPixels[src+2]*shade}
+       out[i+3]=255;wx+=dx;wy+=dy;
      }
    }
    bg.putImageData(plane,0,0);g.drawImage(backdrop,0,0,W,H);
@@ -220,7 +225,7 @@
  }
  function draw(g,state,a,elapsed,flashType,inputMode="keyboard",externalHud=false){
    const W=g.canvas.width,H=g.canvas.height,p=state.me,fx=Math.cos(a),fy=Math.sin(a),rx=-fy,ry=fx,scale=(W/2)/Math.tan(.525),z=new Float32Array(W);
-   const region=regionFor(state);g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,region,W,H);
+   const region=regionFor(state);g.imageSmoothingEnabled=false;floorAndCeiling(g,p,a,region,W,H,state.layout==='Pit'?state.map:null);
    const tex=images.textures,wallTile=region.wall;
    const props=makeProps(state);
    for(let x=0;x<W;x+=2){
@@ -228,7 +233,7 @@
      let mx=Math.floor(p.x),my=Math.floor(p.y),sx=dx<0?-1:1,sy=dy<0?-1:1;
      const tx=Math.abs(1/(dx||1e-9)),ty=Math.abs(1/(dy||1e-9));
      let nx=(dx<0?p.x-mx:mx+1-p.x)*tx,ny=(dy<0?p.y-my:my+1-p.y)*ty,d=0,side=0;
-     for(let k=0;k<64;k++){if(nx<ny){d=nx;nx+=tx;mx+=sx;side=0}else{d=ny;ny+=ty;my+=sy;side=1}if(state.map[my]?.[mx]!=='.')break}
+     for(let k=0;k<state.map.length+state.map[0].length;k++){if(nx<ny){d=nx;nx+=tx;mx+=sx;side=0}else{d=ny;ny+=ty;my+=sy;side=1}if(!['.','O'].includes(state.map[my]?.[mx]))break}
      d=Math.max(.05,d);z[x]=z[x+1]=d;
      let h=scale*(region.height||1)/d,top=H/2-scale*((region.height||1)-.5)/d,hit=side===0?p.y+dy*d:p.x+dx*d,u=wrap(Math.floor(hit*64));
      const tile=state.hub&&(mx===0||mx===24||my===0||my===18)&&((side===0?my:mx)%3===1)?19:wallTile;
@@ -371,7 +376,7 @@
    const gate=props.filter(e=>(e.gate&&e.available||e.returnGate)&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.9).sort((u,v)=>Math.hypot(u.x-p.x,u.y-p.y)-Math.hypot(v.x-p.x,v.y-p.y))[0];
    const station=props.filter(e=>e.station&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.95).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
    if(station&&(!gate||Math.hypot(station.x-p.x,station.y-p.y)<Math.hypot(gate.x-p.x,gate.y-p.y))){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#a9dce5';g.fillText((inputMode==='controller'?'↑':'G')+' · '+station.title,W/2,H*.72);g.textAlign='start'}
-   if(gate&&(!station||Math.hypot(gate.x-p.x,gate.y-p.y)<=Math.hypot(station.x-p.x,station.y-p.y))){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#f2d094';g.fillText((inputMode==='controller'?'↑':'G')+' · '+(gate.returnGate?'Return to Cathedral':'Enter '+gate.theme),W/2,H*.72);g.textAlign='start'}
+   if(gate&&(!station||Math.hypot(gate.x-p.x,gate.y-p.y)<=Math.hypot(station.x-p.x,station.y-p.y))){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#f2d094';g.fillText((inputMode==='controller'?'↑':'G')+' · '+(gate.returnGate?'Return to Cathedral':'Enter '+gate.theme+' · '+(gate.layout||'Dungeon')),W/2,H*.72);g.textAlign='start'}
    const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);
    const rune=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<5&&Math.abs(angle(Math.atan2(t.y-p.y,t.x-p.x)-a))<.65);
    if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText(inputMode==='controller'?'Rune hazard · ↑ disarm/dispel · LS throw pebble':'Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}

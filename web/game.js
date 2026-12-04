@@ -440,9 +440,9 @@ function updateUI(){
  syncRunes();syncStyle();previewRecipe();refreshComponents();refreshMythic();$('grimoire').textContent=Object.entries(p.grimoire).map(([slot,spell])=>slot+' · '+(spell.name?spell.name+' · ':'')+spell.runes.join('+')+' '+spell.form).join(' | ')||'No saved spell slots';$('attackFeedback').textContent=p.attack_feedback||'';
  const cooldown=(at)=>Math.max(0,Math.ceil(at-p.seen));
  $('powerStatus').textContent='Q '+powers[p.cls]+(cooldown(p.power_at)?' ('+cooldown(p.power_at)+'s)':' · Ready')+(p.secondary?' | E '+powers[p.secondary]+(cooldown(p.secondary_at)?' ('+cooldown(p.secondary_at)+'s)':' · Ready'):'')+' · Pebbles '+p.stones;
- $('themeDescription').textContent=state.hub?'Cathedral sanctuary · blue minimap markers are service stations · '+((state.gateways||[]).find(g=>g.available)?.encounter||'golden gate markers indicate the next expedition')+' '+((state.gateways||[]).find(g=>g.available)?.hint||''):(state.theme_description||'')+(state.encounter?' · Mythic hunt: '+state.encounter:'');
- $('status').textContent=state.hub?'Cathedral sanctuary':'Floor '+state.floor+' · '+state.theme;
- $('mapLegend').textContent=state.hub?'Blue: stations · Gold: next gate':'Explored map · Red: visible foes';
+ $('themeDescription').textContent=state.hub?'Cathedral sanctuary · blue minimap markers are service stations · '+((state.gateways||[]).find(g=>g.available)?.encounter||'golden gate markers indicate the next expedition')+' '+((state.gateways||[]).find(g=>g.available)?.hint||''):(state.layout==='Pit'?'Walk near edges; sprinting into a chasm causes a fall. ':'')+(state.theme_description||'')+(state.encounter?' · Mythic hunt: '+state.encounter:'');
+ $('status').textContent=state.hub?'Cathedral sanctuary':'Floor '+state.floor+' · '+state.theme+' · '+(state.layout||'Dungeon');
+ $('mapLegend').textContent=state.hub?'Blue: stations · Gold: next gate':state.layout==='Pit'?'Dark crimson: chasm · Red: foes':'Explored map · Red: visible foes';
  for(const button of document.querySelectorAll('[data-spell-slot]')){
    const slot=button.dataset.spellSlot,spell=p.grimoire[slot];
    button.disabled=!spell;button.textContent=slot+' · '+(spell?(spell.name||spell.runes.join('+')):'Empty');
@@ -491,7 +491,7 @@ $('assignBackup').disabled=!state.safe||!picked||picked.kind==='Armor';$('favori
 let discoveryKey='',discovered=new Set();
 function visibleOnMap(map,p,x,y){
  const dx=x-p.x,dy=y-p.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)*4));
- for(let i=1;i<n;i++)if(map[Math.floor(p.y+dy*i/n)]?.[Math.floor(p.x+dx*i/n)]!=='.')return false;
+ for(let i=1;i<n;i++)if(!['.','O'].includes(map[Math.floor(p.y+dy*i/n)]?.[Math.floor(p.x+dx*i/n)]))return false;
  return true;
 }
 function minimap(){
@@ -512,7 +512,7 @@ function minimap(){
  g.fillStyle='#17141a';g.fillRect(0,0,m.width,m.height);
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
    if(!discovered.has(y*cols+x))continue;
-   g.fillStyle=map[y][x]==='#'?'#51483e':'#39323a';g.fillRect(ox+x*s,oy+y*s,s+.25,s+.25);
+   g.fillStyle=map[y][x]==='#'?'#51483e':map[y][x]==='O'?'#381725':'#39323a';g.fillRect(ox+x*s,oy+y*s,s+.25,s+.25);
  }
  function marker(x,y,color){g.fillStyle=color;g.fillRect(ox+x*s-1.5,oy+y*s-1.5,3,3)}
  for(const station of state.stations||[])marker(station.x,station.y,'#70b7cf');

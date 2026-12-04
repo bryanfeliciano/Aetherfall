@@ -66,6 +66,14 @@ def dungeon(seed,version=2,theme=None):
     """Connected room-and-corridor map; version one preserves older saves."""
     if version==1:
         return legacy_dungeon(seed)
+    if version in (9,10):
+        return organic_dungeon(seed,theme,mythic=version==10)
+    if version in (11,12):
+        return cave_dungeon(seed,theme,mythic=version==12)
+    if version in (13,14):
+        return labyrinth_dungeon(seed,mythic=version==14)
+    if version in (15,16):
+        return pit_dungeon(seed,mythic=version==16)
     if version in (7,8):
         return cave_dungeon(seed,theme,mythic=version==8)
     if version in (5,6):
@@ -397,6 +405,65 @@ def cave_dungeon(seed,theme,mythic=False):
         for n in range(1,length):carve(x+dx*n,y+dy*n)
         opened+=1
         if opened==3:break
+    return [''.join(row) for row in grid]
+
+LAYOUT_NAMES={9:'Dungeon',10:'Dungeon',11:'Cave',12:'Cave',13:'Labyrinth',14:'Labyrinth',15:'Pit',16:'Pit'}
+
+def layout_name(version):
+    return LAYOUT_NAMES.get(version,'Cave' if version in (7,8) else 'Dungeon')
+
+def labyrinth_dungeon(seed,mythic=False):
+    """A seeded maze with dead ends, crossroads, loops and occasional rooms."""
+    rng=random.Random(seed)
+    width,height=39,29
+    grid=[['#']*width for _ in range(height)]
+    stack=[(1,1)];grid[1][1]='.'
+    while stack:
+        x,y=stack[-1]
+        options=[(x+dx,y+dy) for dx,dy in ((2,0),(-2,0),(0,2),(0,-2))
+                 if 0<x+dx<width-1 and 0<y+dy<height-1 and grid[y+dy][x+dx]=='#']
+        if not options:stack.pop();continue
+        nx,ny=rng.choice(options)
+        grid[(y+ny)//2][(x+nx)//2]=grid[ny][nx]='.'
+        stack.append((nx,ny))
+    # Add loops and a few recognizable landmarks without flattening the maze.
+    candidates=[(x,y) for y in range(1,height-1) for x in range(1,width-1)
+                if grid[y][x]=='#' and (grid[y][x-1]==grid[y][x+1]=='.' or grid[y-1][x]==grid[y+1][x]=='.')]
+    rng.shuffle(candidates)
+    for x,y in candidates[:18]:grid[y][x]='.'
+    for x,y,w,h in [(1,1,6,5),*( (rng.randrange(7,29,2),rng.randrange(3,19,2),3,3) for _ in range(4))]:
+        for yy in range(y,y+h):
+            for xx in range(x,x+w):grid[yy][xx]='.'
+    if mythic:
+        for y in range(17,27):
+            for x in range(26,37):grid[y][x]='.'
+    return [''.join(row) for row in grid]
+
+def pit_dungeon(seed,mythic=False):
+    """A chasm complex. O is open void; walkable bridges remain connected."""
+    rng=random.Random(seed)
+    width,height=39,29
+    grid=[['#']*width for _ in range(height)]
+    def floor(x1,y1,x2,y2):
+        for y in range(y1,y2):
+            for x in range(x1,x2):grid[y][x]='.'
+    # Entry, winding approach and a perimeter walkway around the open chasm.
+    floor(1,1,7,6);floor(5,3,12,5);floor(10,3,12,9)
+    floor(10,7,37,27)
+    for y in range(9,25):
+        for x in range(12,35):grid[y][x]='O'
+    # Two crossing bridges with different positions and widths each seed.
+    bridge_y=rng.randint(12,16);bridge_x=rng.randint(20,26)
+    floor(10,bridge_y,37,bridge_y+2);floor(bridge_x,7,bridge_x+2,27)
+    lower_y=rng.randint(20,22);floor(10,lower_y,bridge_x+2,lower_y+1)
+    # Platforms, connected to the main bridges, provide combat and loot pockets.
+    floor(bridge_x-2,bridge_y-2,bridge_x+4,bridge_y+4)
+    floor(12,9,16,13);floor(31,21,37,27)
+    # Variable overhangs make the chasm outline and flank routes distinct.
+    pier_y=rng.randint(17,19);floor(12,pier_y,12+rng.randint(2,6),pier_y+2)
+    pier_x=rng.randint(17,22);floor(pier_x,9,pier_x+2,9+rng.randint(2,4))
+    floor(35,7,38,11)
+    if mythic:floor(27,17,37,27)
     return [''.join(row) for row in grid]
 
 def item(cls, material='Iron', kind=None):

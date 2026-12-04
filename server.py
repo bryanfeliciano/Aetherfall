@@ -84,15 +84,17 @@ def require_station(r,p,action,q):
 
 def in_hub(r): return r.get('safe',False) and r.get('hub',False)
 def world_map(r): return HUB_MAP if in_hub(r) else r['map']
-def walk(r,x,y):
+def tile_at(r,x,y):
     grid=world_map(r)
-    return math.isfinite(x) and math.isfinite(y) and 0<=x<len(grid[0]) and 0<=y<len(grid) and grid[int(y)][int(x)]=='.'
+    return grid[int(y)][int(x)] if math.isfinite(x) and math.isfinite(y) and 0<=x<len(grid[0]) and 0<=y<len(grid) else '#'
+def walk(r,x,y):
+    return tile_at(r,x,y)=='.'
 def clear(r,x,y):
     return all(walk(r,x+dx,y+dy) for dx,dy in [(-.16,-.16),(.16,-.16),(-.16,.16),(.16,.16)])
-def sight(r,x,y,xx,yy):
+def sight(r,x,y,xx,yy,solid_floor=False):
     d=math.hypot(xx-x,yy-y)
     n=max(1,math.ceil(d*8))
-    return all(walk(r,x+(xx-x)*i/n,y+(yy-y)*i/n) for i in range(n+1))
+    return all(tile_at(r,x+(xx-x)*i/n,y+(yy-y)*i/n) in ('.' if solid_floor else '.O') for i in range(n+1))
 def active(r):
     return [p for p in r['players'].values() if time.monotonic()-p['seen']<25 and p['hp']>0]
 ROOM_FIELDS=('seed','wave','floor','safe','status','wipe','cleared','theme','chests','generator_version','traps','hub','boss_markers')
@@ -117,7 +119,7 @@ THEME_DESCRIPTIONS={
 
 def new_room(code=None):
     seed=rng.randrange(2**31)
-    r=dict(seed=seed,map=dungeon(seed,7,THEMES[0]),generator_version=7,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],equipment_orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
+    r=dict(seed=seed,map=dungeon(seed,9,THEMES[0]),generator_version=9,hub=True,wave=0,floor=1,theme=THEMES[0],safe=True,enemies=[],players={},status='Gather your party',wipe=False,orders=[],equipment_orders=[],cleared=0,resume_slots={},saved_at=0,chests=[],traps=[],boss_markers=[])
     if code:
         row=db.execute('SELECT data FROM expeditions WHERE code=?',(code,)).fetchone()
         if row:
@@ -160,8 +162,12 @@ def restore_player(r,t,p):
 def theme_for_floor(floor):
     return DRAGON_THEMES[dragon_element(floor)] if boss_for(floor)=='Dragon' else THEMES[(floor-1)%len(THEMES)]
 
+def generator_for_floor(floor):
+    # Rotate four exploration styles independently of the regional visual theme.
+    return (9,11,13,15)[(floor-1+(floor-1)//4)%4]+int(bool(boss_for(floor)))
+
 def advance_floor(r):
-    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=8 if boss_for(r['floor']) else 7
+    r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=generator_for_floor(r['floor'])
     r['theme']=theme_for_floor(r['floor']);r['map']=dungeon(r['seed'],r['generator_version'],r['theme'])
     r.pop('navigation',None)
     for p in r['players'].values(): p.update(x=2.5,y=2.5,a=0)
@@ -241,7 +247,7 @@ def spawn(r):
     if boss_kind:
         # Choose a broad, reachable chamber so the modular targets have room.
         arena=[cell for cell in cells if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in (-1,0,1) for dy in (-1,0,1))]
-        if r['generator_version'] in (6,8):
+        if r['generator_version'] in (6,8,10,12,14,16):
             broad=[cell for cell in arena if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in range(-3,4) for dy in range(-3,4))]
             if broad:arena=broad
         if arena:
@@ -669,7 +675,7 @@ def update(r,now,dt):
                 key=(int(p['x']),int(p['y']))
                 if key not in maps: maps[key]=distance_map(r,*key)
                 dm=maps[key];ex,ey=int(e['x']),int(e['y'])
-                if sight(r,e['x'],e['y'],p['x'],p['y']): tx,ty=p['x'],p['y']
+                if sight(r,e['x'],e['y'],p['x'],p['y'],solid_floor=True): tx,ty=p['x'],p['y']
                 else:
                     nx,ny=min([(ex,ey),(ex+1,ey),(ex-1,ey),(ex,ey+1),(ex,ey-1)],key=lambda xy:dm.get(xy,999))
                     tx,ty=nx+.5,ny+.5
@@ -877,7 +883,7 @@ def gateways(r):
     if not in_hub(r): return []
     next_floor=r['floor']+int(r['wave']>0 and r['cleared']>=r['wave'])
     first=max(1,next_floor-len(GATE_POSITIONS)+1)
-    return [dict(floor=floor,theme=theme_for_floor(floor),x=x,y=y,available=floor==next_floor,encounter=encounter_label(floor),hint=DRAGON_HINTS[dragon_element(floor)] if boss_for(floor)=='Dragon' else '')
+    return [dict(floor=floor,theme=theme_for_floor(floor),layout=layout_name(r['generator_version'] if floor==r['floor'] else generator_for_floor(floor)),x=x,y=y,available=floor==next_floor,encounter=encounter_label(floor),hint=DRAGON_HINTS[dragon_element(floor)] if boss_for(floor)=='Dragon' else '')
             for floor,(x,y) in zip(range(first,next_floor+1),GATE_POSITIONS)]
 
 def enter_gate(r,p,floor):
@@ -1320,7 +1326,7 @@ def combat_action(action,p,r,now):
     if action=='attack': p['weapon']['durability']=max(0,p['weapon']['durability']-1)
 
 def snapshot(r,t,p):
-    return dict(map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],layout=layout_name(r['generator_version']),floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id','profession','station','profession_levels')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),equipment_orders=[o for o in r['equipment_orders'] if p['public_id'] in (o['requester'],o['recipient'])],equipment_recipes={name:RECIPES[name] for name in EQUIPMENT_RECIPES},orders=r['orders'] if p.get('station')=='guild' and in_hub(r) else [],recipes={name:recipe for name,recipe in RECIPES.items() if PROFESSION_STATIONS[recipe[0]]==p.get('station')} if in_hub(r) else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if in_hub(r) and p.get('station')=='exchange' else [],
@@ -1347,8 +1353,23 @@ def move_player(r,p,q,now):
     elif p.get('slow_until',0)>now:speed*=.65
     x,y=p['x'],p['y']
     nx=x+dx/norm*dt*speed;ny=y+dy/norm*dt*speed
-    if clear(r,nx,p['y']): p['x']=nx
-    if clear(r,p['x'],ny): p['y']=ny
+    # Walking stops at the ledge. Sprinting over the edge causes a fall, with
+    # a bounded penalty and recovery at the entrance rather than an invalid tile.
+    pit_edge=lambda xx,yy: any(tile_at(r,xx+ox,yy+oy)=='O' for ox,oy in ((-.16,-.16),(.16,-.16),(-.16,.16),(.16,.16)))
+    def fall():
+        p.update(x=2.5,y=2.5,a=p['a'],stamina=0,sprinting=False,sprint_exhausted=True,guard=False,warding=False,notice='Fell into the chasm — recovered at entrance')
+        p['hp']=max(0,p['hp']-max(10,round(p['maxhp']*.22)))
+        if p['hp']<=0:
+            token=next(t for t,hero in r['players'].items() if hero is p)
+            death(token,p,r)
+    if dx and pit_edge(nx,p['y']):
+        if sprint and not r['safe']:fall();return
+        p['notice']='Chasm edge — use a bridge'
+    elif clear(r,nx,p['y']): p['x']=nx
+    if dy and pit_edge(p['x'],ny):
+        if sprint and not r['safe']:fall();return
+        p['notice']='Chasm edge — use a bridge'
+    elif clear(r,p['x'],ny): p['y']=ny
     if p.get('station') and not station_near(r,p,p['station']):p['station']=None
     if sprint:
         distance=math.hypot(p['x']-x,p['y']-y)

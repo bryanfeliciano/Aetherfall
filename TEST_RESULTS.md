@@ -1,4 +1,4 @@
-# Alpha 0.11 development preview verification
+# Alpha 0.12 development preview verification
 
 - 45 Python gameplay and HTTP integration test methods pass, including linked compilation and validation, named spell persistence, conditional move selection and profile switching, augmentation purchase, tonic brewing and consumption, temper/repair, enchanting, backup components, visual part persistence and salvage ownership.
 - Node recognized all six glyph guide templates in both stroke directions; degenerate and locked inputs rejected.
@@ -29,3 +29,6 @@ Alpha 0.10: 55 Python test methods passed. New tests exercise 350 seeded layouts
 
 
 Alpha 0.11: 57 automated tests passed, including 280 normal/mythic cave maps across seven themes checked for deterministic regeneration, perimeter, clearance, walkable area and connectivity. Twenty mythic encounter cases verify a seven-by-seven boss clearance, five Hydra heads and Lich phylactery. Node controller and rune tests passed. Live browser gameplay remains pending.
+
+
+Alpha 0.12: 59 tests passed including 160 new layout variants, sealed perimeter, deterministic connectivity, broad boss arenas, pit floor collision, line of sight across void, walking safety and sprint fall recovery. Native Canvas2D pit rendering exercised the chasm floor and ray behavior. Actual browser visual/gamepad verification remains pending.
