@@ -1,3 +1,39 @@
+8814d60 Add sanctuary NPC blacksmith with persistent weapon commissions
+4cf8383 Focus browser RPG on multi-floor expeditions, class loot and optimization
+234cdcf Open starry sanctuary, modular cosmetic editor and private beta deployment
+69c08c0 Implement character slots, private parties and modular equipment creation
+787be2e Add labyrinth and pit expeditions alongside caves and dungeons
+df42d73 Generate connected noise caverns and winding tunnels
+9dc1373 Redesign expedition UI and generate irregular connected dungeon layouts
+a59cc20 Verify inactive specialist refunds and packaged workshop tests
+d3d7467 Build Gothic entry and sanctuary workshops with owner-held equipment requests
+c6dce8d Fully restore surviving party members on dungeon clear
+81c7815 Clear station access on reconnect and record migration smoke
+8e83ff6 Require physical sanctuary stations for crafting and services
+8d87a9f Fix cathedral arch projection and fullscreen guard input
+0f62980 Record extracted workshop preview and previous-version migration tests
+e3d28ba Deepen spellcraft, martial profiles, crafting experiments and modular equipment
+3d9b9a8 Implement mythic boss encounters, regional abilities and persistent rare loot
+b0b6292 Build cathedral sanctuary, progressive gates, distinct regions and enemy attack animation
+5b5ae4a Prepare Aetherfall Alpha 0.7 release and verification notes
+8f0359c Revise Xbox layout and implement sprint and magical wards
+dc5479b Add class sidearms and persistent two-weapon loadouts
+2efa33c Keep keyboard focus inside quick menus
+c0361f5 Add full-game fullscreen, Xbox controller input and persistent favorites
+947bea0 Record resumed sprite integration checkpoint
+8aa47c0 Integrate first-person weapon and guard pose atlases
+e42b2eb Add original Royal Plate directional armor style
+3198a93 Enlarge Royal Warhammer head in sprite atlas
+be211f4 Correct warhammer silhouette to long two-handed style
+23031e9 Add original heavy Warhammer weapon and dedicated sprite poses
+fb65469 Preserve regional enemy and viewmodel art, specify Xbox controller support
+3309eb8 Correct loot atlas cell count
+b858d44 Add mythic loot source art and boss material design
+633a055 Specify dragon-scale magical crafting materials
+51663ef Preserve mythic boss source artwork and encounter requirements
+e2e5284 Add ambient audio, magical rune hazards, progressive spell circles and martial assembly
+afcbf2c Expand procedural exploration and add three themed arcane dungeon regions
+cb4bf7d Make Paloma opt-in meme challenge ancestry with explicit warning
 14ad63f Redesign Paloma as rotund comic ancestry
 1b46b6e Add selectable Paloma ancestry, directional sprites and portraits
 dbb2b53 Integrate textured raycaster, pixel art atlases, palette customization and mimic encounters
