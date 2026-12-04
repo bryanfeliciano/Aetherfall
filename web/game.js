@@ -54,7 +54,8 @@ let controller=new AetherController(),padState=null,lastInputFrame=0;
 let inputMode='keyboard',panelFocus=0,panelMode='personal',workspacePage='backpack';
 const renderProfiles=[{name:'Low · 480×270 / 20 fps',width:480,height:270,fps:20},{name:'Balanced · 640×360 / 30 fps',width:640,height:360,fps:30},{name:'High · 960×540 / 60 fps',width:960,height:540,fps:60}];
 let renderProfile=1;try{const value=Number(localStorage.aetherRenderQuality);if(Number.isInteger(value)&&value>=0&&value<renderProfiles.length&&localStorage.aetherRenderQuality!==undefined)renderProfile=value}catch{}
-function applyRenderProfile(){const q=renderProfiles[renderProfile];c.width=q.width;c.height=q.height;localStorage.aetherRenderQuality=String(renderProfile);quickKey=''}
+function applyRenderProfile(){const q=renderProfiles[renderProfile];const full=document.fullscreenElement===$('game'),ratio=full?innerWidth/innerHeight:16/9;
+ c.width=Math.round(Math.sqrt(q.width*q.height*ratio));c.height=Math.round(c.width/ratio);localStorage.aetherRenderQuality=String(renderProfile);quickKey=''}
 const inputSettings={deadzone:[.10,.20,.30],controllerLook:[1.8,2.8,4.2],mouseLook:[.0018,.003,.0045]};
 let inputPreferences={deadzone:.20,controllerLook:2.8,mouseLook:.003};
 try{
@@ -231,7 +232,7 @@ function paintArmor(){
  g.clearRect(0,0,canvas.width,canvas.height);g.imageSmoothingEnabled=false;
  AetherRenderer.previewEquipment(g,gear,slot,state?.me?.ancestry||'Human',Number($('previewDirection').value));
 }
-for(const key of [...Object.keys(cosmetics),...Object.values(armorPartInputs),'bladeStyle','pommelStyle','previewDirection','customColors','clothColor','trimColor','metalColor'])$(key).onchange=()=>{paintArmor();$('appearanceStatus').textContent='Preview only — save to apply'};
+for(const key of [...Object.keys(cosmetics),...Object.values(armorPartInputs),'bladeStyle','pommelStyle','previewDirection','customColors','clothColor','trimColor','metalColor'])$(key).oninput=$(key).onchange=()=>{if(key==='capePart'&&$('capePart').value==='Cape')$('previewDirection').value='4';paintArmor();$('appearanceStatus').textContent='Preview only — save to apply'};
 AetherRenderer.loaded.then(paintArmor);
 $('appearance').onclick=()=>{$('appearanceStatus').textContent='Saving appearance…';queue('appearance',{slot:$('slot').value,...cosmeticPayload($('slot').value),...($('customColors').checked?{cloth_color:$('clothColor').value,trim_color:$('trimColor').value,metal_color:$('metalColor').value}:{reset_colors:true})})};
 function loadAppearance(){
@@ -256,7 +257,7 @@ async function toggleFullscreen(){
 }
 $('fullscreen').onclick=toggleFullscreen;$('playFullscreen').onclick=toggleFullscreen;
 document.addEventListener('fullscreenchange',()=>{
- const full=!!document.fullscreenElement;
+ applyRenderProfile();const full=!!document.fullscreenElement;
  $('fullscreen').textContent=full?'Exit fullscreen':'Fullscreen';
  $('playFullscreen').textContent=full?'⛶ Exit':'⛶';
  if(!full&&$('game').classList.contains('show-panels'))closePanels();
@@ -322,13 +323,22 @@ function paintCreation(){
  const appearance={material:'Iron',palette:$('creationPalette').value,heraldry:$('creationHeraldry').value,trim:$('creationTrim').value,style:$('creationArmor').value,finish:$('creationFinish').value,guard:$('creationGuard').value,grip:$('creationGrip').value,blade_style:$('creationBlade').value,pommel_style:$('creationPommel').value,visual_parts:{breastplate:$('creationBreastplate').value,faceplate:$('creationFaceplate').value,head:$('creationHead').value,shoulders:$('creationShoulders').value,cape:$('creationCape').value}};
  for(const [id,slot,gear] of [['creationArmorPreview','armor',profile?.armor||appearance],['creationWeaponPreview','weapon',profile?.weapon||{...appearance,kind}]]){
    const canvas=$(id),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=false;
-   AetherRenderer.previewEquipment(ctx,gear,slot,$('ancestry').value==='Random'?'Human':$('ancestry').value,0);
+   AetherRenderer.previewEquipment(ctx,gear,slot,$('ancestry').value==='Random'?'Human':$('ancestry').value,Number($('creationFacing').value));
  }
+ const portrait=$('classPreview'),ctx=portrait.getContext('2d');
+ ctx.clearRect(0,0,portrait.width,portrait.height);ctx.imageSmoothingEnabled=false;
+ const dressed=AetherRenderer.heroSprite($('ancestry').value==='Random'?'Human':$('ancestry').value,profile?.armor||appearance,Number($('creationFacing').value),0,profile?.weapon||{...appearance,kind});
+ if(dressed)ctx.drawImage(dressed.img,dressed.x,dressed.y,dressed.w,dressed.h,0,0,portrait.width,portrait.height);
  const factor=$('ancestry').value==='Paloma'?.65:1,talent=$('creationTalent').value;
  $('creationStats').textContent=(profile?'Saved level '+profile.level+' · ':'')+'Base HP '+Math.round((hp+(talent==='Vitality'?10:0))*factor)+' · Mana '+Math.round((mana+(talent==='Attunement'?10:0))*factor)+' · '+kind+(talent==='Resolve'?' · Reduced damage while guarding':'');
 }
 $('cls').onchange=$('ancestry').onchange=()=>{paintClass();paintCreation()};
-for(const id of Object.keys(creationFields))$(id).onchange=paintCreation;
+for(const id of Object.keys(creationFields))$(id).oninput=$(id).onchange=()=>{
+ if(id==='creationCape'&&$(id).value==='Cape')$('creationFacing').value='4';
+ paintCreation();
+};
+$('creationFacing').oninput=paintCreation;
+window.addEventListener('figureloaded',()=>{paintCreation();if(state){paintArmor();$('stationIcon').dataset.asset='';renderStation()}});
 $('enter').disabled=true;AetherRenderer.loaded.then(async()=>{paintClass();paintCreation();await refreshCharacters();if(localStorage.aetherRoom){$('room').value=localStorage.aetherRoom;$('roomMode').value='resume';inspectRoom()}else generateRoom();$('enter').disabled=false});
 
 $('listing').onclick=()=>queue('list',{item:selected,price:Number($('price').value)});
@@ -481,7 +491,7 @@ function updateUI(){
  $('themeDescription').textContent=state.hub?'Cathedral sanctuary · blue minimap markers are service stations · '+((state.gateways||[]).find(g=>g.available)?.encounter||'golden gate markers indicate the next expedition')+' '+((state.gateways||[]).find(g=>g.available)?.hint||''):(state.layout==='Pit'?'Walk near edges; sprinting into a chasm causes a fall. ':'')+(state.theme_description||'')+(state.encounter?' · Mythic hunt: '+state.encounter:'');
  $('playParty').textContent='Party '+(state.party?.members.length||1)+'/'+(state.party?.limit||4);
  $('status').textContent=state.hub?'Cathedral sanctuary':'Expedition '+state.expedition.number+' · Floor '+state.expedition.depth+'/'+state.expedition.total+' · '+state.theme+' · '+(state.layout||'Dungeon');
- $('mapLegend').textContent=state.hub?'Blue: stations · Gold: next gate':state.layout==='Pit'?'Dark crimson: chasm · Gold: exit':'Gold: discovered exit · Red: visible foes';
+ $('mapLegend').textContent=state.hub?'Blue: stations · Gold: next gate':state.layout==='Pit'?'Dark crimson: chasm · Gold: exit':'Red trail: enemies · Gold trail: exit';
  for(const button of document.querySelectorAll('[data-spell-slot]')){
    const slot=button.dataset.spellSlot,spell=p.grimoire[slot];
    button.disabled=!spell;button.textContent=slot+' · '+(spell?(spell.name||spell.runes.join('+')):'Empty');
@@ -495,7 +505,7 @@ function updateUI(){
  $('meters').innerHTML=[['HP',p.hp,p.maxhp,''],['Mana',p.mana,p.maxmana,'mana'],['Stamina',p.stamina,100,'stamina']].map(([n,v,m,cls])=>'<div class="resource-meter"><div class="resource-label"><span>'+n+'</span><span>'+Math.floor(v)+' / '+m+'</span></div><div class="meter '+cls+'"><i style="width:'+Math.max(0,Math.min(100,v/m*100))+'%"></i></div></div>').join('');
  $('notice').textContent=p.notice;
  const exitHint=state.descent?.available?' · '+state.descent.title+' '+Math.round(Math.hypot(state.descent.x-p.x,state.descent.y-p.y))+' tiles away':'';
- $('playStatus').textContent=state.hub?(p.notice||'Explore the cathedral'):state.enemies.length+' remaining · '+state.status+exitHint+(p.notice?' · '+p.notice:'');
+ $('playStatus').textContent=state.hub?(p.notice||'Explore the cathedral'):'Floor '+state.expedition.depth+'/'+state.expedition.total+' · '+(state.enemies.length?state.enemies.length+' enemies · follow the red trail':state.status)+exitHint;
  $('playFeedback').textContent=(p.sprinting?'Sprinting · ':p.warding?'Ward · ':'')+(p.attack_feedback||'');
  if(!$('quickMenu').hidden)renderQuick();
  renderStation();renderWorkspace();$('departShortcut').hidden=!state.safe||!state.hub;$('returnShortcut').hidden=true;
@@ -533,6 +543,7 @@ function visibleOnMap(map,p,x,y){
  for(let i=1;i<n;i++)if(!['.','O'].includes(map[Math.floor(p.y+dy*i/n)]?.[Math.floor(p.x+dx*i/n)]))return false;
  return true;
 }
+let trailKey='',trail=[];
 function minimap(){
  const m=$('minimap'),g=m.getContext('2d'),p=state.me,map=state.map;
  const key=$('room').value+':'+(state.hub?'cathedral':state.seed+':'+state.generator_version);
@@ -554,6 +565,20 @@ function minimap(){
    g.fillStyle=map[y][x]==='#'?'#51483e':map[y][x]==='O'?'#381725':'#39323a';g.fillRect(ox+x*s,oy+y*s,s+.25,s+.25);
  }
  function marker(x,y,color){g.fillStyle=color;g.fillRect(ox+x*s-1.5,oy+y*s-1.5,3,3)}
+ if(!state.hub){
+   const targets=state.descent?.available?[state.descent]:state.enemies;
+   const goals=new Set(targets.map(t=>Math.floor(t.y)*cols+Math.floor(t.x)));
+   const start=Math.floor(p.y)*cols+Math.floor(p.x),k=key+'|'+start+'|'+[...goals].join(',');
+   if(k!==trailKey){
+     trailKey=k;trail=[];const parent=new Map([[start,null]]),queue=[start];
+     for(let i=0;i<queue.length;i++){const n=queue[i];
+       if(goals.has(n)){for(let t=n;t!==null;t=parent.get(t))trail.push(t);trail.reverse();break;}
+       for(const next of [n-1,n+1,n-cols,n+cols])if(!parent.has(next)&&map[Math.floor(next/cols)]?.[next%cols]==='.'){parent.set(next,n);queue.push(next);}
+     }
+   }
+   const color=state.descent?.available?'#eac76c':'#d47665';
+   for(const tile of trail.slice(1,9)){g.fillStyle=color;g.fillRect(ox+(tile%cols+.5)*s-1,oy+(Math.floor(tile/cols)+.5)*s-1,2,2);}
+ }
  for(const station of state.stations||[])marker(station.x,station.y,'#70b7cf');
  for(const gate of state.gateways||[])marker(gate.x,gate.y,gate.available?'#eac76c':'#72675a');
  if(state.descent&&discovered.has(Math.floor(state.descent.y)*cols+Math.floor(state.descent.x)))marker(state.descent.x,state.descent.y,state.descent.available?'#eac76c':'#72675a');
@@ -895,4 +920,5 @@ function paintWorkshopIcon(id,key){
    AetherRenderer.drawAsset(ctx,key,0,0,canvas.width,canvas.height);
  });
 }
+window.addEventListener('resize',()=>{if(document.fullscreenElement)applyRenderProfile()});
 applyRenderProfile();requestAnimationFrame(draw);

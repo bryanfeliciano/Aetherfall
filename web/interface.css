@@ -147,3 +147,26 @@ main:has(#game[style*="block"]){max-width:1800px;padding:10px}
 #appearanceStatus{min-height:1.3em;color:#c4d9b7;font-size:14px;margin:8px 0 0}
 
 .smith-preview{display:flex;align-items:center;gap:12px;margin:10px 0}.smith-preview canvas{width:96px;height:96px;image-rendering:pixelated;background:#11151b;border:1px solid #6c5540}.smith-stats{width:100%;border-collapse:collapse;margin:8px 0}.smith-stats th,.smith-stats td{padding:5px;border-bottom:1px solid #443b32;text-align:right}.smith-stats th:first-child,.smith-stats td:first-child{text-align:left}.smith-better{color:#91e3a4;font-weight:bold}.smith-worse{color:#ff9494;font-weight:bold}#smithAvailable{width:auto}
+/* Immersive mode keeps the world edge-to-edge and floats the controls over it. */
+#game:fullscreen{padding:0;overflow:hidden;width:100vw;height:100vh}
+#game:fullscreen #layout>#playArea{display:block;position:absolute;inset:0}
+#game:fullscreen #playArea>#viewport{position:absolute;inset:0;width:100%;height:100%;max-height:none}
+#game:fullscreen #viewport>#view{width:100%;height:100%;object-fit:fill;max-width:none;aspect-ratio:auto}
+#game:fullscreen #expeditionBar{position:absolute;left:12px;top:10px;z-index:3;display:block;background:transparent;border:0;padding:0;max-width:72%}
+#game:fullscreen #expeditionBar .location{display:none}
+#game:fullscreen #playToolbar button{background:#18151bdc;padding:5px 8px;min-height:28px}
+#game:fullscreen #layout>#playArea>#combatHud{position:absolute;bottom:10px;left:10px;right:10px;z-index:3;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0;background:transparent;border:0;pointer-events:none}
+#game:fullscreen #combatHud>div:not(:empty){pointer-events:auto}
+#game:fullscreen #meters,#game:fullscreen .hud-actions,#game:fullscreen .hud-loadout{padding:6px 9px;background:#161419d9;border:1px solid #65543d;border-radius:4px}
+#game:fullscreen #meters{width:clamp(130px,18vw,210px);gap:3px}
+#game:fullscreen .hud-loadout{max-width:35vw}
+#game:fullscreen #playSwap{min-height:0;padding:2px}
+#game:fullscreen #playSwap canvas{width:24px;height:27px}
+#game:fullscreen #combatHotbar{margin-top:2px}
+#game:fullscreen #combatHotbar button{min-height:23px;padding:3px}
+#game:fullscreen .hud-settings,#game:fullscreen #powerStatus{display:none}
+#game:fullscreen #playStatus{top:52px;bottom:auto;left:12px;max-width:60%}
+#game:fullscreen #playFeedback,#game:fullscreen #gameError{bottom:32%;left:12px}
+#game:fullscreen #mapCard{width:clamp(95px,12vw,165px);top:10px;right:10px}
+#classPreview{image-rendering:pixelated;width:min(22vw,172px);height:auto}
+@media(max-width:700px){#game:fullscreen .hud-actions{display:none}#game:fullscreen .hud-loadout{max-width:48vw}#game:fullscreen #playToolbar{gap:2px}#game:fullscreen #playToolbar button{font-size:11px}}

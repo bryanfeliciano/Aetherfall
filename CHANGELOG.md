@@ -205,3 +205,9 @@ Fixed map, initial polling server, basic attacks, loot and bank.
 ### Unreleased — Full dungeon-clear restoration
 - A successful dungeon clear restores surviving party members to maximum health, mana and stamina and removes temporary harmful conditions.
 - Applies once per dungeon clearance; fallen characters still use the ancestral altar.
+
+## Alpha 0.18
+
+- Converted 19 enemy types (including bosses), eight playable ancestries and Orvan to directional low-poly mesh-derived sprite sheets, with six keyed poses per sheet. Skeleton retains its ten-pose sheet.
+- Added live outfit preview, eight viewing angles, instantaneous color input, true viewport-sized fullscreen with floating HUD, and route guidance.
+- Validated dungeon connectivity, encounter capacity and boss chambers before spawn; entrance scout and bounded regeneration avoid empty or invalid floors.

@@ -46,3 +46,7 @@ Status: T = implemented with an automated test of the identified path; I = imple
 ## Alpha 0.17
 
 Completed the directional skeleton pilot, including a reusable 3D source and 80 atlas cells.
+
+## Alpha 0.18
+
+Directional roster, live creation/armory preview, fullscreen overlay and floor validation implemented. Browser visual acceptance remains pending.

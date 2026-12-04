@@ -1,7 +1,7 @@
 /* Lightweight Canvas2D textured raycaster and sprite renderer. */
 (() => {
  const atlas=window.AETHER_ASSETS, images={}, cache=new Map();
- const sheets=[...new Set(Object.values(atlas).map(v=>v[0])),'textures'];
+ const sheets=[...new Set(Object.values(atlas).map(v=>v[0]).filter(n=>!n.startsWith('fig_'))),'textures'];
  const loaded=Promise.all(sheets.map(name=>new Promise(resolve=>{
    const img=new Image();images[name]=img;img.onload=resolve;img.onerror=resolve;
    img.src='assets/'+name+'.png';
@@ -24,8 +24,14 @@
    return !state.hub&&state.encounter?.includes('Dragon')?{...region,height:3.1}:!state.hub&&state.encounter==='Hydra'?{...region,height:2.7}:region;
  };
  const PALETTES={Ash:['#8a857e','#9e8054'],Crimson:['#98282d','#ddbd72'],Azure:['#243d82','#d1a74e'],Verdant:['#365c35','#bc9452'],Ivory:['#eee3c8','#555b66'],'Silver Ward':['#69252a','#c9ced6'],'Golden Court':['#76262c','#d7b05a'],'Black Iron':['#35343b','#777780'],'Forest Watch':['#344c2e','#ab8652']};
- function asset(id){const rect=atlas[id];if(!rect||!images[rect[0]]?.naturalWidth)return null;return {img:images[rect[0]],x:rect[1],y:rect[2],w:rect[3],h:rect[4]}}
- function drawAsset(g,id,x,y,w,h){const a=asset(id);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h);return !!a}
+ function asset(id){const rect=atlas[id];
+   if(rect&&rect[0].startsWith('fig_')&&!images[rect[0]]){
+     const img=new Image();images[rect[0]]=img;
+     img.onload=()=>{img.figureReady=true;window.dispatchEvent?.(new Event('figureloaded'))};
+     img.src='assets/'+rect[0]+'.png';
+   }
+if(!rect||!images[rect[0]]?.naturalWidth||(rect[0].startsWith('fig_')&&!images[rect[0]].figureReady))return null;return {img:images[rect[0]],x:rect[1],y:rect[2],w:rect[3],h:rect[4]}}
+ function drawAsset(g,id,x,y,w,h){const a=(id==='BlacksmithNPC'&&asset('Figure BlacksmithNPC:0:0'))||asset(id);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,x,y,w,h);return !!a}
  function color(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
  // Apply material and cloth color channels to a cached, directional ally sprite.
  function drawMetalPart(g,id,x,y,w,h,tint){
@@ -43,6 +49,30 @@
    }
    ctx.putImageData(data,0,0);g.drawImage(canvas,x,y,w,h);
  }
+ function heroSprite(ancestry,armor,dir,pose=0,weapon=null){
+   const race=ancestry?.split(' / ')[0]||'Human',style=armor.style||'Plate';
+   const id='Figure '+race+' '+style+':'+pose+':'+dir;
+   const body=ally(id,armor)||ally((race==='Paloma'?'PalomaPlate':style==='Royal Plate'?'RoyalPlate':style==='Cloth'?'adventurer':'ally')+':'+dir,armor);
+   if(!body||!weapon||!images[atlas[id]?.[0]]?.figureReady)return body;
+   const key='outfit:'+id+JSON.stringify([armor,weapon.kind,weapon.material,weapon.enchant,weapon.trim,weapon.guard,weapon.grip,weapon.palette,weapon.finish,weapon.metal_color,weapon.cloth_color,weapon.trim_color,weapon.blade_style,weapon.pommel_style,weapon.affinity]);
+   if(cache.has(key))return cache.get(key);
+   const b=document.createElement('canvas');b.width=body.w;b.height=body.h;
+   const g=b.getContext('2d');g.imageSmoothingEnabled=false;
+   const paintBody=()=>g.drawImage(body.img,body.x,body.y,body.w,body.h,0,0,b.width,b.height);
+   const kind=weapon.kind==='Short Sword'?'ArmingSword':weapon.kind==='Scepter'?'Staff':weapon.kind;
+   const paintWeapon=()=>drawWeapon(g,kind,weapon,b.width*(.32-.17*Math.cos(dir*Math.PI/4)),b.height*(pose===3?.07:.29),b.width*.34,b.height*.42);
+   if(dir>=3&&dir<=5){paintWeapon();paintBody();}else{paintBody();paintWeapon();}
+   const result={img:b,x:0,y:0,w:b.width,h:b.height};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
+ }
+ function dragonTint(sprite,element,pose,dir){
+   const tone={Flame:'#bf613d',Frost:'#8abbd4',Storm:'#7962bf',Void:'#705194',Venom:'#56864d',Radiance:'#bfa559'}[element];
+   if(!tone)return sprite;
+   const key='dragon:'+element+':'+pose+':'+dir;if(cache.has(key))return cache.get(key);
+   const b=document.createElement('canvas');b.width=sprite.w;b.height=sprite.h;
+   const g=b.getContext('2d');g.drawImage(sprite.img,sprite.x,sprite.y,sprite.w,sprite.h,0,0,b.width,b.height);
+   g.globalCompositeOperation='source-atop';g.globalAlpha=.42;g.fillStyle=tone;g.fillRect(0,0,b.width,b.height);
+   const result={img:b,x:0,y:0,w:b.width,h:b.height};if(cache.size>=96)cache.clear();cache.set(key,result);return result;
+ }
  function ally(id,armor){
    const key=id+JSON.stringify(armor);if(cache.has(key))return cache.get(key);
    const a=asset(id);if(!a)return null;
@@ -54,6 +84,13 @@
    for(let y=0;y<a.h;y++)for(let x=0;x<a.w;x++){
      let i=(y*a.w+x)*4;if(!d[i+3])continue;
      let lum=(d[i]+d[i+1]+d[i+2])/3,neutral=Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])<38;
+     if(id.startsWith('Figure ')){
+       const textile=d[i]>1.38*d[i+1]&&Math.abs(d[i+1]-d[i+2])<12;
+       const brass=d[i]>d[i+1]*1.18&&d[i+1]>d[i+2]*1.32;
+       const channel=textile?cloth:brass?trim:neutral&&metal?metal:null;
+       if(channel){const shade=lum/(textile?68:brass?132:116);for(let k=0;k<3;k++)d[i+k]=Math.min(255,channel[k]*shade);}
+       continue;
+     }
      if(id.startsWith('RoyalPlate')){
        let channel=null;
        const redCloth=d[i]>d[i+1]*1.45&&d[i]>d[i+2]*1.3;
@@ -90,7 +127,7 @@
      if(['Visor','Slit','Grille'].includes(parts.faceplate)&&front)
        drawMetalPart(g,'Face'+parts.faceplate,a.w*.39,a.h*.095,a.w*.22,a.h*.135,metalColor);
    }
-   if(!['Crescent','Wolf','Tower','Flame'].includes(armor.heraldry)&&armor.heraldry&&armor.heraldry!=='None'&&[0,1,7].includes(Number(id.split(':')[1]))){
+   if(!['Crescent','Wolf','Tower','Flame'].includes(armor.heraldry)&&armor.heraldry&&armor.heraldry!=='None'&&[0,1,7].includes(Number(id.split(':').at(-1)))){
      g.fillStyle=armor.trim_color||palette[1];const x=a.w/2,y=a.h*.32;
      if(armor.heraldry==='Cross'){g.fillRect(x-1,y-4,2,8);g.fillRect(x-4,y-1,8,2)}
      else if(armor.heraldry==='Diamond'){g.beginPath();g.moveTo(x,y-4);g.lineTo(x+4,y);g.lineTo(x,y+4);g.lineTo(x-4,y);g.fill()}
@@ -112,7 +149,7 @@
    const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,a.w,a.h);
    const data=g.getImageData(0,0,a.w,a.h),pixels=data.data,rgb=color(tint||'#b9bfc4');
    for(let i=0;i<pixels.length;i+=4){if(!pixels[i+3])continue;let max=Math.max(pixels[i],pixels[i+1],pixels[i+2]),min=Math.min(pixels[i],pixels[i+1],pixels[i+2]);if(max-min<30&&max>48){let lum=(pixels[i]+pixels[i+1]+pixels[i+2])/3/160*(gear.finish==='Polished'?1.15:1);for(let c=0;c<3;c++)pixels[i+c]=Math.min(255,rgb[c]*lum)}}
-   const poseFamily=id.split(':')[0],frame=Number(id.split(':')[1]);
+   const poseFamily=id.split(':')[0],frame=Number(id.split(':').at(-1));
    const poseData={
      SwordPose:[[133,164,177,38,111,226],[118,108,188,8,79,164],[113,151,15,115,171,170],[135,165,185,48,111,226]],
      DaggerPose:[[105,158,68,86,129,216],[93,102,140,38,60,148],[73,151,6,109,null,null],[105,158,68,86,129,216]],
@@ -327,9 +364,7 @@
      else if(e.kind==='Mimic')sprite=asset('Mimic:'+(e.reveal_until>p.seen?3:motion==='strike'?6:motion==='windup'?5:4));
      else{
        const toward=Math.atan2(p.y-e.y,p.x-e.x),dir=((Math.round(angle(e.a-toward)/(Math.PI/4))%8)+8)%8;
-       const isPaloma=e.ancestry?.split(' / ')[0]==='Paloma';
-       const base=isPaloma?(e.armor?.style==='Cloth'?'PalomaCloth':'PalomaPlate'):(e.armor?.style==='Royal Plate'?'RoyalPlate':e.armor?.style==='Cloth'?'adventurer':'ally');
-       sprite=e.kind==='ally'?ally(base+':'+dir,e.armor):asset(e.kind+':'+dir)||asset(e.kind+':cardinal:'+(Math.round(dir/2)%4));
+       sprite=e.kind==='ally'?heroSprite(e.ancestry,e.armor,dir,e.attacking?4:e.moving?1+Math.floor(p.seen*6)%2:0,e.weapon):asset(e.kind+':'+dir)||asset(e.kind+':cardinal:'+(Math.round(dir/2)%4));
        if(e.kind==='Skeleton'){
          let pose='Ready';
          if(motion==='walk')pose='Walk'+(1+Math.floor(Math.max(0,p.seen-e.animation_at)*8)%4);
@@ -338,6 +373,12 @@
          if(motion==='recovery')pose=progress<.55?'Recover':'Ready';
          sprite=asset('Ossuary:'+pose+':'+dir)||sprite;
        }
+     }
+     if((e.type==='enemy'&&e.kind!=='Skeleton'&&e.kind!=='Phylactery')||e.kind==='BlacksmithNPC'){
+       const dir=(Math.round(angle((e.a||0)-Math.atan2(p.y-e.y,p.x-e.x))/(Math.PI/4))+8)%8;
+       const pose=e.kind==='BlacksmithNPC'?[0,3,4,5][Math.floor(p.seen*2)%4]:motion==='windup'?3:motion==='strike'?4:motion==='recovery'?5:motion==='walk'?1+Math.floor(p.seen*6)%2:0;
+       const figure=asset('Figure '+e.kind+':'+pose+':'+dir);
+       if(figure)sprite=e.kind==='Dragon'?dragonTint(figure,e.element,pose,dir):figure;
      }
      if(!sprite)continue;
      const swing=e.type==='enemy'?(motion==='strike'?Math.sin(progress*Math.PI)*.20+.12:motion==='windup'?-.10*Math.sin(progress*Math.PI*.5):0):0;
@@ -447,11 +488,11 @@
    if(slot==='armor'){
      const paloma=ancestry?.split(' / ')[0]==='Paloma';
      const id=(paloma?(gear.style==='Cloth'?'PalomaCloth':'PalomaPlate'):gear.style==='Royal Plate'?'RoyalPlate':gear.style==='Cloth'?'adventurer':'ally')+':'+dir;
-     const a=ally(id,gear);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,W,H);
+     const a=heroSprite(ancestry,gear,dir);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,W,H);
    }else{
      const id=gear.kind==='Short Sword'?'ArmingSword':gear.kind==='Scepter'?'Staff':gear.kind;
      const a=weaponAsset(id,gear);if(a)g.drawImage(a.img,a.x,a.y,a.w,a.h,0,0,W,H);
    }
  }
- window.AetherRenderer={draw,drawAsset,loaded,makeProps,previewEquipment};
+ window.AetherRenderer={heroSprite,draw,drawAsset,loaded,makeProps,previewEquipment};
 })();

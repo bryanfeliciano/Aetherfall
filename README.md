@@ -1,4 +1,6 @@
-# Aetherfall — Alpha 0.17 private beta preview
+# Aetherfall — Alpha 0.18 private beta preview
+
+Alpha 0.18 upgrades the enemy roster, eight player ancestries in three armor styles, and Master Orvan to offline-rendered directional 3D mesh sprites. The client loads figure sheets on demand. Character creation offers a rotating live outfit preview, and armory inputs preview colors immediately. Fullscreen fills the display with an overlay HUD. Dungeon validation rejects short, disconnected or missing-arena layouts, uses bounded regeneration, and displays a red navigation trail toward remaining enemies and a gold trail toward the next floor. The first expedition has three floors and ends with the Manticore.
 
 Alpha 0.17 introduces the Ossuary swordsman. A keyed Blender model supplies eight directional sprite views for idle, walking, windup, impact and recovery. Enter the first dungeon and circle a sword skeleton to see the change. Its raised sword telegraphs the existing server-timed attack.
 

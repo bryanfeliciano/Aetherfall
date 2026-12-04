@@ -233,3 +233,7 @@ Blacksmithing returns as a sanctuary NPC service. Master Orvan uses a hand-autho
 ## Alpha 0.17
 
 Alpha 0.17 introduces the Ossuary swordsman. A keyed Blender model supplies eight directional sprite views for idle, walking, windup, impact and recovery. Enter the first dungeon and circle a sword skeleton to see the change. Its raised sword telegraphs the existing server-timed attack. The editable model, offline bake scripts and build instructions are in the archive.
+
+## Alpha 0.18
+
+The parametric mesh definitions and offline sprite generator are in tools/build_roster.py, alongside the prior Blender skeleton source. Figure images load lazily with fallback sprites while decoding. No additional runtime dependencies. Dungeon validation checks every walkable tile, distant spawn capacity and 7×7 boss arenas. Existing active boss encounters retain progress where geometry is traversable.

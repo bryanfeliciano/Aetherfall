@@ -29,3 +29,7 @@ This workshop-focused preview builds on Alpha 0.8 mythic encounters and preserve
 - Equipment: edit both weapon slots, select optional helmet, cape and shoulder overlays, and preview the actual directional sprites with colors and gear changes.
 
 These are initial workshop systems. The spell graph is bounded to four consecutive rings and the glyph recognizer supports six predefined single-stroke shapes. More general graph recognition, richer martial poses, advanced metallurgy/alchemy progression and fully aligned directional armor components remain future work. The new workshop operations advance separate profession levels; existing specialist orders still cover the original recipes. Live browser/controller gameplay of this preview remains pending.
+
+## Alpha 0.18
+
+Alpha 0.18 adds the complete directional enemy and playable ancestry roster, a new high-detail Orvan sprite, live creation preview, borderless fullscreen gameplay HUD and validated multi-floor expedition generation with navigation trails. Existing saves remain supported; invalid restored layouts are regenerated when necessary.

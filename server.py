@@ -145,6 +145,14 @@ def new_room(code=None):
             for e in r['enemies']:
                 e.update(windup=0,next=0,animation='idle',animation_at=0,animation_until=0)
                 for key in ('burn_until','burn_next','burn_owner','slow_until','reveal_until'): e.pop(key,None)
+            if not r['hub'] and not r['wipe'] and not floor_is_playable(r,require_arena=not bool(r['enemies'])):
+                validate_floor(r)
+                for slot in r['resume_slots'].values():slot.update(x=2.5,y=2.5,a=0)
+                if not r['safe']:
+                    r['browser_edition']=True
+                    r['wave']=max(0,r['wave']-1)
+                    # Regenerate the current encounter while keeping completed-floor credit.
+                    spawn(r,advance=False)
             r['status']='Expedition restored' if not r['safe'] else r['status']
     return r
 
@@ -272,9 +280,30 @@ def descend_floor(r,p):
             r['status']='Expedition completed — next dungeon revealed'
         else:spawn(r)
 
-def spawn(r):
+def floor_is_playable(r,require_arena=True):
+    grid=r['map']
+    if len(grid)<5 or min(map(len,grid))<5 or grid[2][2]!='.':return False
+    reachable=distance_map({'map':grid},2.5,2.5)
+    if len(reachable)!=sum(row.count('.') for row in grid):return False
+    if sum(d>=8 for d in reachable.values())<36 or max(reachable.values())<16:return False
+    if require_arena and boss_for(r['floor']):
+        return any(d>=8 and all((x+i,y+j) in reachable for i in range(-3,4) for j in range(-3,4))
+                   for (x,y),d in reachable.items())
+    return True
+
+def validate_floor(r):
+    for attempt in range(5):
+        if floor_is_playable(r):return
+        r['seed']=(r['seed']+104729)%2**31
+        if attempt==3:r['generator_version']=18 if boss_for(r['floor']) else 17
+        r['map']=dungeon(r['seed'],r['generator_version'],r['theme'])
+        r.pop('navigation',None);r.pop('floor_exit',None)
+    raise ValueError('Could not generate a traversable floor')
+
+def spawn(r,advance=True):
     for order in list(r['equipment_orders']): close_equipment_order(r,order,'Expedition started')
-    if r['wave'] and r['cleared']>=r['wave']: advance_floor(r)
+    if advance and r['wave'] and r['cleared']>=r['wave']: advance_floor(r)
+    if r.get('browser_edition'):validate_floor(r)
     r['hub']=False;r['hazards']=[];r['boss_markers']=[]
     for p in r['players'].values():p.update(x=2.5,y=2.5,a=0,station=None)
     r['wave']+=1; r['safe']=False; r['wipe']=False
@@ -307,15 +336,22 @@ def spawn(r):
     # Keep chests and initial enemy positions distinct.
     occupied={(ch['x'],ch['y']) for ch in r['chests']}
     cells=[cell for cell in cells if cell not in occupied]
+    if r.get('browser_edition') and not boss_kind:
+        # An alerted scout follows an actual walkable route out of the first chamber.
+        scout=min((node for node in origin if origin[node]>=5 and (node[0]+.5,node[1]+.5) not in occupied),key=origin.get)
+        lead=(scout[0]+.5,scout[1]+.5)
+        cells=[lead]+[cell for cell in cells if cell!=lead]
     for i,(x,y) in enumerate(cells[:count]):
         kind='Warden' if r['wave']%3==0 and i==0 else ('Archer' if r['wave']>=2 and i%4==2 else 'Sentinel' if r['wave']>=4 and i%4==3 else 'Stalker' if i%3==1 else 'Skeleton')
         region_enemies=REGIONAL_ENEMIES.get(r['theme'],())
         if kind=='Stalker' and region_enemies:kind=region_enemies[i%len(region_enemies)]
         hp=22+r['wave']*6+(65 if kind=='Warden' else 20 if kind=='Sentinel' else 0)
         r['enemies'].append(dict(id=i,x=x,y=y,a=0,hp=hp,maxhp=hp,kind=kind,windup=0,next=0,learn={},frame=0))
+    if r.get("browser_edition") and not boss_kind:r["enemies"][0]["alert"]=True
     if boss_kind:
         # Choose a broad, reachable chamber so the modular targets have room.
-        arena=[cell for cell in cells if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in (-1,0,1) for dy in (-1,0,1))]
+        arena_cells=[(x+.5,y+.5) for (x,y),d in origin.items() if d>=8]
+        arena=[cell for cell in arena_cells if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in (-1,0,1) for dy in (-1,0,1))]
         if r['generator_version'] in (6,8,10,12,14,16,18,20):
             broad=[cell for cell in arena if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in range(-3,4) for dy in range(-3,4))]
             if broad:arena=broad
@@ -1589,12 +1625,13 @@ def snapshot(r,t,p):
     return dict(map_key='cathedral' if in_hub(r) else str(r['seed'])+':'+str(r['floor'])+':'+str(r['generator_version']),
                 expedition=expedition_info(r['floor']),descent=floor_exit(r),supplies=SUPPLY_PRICES,
                 repairs={slot:max(0,(max_durability(p[slot])-p[slot]['durability']+2)//3) for slot in ('weapon','backup_weapon','armor')},party=party_info(r,t),map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],layout=layout_name(r['generator_version']),floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
-                others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id','profession','station','profession_levels')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
+                others=[dict(moving=v.get('moving',False),attacking=bool(v['strike']),**{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id','profession','station','profession_levels')}) for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),equipment_orders=[o for o in r['equipment_orders'] if p['public_id'] in (o['requester'],o['recipient'])],equipment_recipes={name:RECIPES[name] for name in EQUIPMENT_RECIPES},orders=r['orders'] if p.get('station')=='guild' and in_hub(r) else [],recipes={name:recipe for name,recipe in RECIPES.items() if PROFESSION_STATIONS[recipe[0]]==p.get('station')} if in_hub(r) else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if in_hub(r) and p.get('station')=='exchange' else [],
                 archive=[dict(id=i,kind=kind,data=json.loads(data)) for i,kind,data in db.execute('SELECT id,kind,data FROM archive ORDER BY id DESC LIMIT 30')] if in_hub(r) and p.get('station')=='library' else [])
 def move_player(r,p,q,now):
     dt=min(.15,max(0,now-p['move']));p['move']=now
+    p['moving']=bool(q.get('dx') or q.get('dy'))
     p['a']=number(q['a'])%(2*math.pi)
     dx=max(-1,min(1,number(q['dx'])));dy=max(-1,min(1,number(q['dy'])))
     norm=max(1,math.hypot(dx,dy))

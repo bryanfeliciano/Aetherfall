@@ -51,3 +51,7 @@ The extracted Alpha 0.16 archive passed all 67 Python tests. A synthetic DOM fix
 ## Alpha 0.17
 
 67 automated tests passed. All 80 frames were checked for visible, unclipped bounds. Native Canvas2D rendered a 20-skeleton fixture at 8.12 ms/frame at 480×270, 8.27 at 640×360 and 8.31 at 960×540 across 12 frames per resolution. The atlas uses 13.18 MiB of raw RGBA pixels. Windows browser frame time, controller play and subjective parry readability remain unverified.
+
+## Alpha 0.18
+
+All 70 Python tests pass, including forced-invalid layouts across 24 floor indices, bounded fallback, boss part checks and three-floor gate-to-extraction simulation. Node input, glyph, customization, live palette and directional roster checks passed. JS syntax and all 44 new atlases validated by the offline bake bounds checks. Browser UI smoke was attempted but Chromium is unavailable in this environment. Fullscreen appearance, real controller use and live multiplayer visual performance still require Windows playtesting.
