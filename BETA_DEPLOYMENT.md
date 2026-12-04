@@ -1,11 +1,11 @@
-# Aetherfall 0.14 — Private beta deployment
+# Aetherfall 0.15 — Private beta deployment
 
 This guide is for hosting a private playtest on your Windows Dell G15. Your friends need a modern browser and, for remote sessions, access to the same private network. The host runs the game server and stores all expedition and character progress. The game has no paid runtime dependencies.
 
 ## 1. Install and test locally
 
 1. Install Python 3.11 or newer from [python.org](https://www.python.org/downloads/windows/) with the Windows Python launcher. Skip this if your earlier build already worked.
-2. Stop any old Aetherfall server with Ctrl+C. Extract the entire new ZIP to a folder such as `C:\Games\Aetherfall-0.14`. Keep earlier builds separately.
+2. Stop any old Aetherfall server with Ctrl+C. Extract the entire new ZIP to a folder such as `C:\Games\Aetherfall-0.15`. Keep earlier builds separately.
 3. If upgrading, while both servers are stopped, copy the old `save.db` into the new folder. Make a separate backup first. If any `save.db-wal` or `save.db-shm` files remain, preserve those too and copy the database after a clean server shutdown.
 4. Double-click `Setup.bat` and then `Start_Server.bat`. From PowerShell in that folder, the equivalent commands are:
 

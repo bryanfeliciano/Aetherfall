@@ -1,4 +1,6 @@
-# Aetherfall Alpha 0.14 private beta preview
+# Aetherfall Alpha 0.15 private beta preview
+
+Alpha 0.15 refocuses the browser edition on multi-floor expeditions, class-relevant randomized equipment, six layout families, physical descent/extraction, gold supplies and optimization. Smithing, enchanting, alchemy and professions move to the full standalone RPG. Cosmetic customization remains free.
 
 Alpha 0.14 introduces a starry open-air sanctuary and removes freestanding arch render objects. The Armory has free cosmetic weapon and armor components with live previews, plus separate functional tuning. BETA_DEPLOYMENT.md contains Windows, LAN and private HTTPS deployment instructions.
 

@@ -195,11 +195,10 @@
    if(state.hub){
      for(const station of state.stations||[])worldProps.push({...station,station:station.id});
      for(const [x,y] of [[8,8],[8,11],[16,8],[16,11]])worldProps.push({kind:'Brazier',x,y,size:.85});
-     worldProps.push({kind:'Anvil',x:4.6,y:4.5,size:.7});
      for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+' · '+(gate.layout||'Dungeon')+(gate.encounter?' · '+gate.encounter:'')+(gate.available?' · OPEN':' · CLEARED'),gate:true});
      return worldProps;
    }
-   if(state.safe&&state.wave>0)worldProps.push({kind:'ArcaneDoorOpen',x:2.5,y:2.5,size:1.5,title:'Return to Cathedral',returnGate:true});
+   if(state.descent)worldProps.push({...state.descent,kind:state.descent.final?(state.descent.available?'ArcaneDoorOpen':'ArcaneDoorClosed'):(state.descent.available?'DescentOpen':'DescentSealed'),size:state.descent.final?1.5:1.05,descent:true,title:state.descent.title+(state.descent.available?' · OPEN':' · SEALED')});
    const boss=state.enemies.find(e=>e.boss);
    if(boss&&['Dragon','Lich'].includes(boss.kind)){
      const decor=boss.kind==='Dragon'?['GoldMound','SmallHoard','RichChest','AbandonedGear','RelicPedestal','Vessels']:['Throne','GuardianStatue','Reliquary','GrimoireStand'];
@@ -413,10 +412,10 @@
      g.font='12px Georgia';g.textAlign='center';g.fillStyle='#f8ddb0';
      g.fillText((boss.element?boss.element+' ':'')+boss.kind+(protectedBy?' · '+protectedBy:''),W/2,31);g.restore();
    }
-   const gate=props.filter(e=>(e.gate&&e.available||e.returnGate)&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.9).sort((u,v)=>Math.hypot(u.x-p.x,u.y-p.y)-Math.hypot(v.x-p.x,v.y-p.y))[0];
+   const gate=props.filter(e=>(e.gate&&e.available||e.descent&&e.available)&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.9).sort((u,v)=>Math.hypot(u.x-p.x,u.y-p.y)-Math.hypot(v.x-p.x,v.y-p.y))[0];
    const station=props.filter(e=>e.station&&Math.hypot(e.x-p.x,e.y-p.y)<2.2&&Math.abs(angle(Math.atan2(e.y-p.y,e.x-p.x)-a))<.95).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
    if(station&&(!gate||Math.hypot(station.x-p.x,station.y-p.y)<Math.hypot(gate.x-p.x,gate.y-p.y))){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#a9dce5';g.fillText((inputMode==='controller'?'↑':'G')+' · '+station.title,W/2,H*.72);g.textAlign='start'}
-   if(gate&&(!station||Math.hypot(gate.x-p.x,gate.y-p.y)<=Math.hypot(station.x-p.x,station.y-p.y))){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#f2d094';g.fillText((inputMode==='controller'?'↑':'G')+' · '+(gate.returnGate?'Return to Cathedral':'Enter '+gate.theme+' · '+(gate.layout||'Dungeon')),W/2,H*.72);g.textAlign='start'}
+   if(gate&&(!station||Math.hypot(gate.x-p.x,gate.y-p.y)<=Math.hypot(station.x-p.x,station.y-p.y))){g.font='13px Georgia';g.textAlign='center';g.fillStyle='#f2d094';g.fillText((inputMode==='controller'?'↑':'G')+' · '+(gate.descent?gate.title:'Enter '+gate.theme+' · '+(gate.layout||'Dungeon')),W/2,H*.72);g.textAlign='start'}
    const target=(state.chests||[]).find(ch=>ch.state==='closed'&&Math.hypot(ch.x-p.x,ch.y-p.y)<2&&Math.abs(angle(Math.atan2(ch.y-p.y,ch.x-p.x)-a))<.65);
    const rune=(state.traps||[]).find(t=>t.state==='armed'&&Math.hypot(t.x-p.x,t.y-p.y)<5&&Math.abs(angle(Math.atan2(t.y-p.y,t.x-p.x)-a))<.65);
    if(rune){g.font='12px Georgia';g.textAlign='center';g.fillStyle='#c3a9f5';g.fillText(inputMode==='controller'?'Rune hazard · ↑ disarm/dispel · LS throw pebble':'Rune hazard · G disarm/dispel · X throw pebble',W/2,H*.67);g.textAlign='start'}

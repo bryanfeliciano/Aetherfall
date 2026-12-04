@@ -44,6 +44,7 @@ HUB_SPAWN=(2.5,9.5)
 ALTAR_SPAWN=(18.8,9.5)
 # One authoritative station layout, used for interaction checks and client props.
 STATIONS={
+    'merchant':dict(title='Expedition quartermaster',kind='MerchantTable',x=3.5,y=4.5,size=1.1),
     'forge':dict(title='Forge & Anvil',kind='Forge',x=3.5,y=4.5,size=1.1),
     'alchemy':dict(title='Alchemy laboratory',kind='AlchemyBench',x=3.5,y=14.5,size=1.05),
     'enchant':dict(title='Enchanting altar',kind='OrbPedestal',x=9.5,y=4.5,size=1.15),
@@ -57,8 +58,12 @@ STATIONS={
     'guild':dict(title='Profession guild',kind='StudyDesk',x=3.5,y=7.5,size=1.05),
     'altar':dict(title='Ancestral altar',kind='Altar',x=20.5,y=9.5,size=2.5),
 }
+BROWSER_STATIONS=('merchant','rune','martial','armory','bank','exchange','library','altar')
+STANDALONE_ACTIONS=frozenset(('craft','order','fulfill_order','cancel_order','request_equipment','accept_equipment','cancel_equipment','reject_equipment','forge_mythic','temper','salvage','brew','inscribe_words','assemble_equipment','profession'))
+SUPPLY_PRICES={'potion':8,'greater_potion':18,'mana_tonic':12,'stamina_tonic':12,'cleansing_tonic':12,'pack':60,'bag':150}
 PROFESSION_STATIONS={'Smithing':'forge','Alchemy':'alchemy','Enchanting':'enchant','Tailoring':'tailoring','Runecrafting':'rune'}
 STATION_ACTIONS={
+    'purchase_supply':'merchant','repair_gear':'merchant',
     'forge_mythic':'forge','temper':'forge','salvage':'forge','brew':'alchemy','inscribe_words':'enchant',
     'spellbook':'rune','train_style':'martial','clear_style':'martial','stance':'martial','multiclass':'martial',
     'assemble_equipment':'armory','appearance':'armory','profession':'guild','fulfill_order':'guild','cancel_order':'guild',
@@ -171,12 +176,12 @@ def theme_for_floor(floor):
 
 def generator_for_floor(floor):
     # Rotate four exploration styles independently of the regional visual theme.
-    return (9,11,13,15)[(floor-1+(floor-1)//4)%4]+int(bool(boss_for(floor)))
+    return (9,11,13,15,17,19)[(floor-1+(floor-1)//4)%6]+int(bool(boss_for(floor)))
 
 def advance_floor(r):
     r['floor']+=1;r['seed']=rng.randrange(2**31);r['generator_version']=generator_for_floor(r['floor'])
     r['theme']=theme_for_floor(r['floor']);r['map']=dungeon(r['seed'],r['generator_version'],r['theme'])
-    r.pop('navigation',None)
+    r.pop('navigation',None);r.pop('floor_exit',None)
     for p in r['players'].values(): p.update(x=2.5,y=2.5,a=0)
     for slot in r['resume_slots'].values(): slot.update(x=2.5,y=2.5,a=0)
     r['status']='Descended to '+r['theme']
@@ -231,6 +236,41 @@ def new_player(q,t):
              seen=time.monotonic(),move=time.monotonic(),last=0,guard=False,guard_at=0,warding=False,ward_exhausted=False,sprinting=False,sprint_exhausted=False,ready=False,
              strike=None,animation='',notice='Welcome to the crypt',maxhp=hp,maxmana=mana,power_at=0,secondary_at=0,ward_until=0,rage_until=0,dodge_until=0,summon=None,event=0,queued_attack=False,attack_feedback='',public_id=secrets.token_hex(8),stones=3,style_index=0,style_last=0,station=None)
     return p
+def expedition_info(floor):
+    start=1 if floor<=3 else 4+((floor-4)//4)*4
+    length=3 if start==1 else 4
+    return dict(number=1 if start==1 else 2+(start-4)//4,depth=floor-start+1,total=length,
+                first=start,last=start+length-1,complete=floor==start+length-1)
+
+def floor_exit(r):
+    if in_hub(r) or not r['wave'] or r['wipe']:return None
+    key=(r['seed'],r['floor'],r['generator_version'])
+    cached=r.get('floor_exit')
+    if not cached or cached[0]!=key:
+        origin=distance_map({'map':r['map']},2.5,2.5)
+        x,y=max(origin,key=lambda node:(origin[node],node))
+        cached=key,(x+.5,y+.5);r['floor_exit']=cached
+    x,y=cached[1];final=expedition_info(r['floor'])['complete']
+    return dict(x=x,y=y,available=r['safe'] and r['cleared']>=r['wave'],final=final,
+                title='Return to Cathedral' if final else 'Descent to floor '+str(expedition_info(r['floor'])['depth']+1))
+
+def descend_floor(r,p):
+    out=floor_exit(r)
+    if not out or not out['available'] or p['hp']<=0:raise ValueError('Clear the floor before descending')
+    dx,dy=out['x']-p['x'],out['y']-p['y']
+    if math.hypot(dx,dy)>2.2 or not sight(r,p['x'],p['y'],out['x'],out['y']) or abs((math.atan2(dy,dx)-p['a']+math.pi)%(2*math.pi)-math.pi)>.95:
+        raise ValueError('Approach and face the descent')
+    p['ready']=True;p['notice']='Ready at the '+('extraction gate' if out['final'] else 'descent')
+    party=active(r)
+    if party and all(hero['ready'] and math.hypot(hero['x']-out['x'],hero['y']-out['y'])<=2.2 for hero in party):
+        if out['final']:
+            r['hub']=True
+            for hero in r['players'].values():
+                x,y=ALTAR_SPAWN if hero['hp']<=0 else HUB_SPAWN
+                hero.update(x=x,y=y,a=0,ready=False,station=None,notice='Expedition completed — returned to the cathedral')
+            r['status']='Expedition completed — next dungeon revealed'
+        else:spawn(r)
+
 def spawn(r):
     for order in list(r['equipment_orders']): close_equipment_order(r,order,'Expedition started')
     if r['wave'] and r['cleared']>=r['wave']: advance_floor(r)
@@ -254,11 +294,13 @@ def spawn(r):
     chest_cells=[(x+.5,y+.5) for (x,y),distance in origin.items() if distance>=6
                  and sum(walk(r,x+.5+dx,y+.5+dy) for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)))<=2]
     rng.shuffle(chest_cells)
-    # Prefer separated alcoves rather than placing both chests in one corridor.
+    # Prefer separated alcoves for optional exploration.
     selected=[]
+    exit_tile=floor_exit(r)
     for x,y in chest_cells:
+        if exit_tile and math.hypot(x-exit_tile['x'],y-exit_tile['y'])<2:continue
         if all(math.hypot(x-ax,y-ay)>=6 for ax,ay in selected): selected.append((x,y))
-        if len(selected)==2: break
+        if len(selected)==(4 if r['floor']>=4 else 3): break
     for i,(x,y) in enumerate(selected):
         r['chests'].append(dict(id=i,x=x,y=y,state='closed',mimic=(r['wave']>=2 and i==1 and r['wave']%3==2)))
     # Keep chests and initial enemy positions distinct.
@@ -273,7 +315,7 @@ def spawn(r):
     if boss_kind:
         # Choose a broad, reachable chamber so the modular targets have room.
         arena=[cell for cell in cells if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in (-1,0,1) for dy in (-1,0,1))]
-        if r['generator_version'] in (6,8,10,12,14,16):
+        if r['generator_version'] in (6,8,10,12,14,16,18,20):
             broad=[cell for cell in arena if all(walk(r,cell[0]+dx,cell[1]+dy) for dx in range(-3,4) for dy in range(-3,4))]
             if broad:arena=broad
         if arena:
@@ -321,9 +363,19 @@ def interact_chest(r,t,p):
         p['notice']='The chest is alive!'
     else:
         chest['state']='opened'
-        p['gold']+=12+r['wave']*3;p['materials']+=2
-        if len(p['items'])<capacity(p): p['items'].append(item(p['cls'],'Steel' if r['wave']>=3 else 'Iron'))
-        p['notice']='Treasure recovered'
+        p['gold']+=12+r['wave']*3
+        if not r.get('browser_edition'):p['materials']+=2
+        gear=give_loot(p,r,treasure=True)
+        p['potions']+=1
+        if rng.random()<.25:p['greater_potions']+=1
+        if r['floor']>=2 and rng.random()<.23:
+            missing=[rune for rune in DISCOVERABLE_RUNES if rune not in p['known_runes']]
+            if missing:p['known_runes'].append(missing[0])
+        if r.get('browser_edition'):
+            for ally_token,ally in r['players'].items():
+                if ally is p or ally not in active(r) or math.hypot(ally['x']-chest['x'],ally['y']-chest['y'])>5:continue
+                give_loot(ally,r,treasure=True);ally['potions']+=1;ally['gold']+=5;ally['notice']='Shared treasure recovered';persist(ally_token,ally)
+        p['notice']='Treasure: '+(gear['material']+' '+gear['kind']+(' · '+gear['enchant'] if gear['enchant']!='None' else '') if gear else 'gold (backpack full)')+' · potion recovered'
     persist(t,p)
 
 ARCANE_CLASSES={'Wizard','Sorcerer','Warlock','Cleric','Necromancer','Summoner','Druid','Spellsword'}
@@ -359,7 +411,7 @@ def interact_trap(r,t,p,throw=False):
         if p['hp']>0:p['notice']='Pebble triggered the rune'
     elif 'Rogue' in (p['cls'],p['secondary']):
         trap['state']='disarmed';p['notice']='Rune disarmed'
-        p['materials']+=1
+        if not r.get('browser_edition'):p['materials']+=1
     elif p['cls'] in ARCANE_CLASSES or p['secondary'] in ARCANE_CLASSES:
         if p['mana']<15: raise ValueError('Dispel requires 15 mana')
         p['mana']-=15;trap['state']='dispelled';p['notice']='Rune dispelled'
@@ -374,34 +426,75 @@ def distance_map(r, x,y):
             if (nx,ny) not in dist and walk(r,nx+.5,ny+.5):
                 dist[nx,ny]=dist[ax,ay]+1;queue.append((nx,ny))
     return dist
+MARTIAL_LOOT=('Ember','Frost Ward','Storm','Venom')
+CASTER_LOOT=('Focus','Channeling','Quickcast')
+ARMOR_LOOT=('Ward','Resolve','Flow')
+def roll_loot(p,depth,*,treasure=False,boss=None):
+    cls=p['cls'];primary=CLASSES[cls][3]
+    kind=rng.choice([primary,primary,primary,SIDEARMS[cls],'Armor','Armor'])
+    if cls in ('Warrior','Berserker','Paladin') and depth>=3 and rng.random()<.14:
+        kind=rng.choice(('Greatsword','Warhammer'))
+    material=rng.choices(['Iron','Steel','Silver','Obsidian'],weights=[max(8,58-depth*5),30,8+min(18,depth*2),4+min(16,depth)],k=1)[0]
+    if boss:
+        boss_kind=boss['kind'];element=boss.get('element','')
+        if boss_kind=='Dragon':material='Dragon Scale' if kind=='Armor' or primary in ('Staff','Scepter') else rng.choice(('Dragon Fang','Dragon Claw','Dragon Scale'))
+        elif boss_kind=='Hydra':material='Hydra Scale' if kind=='Armor' else rng.choice(('Hydra Fang','Hydra Claw','Hydra Scale'))
+        elif boss_kind=='Manticore':material='Manticore Fang' if kind!='Armor' else 'Silver'
+        elif boss_kind=='Lich':material='Lich Shard' if kind!='Armor' else 'Obsidian'
+    gear=item(cls,material,kind=kind)
+    arcane=cls in ARCANE_CLASSES
+    if kind=='Armor':
+        pool=(*ARMOR_LOOT,'Attunement') if arcane else ARMOR_LOOT
+        if arcane:pool=('Ward','Flow','Attunement','Attunement')
+    elif kind in ('Staff','Scepter'):pool=CASTER_LOOT
+    elif cls=='Spellsword':pool=(*MARTIAL_LOOT,*CASTER_LOOT)
+    else:pool=MARTIAL_LOOT
+    chance=1 if boss else min(.72,(.50 if treasure else .24)+.025*depth)
+    if rng.random()<chance:
+        gear['enchant']=rng.choice(pool)
+        gear['word_modifier']=rng.choices(('Balanced','Potent','Efficient','Stable'),weights=(70,12,10,8),k=1)[0]
+    if boss:gear.update(affinity=element or ('Venom' if boss_kind in ('Hydra','Manticore') else 'Void'),provenance=boss_kind+' trophy')
+    return gear
+
+def give_loot(p,r,*,treasure=False,boss=None):
+    if len(p['items'])>=capacity(p):
+        p['gold']+=8 if treasure else 3
+        return None
+    gear=roll_loot(p,r['floor'],treasure=treasure,boss=boss);p['items'].append(gear)
+    return gear
+
 def award(t,p,r,e):
-    p['gold']+=5+r['wave'];p['materials']+=1;
-    drops=['ore','coal','herb','hide','fiber','essence','crystal']
-    if r['wave']>=2: drops.append('silver')
-    if r['wave']>=3: drops.append('obsidian')
-    for resource in rng.sample(drops,2): p['resources'][resource]+=1
+    p['gold']+=5+r['wave']
+    if not r.get('browser_edition'):
+        p['materials']+=1
+        drops=['ore','coal','herb','hide','fiber','essence','crystal']
+        if r['wave']>=2:drops.append('silver')
+        if r['wave']>=3:drops.append('obsidian')
+        for resource in rng.sample(drops,2):p['resources'][resource]+=1
     p['xp']+=10;p['weapon']['ep']+=2
     if p['xp']>=p['level']*25:
         p['xp']-=p['level']*25;level_up(p,heal=True)
-    if len(p['items'])<capacity(p):
-        p['items'].append(item(p['cls'],rng.choice(['Iron','Steel','Silver']) if r['wave']>1 else 'Iron',kind=rng.choice([CLASSES[p['cls']][3],CLASSES[p['cls']][3],SIDEARMS[p['cls']], 'Armor','Armor'])))
+    give_loot(p,r,boss=e if e['kind'] in BOSSES else None)
+    if rng.random()<.22:p['potions']+=1
     if e['kind'] in ('Warden',*BOSSES): p['worthiness']+=3
     if p['relic'] and p['level']>=3 and p['worthiness']>=5 and not p['relic'].get('awakened'):
         p['relic']['awakened']=True;p['notice']='Your ancestral relic awakens'
     persist(t,p)
-def award_mythic(p,e):
+def award_mythic(p,e,legacy_materials=True):
     kind=e['kind'];element=e.get('element','')
     materials=list(BOSS_LOOT.get(kind,()))
     if kind=='Dragon':materials.append('DragonScale')
-    for material in materials:
-        key=material+(':'+element if element else '')
-        p['mythic_materials'][key]=p['mythic_materials'].get(key,0)+1
-    p['gold']+=25;p['materials']+=3
+    if legacy_materials:
+        for material in materials:
+            key=material+(':'+element if element else '')
+            p['mythic_materials'][key]=p['mythic_materials'].get(key,0)+1
+        p['materials']+=3
+    p['gold']+=25
     if kind=='Lich':
         missing=[rune for rune in DISCOVERABLE_RUNES if rune not in p['known_runes']]
         if missing:p['known_runes'].append(missing[0])
         if CLASSES[p['cls']][3] in ('Staff','Scepter') and len(p['items'])<capacity(p):
-            gear=item(p['cls'],'Lich Shard');gear.update(affinity='Void',mythic_source='Lich treasury',provenance='Lich treasury')
+            gear=item(p['cls'],'Lich Shard');gear.update(affinity='Void',enchant='Focus',mythic_source='Lich treasury',provenance='Lich treasury')
             p['items'].append(gear)
 
 def enemy_protected(r,e):
@@ -430,7 +523,7 @@ def hit(r,t,p,now):
         damage=strike['damage']*damage_factor(e,strike)
         if e['kind']=='Sentinel' and strike.get('effect') not in ('stun','frost') and strike['range']<3:
             damage*=.65
-        e['learn'][signature]=repeats+1;e['hp']-=damage
+        e['learn'][signature]=repeats+1;e['hp']-=damage;e['alert']=True
         if len(e['learn'])>32:e['learn'].pop(next(iter(e['learn'])))
         if e['kind']=='Manticore' and strike.get('effect') in ('stun','frost'):
             for hero in r['players'].values():hero['grab_until']=0
@@ -459,7 +552,7 @@ def defeat(r,t,p,e):
             if clear(r,x,y):r['enemies'].append(enemy_record('Failed Conjuration',next_id(r['enemies']),x,y,max(8,e['maxhp']//3),echo_fragment=True))
     award(t,p,r,e)
     if e['kind'] in BOSSES:
-        award_mythic(p,e)
+        award_mythic(p,e,not r.get('browser_edition'))
         if e['kind']=='Lich' and len(p['items'])<capacity(p):
             for echo_id,data in db.execute("SELECT id,data FROM archive WHERE kind='Echo' ORDER BY id DESC LIMIT 30"):
                 recovered=json.loads(data)
@@ -468,11 +561,12 @@ def defeat(r,t,p,e):
                 recovered['recovered']=True
                 db.execute('UPDATE archive SET data=? WHERE id=?',(json.dumps(recovered),echo_id))
                 break
-        p['notice']=e['kind']+' defeated — mythic materials recovered';persist(t,p)
+        p['notice']=e['kind']+' defeated — mythic loot recovered';persist(t,p)
     if e['kind']=='Mimic':
         chest=next((chest for chest in r['chests'] if chest['id']==e.get('chest')),None)
         if chest: chest['state']='defeated'
-        p['gold']+=15+r['wave']*3;p['materials']+=2
+        p['gold']+=15+r['wave']*3;p['potions']+=1
+        if not r.get('browser_edition'):p['materials']+=2
         p['notice']='Mimic defeated — treasure recovered';persist(t,p)
     if e.get('echo') and len(p['items'])<capacity(p):
         row=db.execute("SELECT data FROM archive WHERE id=?",(e['echo'],)).fetchone()
@@ -487,9 +581,11 @@ def defeat(r,t,p,e):
     for ally_token,ally in r['players'].items():
         if ally is p or ally['hp']<=0 or time.monotonic()-ally['seen']>=25: continue
         if math.hypot(ally['x']-e['x'],ally['y']-e['y'])>6: continue
-        ally['gold']+=max(1,r['wave']//2);ally['materials']+=1;ally['xp']+=5
+        ally['gold']+=max(1,r['wave']//2);ally['xp']+=5
+        if not r.get('browser_edition'):ally['materials']+=1
+        elif e['kind'] not in BOSSES and rng.random()<.35:give_loot(ally,r)
         if e['kind'] in ('Warden',*BOSSES): ally['worthiness']+=2
-        if e['kind'] in BOSSES:award_mythic(ally,e)
+        if e['kind'] in BOSSES:award_mythic(ally,e,not r.get('browser_edition'));give_loot(ally,r,boss=e)
         if ally['relic'] and ally['level']>=3 and ally['worthiness']>=5: ally['relic']['awakened']=True
         if ally['xp']>=ally['level']*25:
             ally['xp']-=ally['level']*25;level_up(ally)
@@ -591,7 +687,7 @@ def update(r,now,dt):
                 p['mana']=max(0,p['mana']-dt*10)
                 if p['mana']<8: p['warding']=False;p['guard']=False;p['ward_exhausted']=True;p['notice']='Ward depleted'
             else:
-                p['mana']=min(p['maxmana'],p['mana']+dt*7*factor)
+                p['mana']=min(p['maxmana'],p['mana']+dt*7*factor*(1+.20*word_power(p['armor']) if p['armor'].get('enchant')=='Attunement' else 1))
             if not r['safe']:
                 hit(r,t,p,now)
                 if p['queued_attack'] and not p['strike'] and now>=p['last']:
@@ -605,7 +701,7 @@ def update(r,now,dt):
                     nearby=[e for e in r['enemies'] if not enemy_protected(r,e) and math.hypot(e['x']-p['x'],e['y']-p['y'])<5 and sight(r,p['x'],p['y'],e['x'],e['y'])]
                     if nearby:
                         enemy=min(nearby,key=lambda e:math.hypot(e['x']-p['x'],e['y']-p['y']))
-                        enemy['hp']-=summon['damage']
+                        enemy['hp']-=summon['damage'];enemy['alert']=True
                         if enemy['hp']<=0: defeat(r,t,p,enemy)
     if r['safe']: return
     if not party:
@@ -627,13 +723,13 @@ def update(r,now,dt):
                         hero['circle_open']=True;hero['circle_rank']=circle_rank(hero['circle_uses']);changed=True
                     if not hero['training_open']:hero['training_open']=True;changed=True
                     if changed:hero['notice']='Spell inscription and style training unlocked';persist(token,hero)
-        r['safe']=True;r['hub']=False;r['cleared']=r['wave'];r['resume_slots'].clear();r['status']='Dungeon cleared — resources restored; return to the cathedral for the next gate' if first_clear else 'Dungeon cleared — return to the cathedral for the next gate'
+        r['safe']=True;r['hub']=False;r['cleared']=r['wave'];r['resume_slots'].clear();r['status']='Floor cleared — '+('find the extraction gate' if expedition_info(r['floor'])['complete'] else 'find the descent to the next floor')
         for p in r['players'].values():
             p['queued_attack']=False;p['strike']=None
             if first_clear and p['hp']>0:
                 p.update(hp=p['maxhp'],mana=p['maxmana'],stamina=100,guard=False,warding=False,sprinting=False,ward_exhausted=False,sprint_exhausted=False)
                 for key in ('grab_until','slow_until','silence_until','venom_until','venom_next','void_until'):p.pop(key,None)
-                if p['notice']!='Spell inscription and style training unlocked':p['notice']='Dungeon cleared — health, mana and stamina restored'
+                if p['notice']!='Spell inscription and style training unlocked':p['notice']='Floor cleared — health, mana and stamina restored'
             elif not first_clear and p in party:
                 p['hp']=min(p['maxhp'],p['hp']+25)
         return
@@ -654,6 +750,14 @@ def update(r,now,dt):
         if e['kind']=='Hydra' and enemy_protected(r,e):continue
         p=min(party,key=lambda p:math.hypot(p['x']-e['x'],p['y']-e['y']))
         d=math.hypot(p['x']-e['x'],p['y']-e['y'])
+        # Dormant foes wait beyond their awareness radius, encouraging exploration
+        # and avoiding navigation work for distant encounters.
+        if r.get('browser_edition') and not e.get('windup') and not e.get('alert'):
+            if d<=3.2 or d<=10 and sight(r,e['x'],e['y'],p['x'],p['y']):
+                e['alert']=True;e['next']=max(e.get('next',0),now+.25)
+            else:
+                e['animation']='idle'
+                continue
         profile=attack_profile(e)
         reach=profile[1] if profile else 5.5 if e['kind']=='Archer' else 1.5 if e['kind']=='Mimic' else 1.25
         if e['windup'] and e.get('attack_profile'):profile=tuple(e['attack_profile']);reach=profile[1]
@@ -1119,6 +1223,26 @@ def sanctuary(action,q,t,p,r):
         for hero in r['players'].values():
             x,y=ALTAR_SPAWN if hero['hp']<=0 else HUB_SPAWN;hero.update(x=x,y=y,a=0,ready=False,station=None,notice='Returned to the cathedral')
         r['status']='Cathedral sanctuary — next gate revealed'
+    elif action=='purchase_supply':
+        supply=q.get('value');price=SUPPLY_PRICES.get(supply)
+        if price is None:raise ValueError('Unknown supply')
+        if supply=='pack' and p['pack']>=1 or supply=='bag' and p['pack']>=2:raise ValueError('Already upgraded')
+        if p['gold']<price:raise ValueError('Insufficient gold')
+        p['gold']-=price
+        if supply=='pack':p['pack']=1
+        elif supply=='bag':p['pack']=2
+        elif supply=='potion':p['potions']+=1
+        elif supply=='greater_potion':p['greater_potions']+=1
+        else:p['tonics'][supply]+=1
+        p['notice']='Supply purchased'
+    elif action=='repair_gear':
+        slot=q.get('slot')
+        if slot not in ('weapon','backup_weapon','armor'):raise ValueError('Choose equipped gear')
+        gear=p[slot];missing=max(0,max_durability(gear)-gear['durability'])
+        if not missing:raise ValueError('Equipment already repaired')
+        cost=max(1,(missing+2)//3)
+        if p['gold']<cost:raise ValueError('Insufficient gold')
+        p['gold']-=cost;gear['durability']=max_durability(gear);p['notice']='Equipment repaired'
     elif action=='heal':
         if p['hp']>0 and p['gold']<5: raise ValueError('Need 5 gold')
         if p['hp']>0: p['gold']-=5
@@ -1166,9 +1290,11 @@ def sanctuary(action,q,t,p,r):
         p['stance']=q['value'];p['technique']=q['technique']
     elif action=='train_style':
         moves=q.get('moves');augment=q.get('augmentation','None');conditions=q.get('conditions')
-        validate_style(p,moves,augment,conditions)
+        validate_style(p,moves,augment,conditions,browser=bool(r.get('browser_edition')))
         if augment!='None' and augment!=p['augmentation'] and augment not in p['unlocked_augments']:
-            p['materials']-=4;p['unlocked_augments'].append(augment)
+            if r.get('browser_edition'):p['gold']-=40
+            else:p['materials']-=4
+            p['unlocked_augments'].append(augment)
         entry=dict(moves=list(moves),conditions=normalize_style_conditions(moves,conditions),augmentation=augment,name=safe_name(q.get('name',''),'Custom style'))
         slot=q.get('slot')
         if slot in ('1','2','3'):p['styles'][slot]=entry
@@ -1256,10 +1382,11 @@ def sanctuary(action,q,t,p,r):
         snap['recovered']=True;db.execute('UPDATE archive SET data=? WHERE id=?',(json.dumps(snap),q['id']))
     elif action=='reforge':
         relic=p['relic']
-        if not relic or not relic['awakened'] or p['materials']<5: raise ValueError('Awaken relic and collect five materials')
+        currency='gold' if r.get('browser_edition') else 'materials';cost=50 if currency=='gold' else 5
+        if not relic or not relic['awakened'] or p[currency]<cost:raise ValueError('Awaken relic and collect '+str(cost)+' '+currency)
         form=q.get('form',CLASSES[p['cls']][3])
         if form not in WEAPONS: raise ValueError('Unknown relic form')
-        p['materials']-=5
+        p[currency]-=cost
         gear=next((weapon for weapon in (p['weapon'],p['backup_weapon']) if weapon['id']==relic['item']['id']),relic['item'])
         gear['kind']=form
         gear['durability']=max_durability(gear)
@@ -1316,6 +1443,8 @@ def combat_action(action,p,r,now):
         if p['weapon']['kind'] in ('Staff','Scepter') and p['weapon']['material'] in ('Dragon Scale','Lich Shard'):
             cost=max(1,math.ceil(cost*(.8 if p['weapon']['material']=='Dragon Scale' else .88)));delay*=.85
         if p['weapon'].get('enchant')=='Focus':cost=max(1,math.ceil(cost*(1-.16*word_power(p['weapon']))))
+        if p['weapon'].get('enchant')=='Channeling':compiled['damage']*=1+.12*word_power(p['weapon'])
+        if p['weapon'].get('enchant')=='Quickcast':delay*=1-.15*word_power(p['weapon']);recovery*=1-.08*word_power(p['weapon'])
         if p['weapon'].get('word_modifier')=='Efficient':cost=max(1,math.ceil(cost*.9))
         effect={'Frost':'frost','Flame':'burn','Storm':'stun','Light':'drain','Void':'burn','Radiance':'drain'}[compiled['element']]
         if p['spell_modifier']=='Lingering': effect='burn' if effect=='burn' else 'frost'
@@ -1385,7 +1514,9 @@ def party_message(r,p,q,now):
         del r['pings'][:-8]
 
 def snapshot(r,t,p):
-    return dict(party=party_info(r,t),map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],layout=layout_name(r['generator_version']),floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
+    return dict(map_key='cathedral' if in_hub(r) else str(r['seed'])+':'+str(r['floor'])+':'+str(r['generator_version']),
+                expedition=expedition_info(r['floor']),descent=floor_exit(r),supplies=SUPPLY_PRICES,
+                repairs={slot:max(0,(max_durability(p[slot])-p[slot]['durability']+2)//3) for slot in ('weapon','backup_weapon','armor')},party=party_info(r,t),map=world_map(r),hub=in_hub(r),stations=[dict(id=key,**data) for key,data in STATIONS.items()] if in_hub(r) else [],gateways=gateways(r),encounter=encounter_label(r['floor']),hazards=r.get('hazards',[]) if not r['safe'] else [],boss_markers=r.get('boss_markers',[]) if not in_hub(r) else [],seed=r['seed'],generator_version=r['generator_version'],layout=layout_name(r['generator_version']),floor=r['floor'],theme=r['theme'],theme_description=THEME_DESCRIPTIONS.get(r['theme'],'')+(' · '+DRAGON_HINTS[dragon_element(r['floor'])] if boss_for(r['floor'])=='Dragon' else ''),cleared=r['cleared'],wave=r['wave'],safe=r['safe'],status=r['status'],traps=r['traps'] if not r['wipe'] and not in_hub(r) else [],chests=[{k:v for k,v in ch.items() if k!='mimic'} for ch in r['chests']] if not r['wipe'] and not in_hub(r) else [],enemies=[{k:v for k,v in e.items() if k!='burn_owner'} for e in r['enemies']],me=p,
                 others=[{k:v[k] for k in ('x','y','a','name','hp','cls','ancestry','weapon','armor','ready','public_id','profession','station','profession_levels')} for k,v in r['players'].items() if k!=t and time.monotonic()-v['seen']<25],
                 bank=bank(t),capacity=capacity(p),equipment_orders=[o for o in r['equipment_orders'] if p['public_id'] in (o['requester'],o['recipient'])],equipment_recipes={name:RECIPES[name] for name in EQUIPMENT_RECIPES},orders=r['orders'] if p.get('station')=='guild' and in_hub(r) else [],recipes={name:recipe for name,recipe in RECIPES.items() if PROFESSION_STATIONS[recipe[0]]==p.get('station')} if in_hub(r) else {},
                 market=[dict(id=i,price=price,item=json.loads(data)) for i,price,data in db.execute('SELECT id,price,item FROM market LIMIT 100')] if in_hub(r) and p.get('station')=='exchange' else [],
@@ -1430,6 +1561,9 @@ def move_player(r,p,q,now):
         p['notice']='Chasm edge — use a bridge'
     elif clear(r,p['x'],ny): p['y']=ny
     if p.get('station') and not station_near(r,p,p['station']):p['station']=None
+    if p['ready'] and not in_hub(r):
+        out=floor_exit(r)
+        if not out or math.hypot(p['x']-out['x'],p['y']-out['y'])>2.2:p['ready']=False
     if sprint:
         distance=math.hypot(p['x']-x,p['y']-y)
         if distance>0:
@@ -1492,7 +1626,7 @@ class Handler(SimpleHTTPRequestHandler):
                         if r['party_limit']==1 and r.get('solo_owner') not in (None,t):raise ValueError('Solo expedition is reserved')
                         r['players'][t]=restore_player(r,t,new_player(q,t));persist(t,r['players'][t])
                         db.execute('INSERT OR IGNORE INTO character_accounts VALUES(?,?)',(t,account))
-                    rooms[code]=r
+                    rooms[code]=r;r['browser_edition']=True
                     r['players'][t]['seen']=time.monotonic()
                     r['players'][t]['station']=None
                     if not r['leader']:r['leader']=t
@@ -1500,7 +1634,15 @@ class Handler(SimpleHTTPRequestHandler):
                     result=dict(token=t,account=account)
                 else:
                     r=rooms[code];p=r['players'][t];now=time.monotonic();p['seen']=now
-                    if action=='party_message':party_message(r,p,q,now)
+                    if action in STANDALONE_ACTIONS:raise ValueError('Reserved for the standalone RPG')
+                    if action=='enter_station' and q.get('station') not in BROWSER_STATIONS:raise ValueError('Station unavailable in browser edition')
+                    if action=='start' and not in_hub(r):raise ValueError('Find the descent to advance')
+                    if action=='return_sanctuary' and not in_hub(r):
+                        if not expedition_info(r['floor'])['complete']:raise ValueError('Continue to the next floor')
+                        action='descend'
+                    if action=='descend':
+                        descend_floor(r,p);checkpoint(code,r);db.commit()
+                    elif action=='party_message':party_message(r,p,q,now)
                     elif action=='move':
                         move_player(r,p,q,now)
                     elif action in ('attack','spell','power','secondary_power','dodge',*POTION_HEAL,*TONIC_NAMES):
@@ -1552,6 +1694,14 @@ class Handler(SimpleHTTPRequestHandler):
                     if db.in_transaction or action in ('start','leave','potion','greater_potion','interact','disarm_trap','throw_pebble'):
                         checkpoint(code,r);db.commit()
                     result=copy.deepcopy(snapshot(r,t,p))
+                    result['stations']=[station for station in result['stations'] if station['id'] in BROWSER_STATIONS]
+                    result.update(orders=[],equipment_orders=[],equipment_recipes={},recipes={})
+                    for key in ('resources','profession_levels','mythic_materials','order_escrow','equipment_escrow','materials','profession','skill'):
+                        result['me'].pop(key,None)
+                    for other in result['others']:
+                        other.pop('profession',None);other.pop('profession_levels',None)
+                    result['gateways']=[gate for gate in result['gateways'] if gate['available'] or expedition_info(gate['floor'])['depth']==1]
+                    if q.get('known_map')==result['map_key']:result.pop('map',None)
             self.reply(result)
         except (ValueError,KeyError,TypeError,OverflowError,AttributeError,sqlite3.Error) as e:
             with lock: db.rollback()

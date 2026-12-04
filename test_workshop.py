@@ -3,7 +3,6 @@ import json
 import threading
 import urllib.request
 import urllib.error
-from concurrent.futures import ThreadPoolExecutor
 import time
 import unittest
 
@@ -103,12 +102,11 @@ class Workshop(unittest.TestCase):
         self.assertEqual(self.owner['resources'],initial)
         self.assertFalse(self.room['equipment_orders'])
 
-    def test_http_accept_once(self):
+    def test_http_workshop_reserved_for_standalone(self):
         code='WORKSHOPHTTP'
         s.rooms[code]=self.room
         server=s.ThreadingHTTPServer(('127.0.0.1',0),s.Handler)
-        thread=threading.Thread(target=server.serve_forever,daemon=True)
-        thread.start()
+        thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         def call(action,who,**args):
             payload=dict(action=action,room=code,token='workshop-'+who,**args)
             request=urllib.request.Request('http://127.0.0.1:'+str(server.server_port)+'/api',json.dumps(payload).encode())
@@ -116,16 +114,13 @@ class Workshop(unittest.TestCase):
                 with urllib.request.urlopen(request,timeout=3) as response:return response.status,json.load(response)
             except urllib.error.HTTPError as error:return error.code,json.load(error)
         try:
-            status,state=call('request_equipment','owner',recipient=self.smith['public_id'],item=self.gear['id'],operation='recipe',value='Steel')
-            self.assertEqual(status,200)
-            order=state['equipment_orders'][0]
-            self.assertEqual(call('accept_equipment','stranger',id=order['id'])[0],400)
-            self.assertEqual(call('state','smith')[1]['equipment_orders'][0]['id'],order['id'])
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                results=list(pool.map(lambda _:call('accept_equipment','smith',id=order['id'])[0],range(2)))
-            self.assertEqual(sorted(results),[200,400])
-            self.assertEqual(call('state','owner')[1]['me']['items'][0]['material'],'Steel')
-            self.assertEqual(call('state','smith')[1]['me']['profession_levels']['Smithing'],1)
+            for action in s.STANDALONE_ACTIONS:
+                self.assertEqual(call(action,'owner')[0],400,action)
+            self.assertEqual(call('enter_station','smith',station='forge')[0],400)
+            state=call('state','owner')[1]
+            self.assertEqual(state['equipment_orders'],[])
+            self.assertNotIn('resources',state['me'])
+            self.assertEqual({station['id'] for station in state['stations']},set(s.BROWSER_STATIONS))
         finally:
             server.shutdown();server.server_close();thread.join()
             s.rooms.pop(code,None)

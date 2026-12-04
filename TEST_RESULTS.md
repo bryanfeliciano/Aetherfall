@@ -1,4 +1,4 @@
-# Alpha 0.14 private beta preview verification
+# Alpha 0.15 private beta preview verification
 
 - 45 Python gameplay and HTTP integration test methods pass, including linked compilation and validation, named spell persistence, conditional move selection and profile switching, augmentation purchase, tonic brewing and consumption, temper/repair, enchanting, backup components, visual part persistence and salvage ownership.
 - Node recognized all six glyph guide templates in both stroke directions; degenerate and locked inputs rejected.
@@ -38,3 +38,8 @@ Alpha 0.13: 60 Python test methods pass, including the new threaded HTTP party/a
 
 
 Alpha 0.14: 61 Python tests passed, including a new cosmetic stat invariance regression for weapon and armor appearance, attack damage/range, inventory identity, material conservation, value and persistence. Native Canvas verified 45 arch-free sanctuary crossing/turning renders, 12 customized sword/dagger/greatsword first-person poses and four distinct equipment preview combinations. The private server launcher served a game page on loopback and rejected a wildcard address. JS syntax, controller and rune tests passed. Windows, physical controller, actual browser and private remote network verification remain pending.
+
+
+Alpha 0.15: 65 Python test methods passed. Four new tests cover two-client three-floor descent and extraction, return/start skip rejection, static map snapshot reuse, deterministic 200 stronghold/catacomb variants, 490 class-directed boss loot rolls, spell enchantment effects, gold merchant transactions and distant enemy awareness. The browser API rejects all deferred crafting/profession actions. Native rendering, input and rune checks remain available; real Windows/browser/controller verification is pending.
+
+Native Canvas render profile fixture (12 frames each): 480×270 6.68 ms, 640×360 5.93 ms, 960×540 5.83 ms. These short warmed/cold sample timings are not hardware FPS or comparative performance guarantees. Input/glyph/customization checks passed.

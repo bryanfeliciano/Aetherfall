@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15 private beta preview — Multi-floor expeditions and focused browser gameplay
+- Crafting, enchanting, alchemy, metallurgy and cooperative profession work orders reserved for the standalone RPG; browser menus and endpoints disabled.
+- Three-floor initial expedition and four-floor later runs with physical descents, party readiness, final boss extraction and persistent floor checkpoints.
+- Six layout families including strongholds and catacombs; more separated treasure pockets and awareness-based enemy activation.
+- Class-directed randomized enchantments, direct mythic equipment rewards, gold quartermaster and repair services.
+- Low/Balanced/High render profiles, map reuse over HTTP and cached editor refresh.
+- 65 automated tests pass; six layout examples and deployment guide included.
+
 ## 0.14 private beta preview — Starry sanctuary and cosmetic armory
 - Open-air cathedral sanctuary with a seamless night panorama and removal of freestanding arch rendering.
 - Eighteen new original equipment modules: four blade geometries, three pommels, three breastplates, three shoulder styles, two helmets and three faceplates, plus the sky panorama.

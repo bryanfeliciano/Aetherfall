@@ -182,3 +182,4 @@ print(len(manifest),'sprite cells;',sum(f.stat().st_size for f in OUT.iterdir())
 # Extend the base atlas with the original modular customization overlays.
 import build_customization
 import build_cosmetic_parts
+import build_expedition_assets

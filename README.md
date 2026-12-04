@@ -1,4 +1,4 @@
-# Aetherfall — Alpha 0.14 private beta preview
+# Aetherfall — Alpha 0.15 private beta preview
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -12,13 +12,13 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 6. Choose a name, private room code, class and ancestry. Paloma, the rotund, decidedly unheroic pigeon-headed humanoid, is available alongside the other seven ancestries. Paloma is an opt-in meme ancestry with 35% lower maximum health, maximum mana, damage, movement speed and resource regeneration; no random new character receives it. Existing characters retain their saved ancestry; use a different browser profile to create another character. Join the room. You begin inside the cathedral sanctuary. Follow the nave to the glowing gate and face it, then press G (controller D-pad up) to ready your party. The Ready / enter next gate button is a convenient alternative.
 7. Press Ctrl+C in the server terminal to stop. Your character and bank are stored in save.db automatically.
 
-## Upgrade from Alpha 0.2–0.13
+## Upgrade from Alpha 0.2–0.14
 
 Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields, including a class-appropriate sidearm and a favorites list. Keep the old folder and database backup until you have confirmed the upgrade. If the browser displays an older interface, refresh it with Ctrl+F5.
 
-## Character creation and private parties (Alpha 0.14)
+## Character creation and private parties (Alpha 0.15)
 
-Choose Create new character in the starting ledger, then name, class, ancestry, profession and starting talent. Vitality adds 10 base HP, Attunement adds 10 base mana, and Resolve reduces guard damage. Choose armor silhouette, helmet, faceplate, breastplate, pauldrons, cape, palette, heraldry, trim, grip, crossguard, blade style and pommel with live sprite previews. Sword-family shape options are shown for relevant weapons. The starting outfit remains editable at the Armory. All appearance changes are free and purely cosmetic. The separate Performance tuning section changes combat stats only through functional crafting. Existing characters retain their equipment and progression.
+Choose Create new character in the starting ledger, then name, class, ancestry and starting talent. Vitality adds 10 base HP, Attunement adds 10 base mana, and Resolve reduces guard damage. Choose armor silhouette, helmet, faceplate, breastplate, pauldrons, cape, palette, heraldry, trim, grip, crossguard, blade style and pommel with live sprite previews. Sword-family shape options are shown for relevant weapons. The starting outfit remains editable at the Armory. All appearance changes are free and purely cosmetic. Weapon and armor statistics come from found equipment and progression. Existing characters retain their equipment and progression.
 
 Up to four saved characters share one account vault. Their progression, inventory and ancestral histories are independent. The original browser token becomes the account owner on migration. Use the same browser profile and server address to recover your character list. When upgrading a previous active expedition, choose Resume expedition and enter its original room code (often CRYPT). The account uses local bearer credentials; clearing browser data loses that credential.
 
@@ -38,11 +38,11 @@ See [BETA_DEPLOYMENT.md](BETA_DEPLOYMENT.md) for complete Windows, LAN and priva
 - All active living players must ready up together. Join during a sanctuary. The room supports four players. Departing players become inactive after 25 seconds and are removed after a sanctuary timeout. Rejoin using the same browser and room code to resume while the server is running.
 - On restart, personal progress, gear, bank, map seed, wave, enemy HP and last checkpointed character position/resources survive. Resume using the same room code and browser token. Active expeditions are checkpointed approximately once per second and immediately when persistent combat rewards or transactions change. A disconnected living party pauses if nobody is active. Combat timers restart on load. A different room code begins a separate expedition when the prior room is no longer occupied.
 
-## Interface and expedition layouts (Alpha 0.14)
+## Interface and expedition layouts (Alpha 0.15)
 
-The open-air cathedral sanctuary has a rotating starry sky above its Gothic walls and pillars. The freestanding archway rendering path has been removed. The expedition view uses a separate location and menu header, larger explored map, and a full-width combat HUD. HP, mana, stamina, both weapon slots, spells, potions and interaction actions are visible in the HUD. Click Character to open the full-screen workspace. The Backpack page shows equipped items, inventory capacity and the selected item's details. At a sanctuary station, Station, Backpack and Cooperative workshop tabs switch between services without leaving the station. Esc or controller B returns to gameplay; D-pad navigation uses the existing panel controls.
+The open-air cathedral sanctuary has a rotating starry sky above its Gothic walls and pillars. The freestanding archway rendering path has been removed. The expedition view uses a separate location and menu header, larger explored map, and a full-width combat HUD. HP, mana, stamina, both weapon slots, spells, potions and interaction actions are visible in the HUD. Click Character to open the full-screen workspace. The Backpack page shows equipped items, inventory capacity and the selected item's details. At a sanctuary station, Station and Backpack tabs switch between services without leaving the station. Esc or controller B returns to gameplay; D-pad navigation uses the existing panel controls.
 
-New expeditions rotate through four layouts: constructed dungeons (39 × 29), natural noise caves (45 × 33), labyrinths (39 × 29) and pits (39 × 29). Layout names appear on gates and the HUD. Labyrinths have seeded maze corridors and loops. Pits feature open chasms, perimeter walkways and bridges. Walking stops at a chasm edge; sprinting into one during an active encounter inflicts 22% maximum HP damage (minimum 10), drains stamina and returns the player to the entrance. Enemies navigate around chasms and ranged attacks can cross them. Mythic floors reserve a large open arena. Existing saved floors keep their original generator version and layout. The next newly generated floor uses the new generator, so no existing active expedition is relocated.
+Expeditions rotate through six layouts: constructed dungeons, natural noise caves, labyrinths, pits, fortified strongholds and tomb-gallery catacombs. Each new floor has its own seeded layout and regional visual theme. Layout names appear on gates and the HUD. Labyrinths have seeded maze corridors and loops. Pits feature open chasms, perimeter walkways and bridges. Walking stops at a chasm edge; sprinting into one during an active encounter inflicts 22% maximum HP damage (minimum 10), drains stamina and returns the player to the entrance. Enemies navigate around chasms and ranged attacks can cross them. Mythic floors reserve a large open arena. Existing saved floors keep their original generator version and layout. The next newly generated floor uses the new generator, so no existing active expedition is relocated.
 
 ## Controls and systems
 
@@ -76,32 +76,32 @@ Connect an Xbox-compatible controller before or after joining, then press a butt
 
 **Sprinting and guarding:** In fullscreen, hold C or right Shift to block or ward. Right-click guarding is disabled in fullscreen and in Opera because native right-button mouse gestures may conflict with browser tab navigation. In other windowed browsers it remains available after pointer lock. Controller LT remains the guard control. Hold A while moving to sprint. Base speed rises from 3 to 4.8 tile units/s and movement costs 18 stamina/s at full stick deflection. Sprinting stops during guard, attack windup or exhaustion, and stationary or blocked movement does not consume sprint stamina. LT raises a physical guard with melee weapons or a magical ward with staff/scepter. Wards consume 10 mana/s while held and 8 mana when absorbing a hit; a timed deflection negates the hit, while sustained warding absorbs 75% of incoming damage. Low mana drops the ward. Swapping to a sidearm restores access to physical guarding. RT casts with staff/scepter during combat and attacks with other weapons. D-pad left always casts the selected spell.
 
-**Weapon loadouts:** Every class starts with a primary and a lightweight backup. Wizard, Sorcerer, Warlock, Necromancer, Summoner, Druid, Ranger and Monk receive a dagger; Warrior, Berserker, Paladin, Rogue, Cleric and Spellsword receive a short sword. A short sword deals 20 base damage with a 9 stamina cost, 140 ms windup and 480 ms recovery before component and character modifiers. Daggers are faster and consume less stamina. Backup attacks work even with empty mana. Swap with **B**, a tap of **Y**, or the viewport's weapon button (hold Y for a secondary class power). Both slots are equipped gear and do not occupy backpack inventory slots. The active slot and other weapon are displayed in the HUD and saved. At the sanctuary, select a backpack weapon and choose Set backup (B / Y in the quick inventory); the previous backup is returned to your inventory unless it is the ancestral relic, which returns to its relic record. Equip active replaces whichever slot is currently drawn. The crafting station can target the active or the other equipped weapon; appearance and assembly edits apply to the active weapon. During a wave, swapping requires attack recovery and adds a 500 ms delay. Each weapon independently retains its durability, evolution, materials, enchantment and cosmetics.
+**Weapon loadouts:** Every class starts with a primary and a lightweight backup. Wizard, Sorcerer, Warlock, Necromancer, Summoner, Druid, Ranger and Monk receive a dagger; Warrior, Berserker, Paladin, Rogue, Cleric and Spellsword receive a short sword. A short sword deals 20 base damage with a 9 stamina cost, 140 ms windup and 480 ms recovery before component and character modifiers. Daggers are faster and consume less stamina. Backup attacks work even with empty mana. Swap with **B**, a tap of **Y**, or the viewport's weapon button (hold Y for a secondary class power). Both slots are equipped gear and do not occupy backpack inventory slots. The active slot and other weapon are displayed in the HUD and saved. At the sanctuary, select a backpack weapon and choose Set backup (B / Y in the quick inventory); the previous backup is returned to your inventory unless it is the ancestral relic, which returns to its relic record. Equip active replaces whichever slot is currently drawn. The Armory can customize the active or backup weapon independently. During a wave, swapping requires attack recovery and adds a 500 ms delay. Each weapon independently retains its durability, evolution, materials, enchantment and cosmetics.
 
 **Favorites:** Open Inventory, mark a weapon or potion type with its star (or X on the controller), then open Favorites. Keep up to eight favorites, including an awakened ancestral relic. Select a favorite weapon to swap after attack recovery; select a potion to consume one from your actual stock. Bookmarking does not create inventory items or potions. Empty potion types remain bookmarked, and sold/lost weapons are automatically removed. Favorites persist with the character across server restarts. Menus leave the multiplayer simulation running, so open them somewhere safe.
 
-Use the minimap to locate enemies. Each cleared dungeon unlocks the next region. Return to the cathedral using the entrance portal or Return to Cathedral button to reveal the next gate. The golden minimap marker shows the available gate; earlier doors stay visible as cleared. Up to seven recent gates are displayed. Treasure chests appear during combat; a chest may be a hidden mimic. Regular third-wave Wardens adapt to repeated techniques/spells; mythic floors use their own encounters instead. Archers appear from wave two, shielded Sentinels from wave four. Nearby party members receive shared progression and materials on enemy defeat.
+### Multi-floor expeditions
+
+The first expedition has three floors; later expeditions have four. Clear enemies on a floor, explore for optional treasure, then locate the physical descent at the far end. The gold marker appears once the exit is discovered. Approach, face it and interact with G / D-pad up. Every living connected party member must gather and ready there. The next floor has a new seed, layout, enemies, chests and hazards. The final floor ends at a boss and extraction gate, returning the party to the cathedral and unlocking the next expedition. Resource restoration after each cleared floor remains. You can save and leave a cleared floor from the Party menu.
+
+Enemies now remain dormant outside their awareness radius, so exploration and scouting matter. A nearby or visible enemy activates and pursues the party. Optional chests contain personalized equipment and supplies; a chest may be a hidden mimic. Cleared-floor loot exploration remains available before descending.
 
 ### Cathedral service stations
 
-Walk to a station, face its prop and press **G** or **D-pad up**. The station panel displays the services available there. Press Escape or controller B to close and resume movement. Blue minimap markers indicate stations; the Expedition menu lists their distances. The server validates the station and range at every service operation.
+Walk to a service, face its prop and press G / D-pad up. Blue minimap markers identify stations. The server validates proximity and service eligibility.
 
 | Station | Services |
 |---|---|
-| Forge & Anvil | Smithing, repairs, shaping, tempering, mythic forge and salvage |
-| Alchemy laboratory | Potions and experimental infusions |
-| Enchanting altar | Enchantments and words of power |
-| Rune lectern | Rune research, custom spell circles and glyph inscription |
+| Expedition quartermaster | Purchase potions, tonics, backpacks and bags; repair equipment with gold |
+| Rune lectern | Spell circles and glyph inscription; rare runes discovered in treasure |
 | Martial training | Stances, conditional styles, body augmentations and multiclassing |
-| Tailoring workbench | Backpacks and bags of holding |
-| Equipment armory | Appearance and functional assembly |
+| Equipment armory | Free visual-only weapon and armor customization |
 | Account bank | Deposit and withdraw |
 | Aether Exchange | Sell, list and buy inventory items |
 | Community library | Publish spells/gear and recover eligible echoes |
-| Profession guild | Specialize, fulfill or cancel specialist orders |
 | Ancestral altar | Restore resources and manage ancestral relics |
 
-Personal inventory, favorites, weapon swapping and previously trained spells/styles remain accessible while adventuring. Body augmentation changes require the martial station. Recipes are restricted to the appropriate station, and work orders are posted at the recipe station and managed at the guild. Defeated characters return to the ancestral altar so they can restore even when unable to walk. First full dungeon clearance restores living party members to full health, mana and stamina.
+Smithing, metallurgy, crafting, enchanting, alchemy, functional assembly and profession work orders are reserved for the standalone RPG. Their browser menus and actions have been removed. Existing save data and previously acquired equipment remain compatible. The original design and legacy implementation are retained for future standalone development.
 
 ### Advanced spellcraft and martial training
 
@@ -111,21 +111,19 @@ Use Draw a rune to trace one of six discovered fictional glyphs with the mouse. 
 
 Custom martial styles now have a name, three saved profile slots, eight moves and optional move conditions. The sequence skips a condition that is not satisfied, such as After parry, After evade, Low stamina or Target staggered. When no condition matches, the default technique is used. The Styles quick menu equips saved profiles after recovery; switching body augmentations requires sanctuary access. Purchased augmentations can be re-equipped without paying again. Progression remains based on landed melee hits.
 
-### Cooperative equipment workshop
+### Equipment, enchantments and supplies
 
-1. Have a friend visit the Profession Guild and specialize in Smithing or Enchanting. They must approach the corresponding forge or enchanting altar, face it, and press G / D-pad up to open the station.
-2. While in the cathedral, open Inventory → Character & backpack. Under Cooperative workshop, choose your active weapon, backup, armor or an item from your backpack.
-3. Choose the friend at the occupied station, then the exact work and optional inscription modifier. The quote shows required raw ingredients and the specialist discount. Send the request to reserve those ingredients.
-4. Your friend sees the request under Requested work at their station. They can complete the specified work or decline. The improved item remains in your ownership, retains its ID and EP, and never enters their inventory. They earn profession experience. You can cancel an outstanding request from your panel.
-5. Pending equipment cannot be sold, listed, salvaged or modified. Equipment can still be moved between your own slots. Requests expire after two minutes or when either member disconnects; starting an expedition also refunds reserved supplies. Restarting the server refunds pending supplies when the profile next loads.
+Equipment is found through combat, treasure, boss rewards or the player marketplace. Loot rolls are weighted toward your class's primary weapon, sidearm and armor. Heavy martial classes can find greatswords and warhammers. Enchantment chance increases with depth; boss trophies always have an enchantment and distinctive provenance.
 
-Supported work includes material upgrades, repair, weapon tempering, basic enchantments and compatible words of power. Ancestral relics remain exclusive to the altar. Public orders still support ordinary recipe crafting through the guild. Only one outgoing request per player is allowed. Actual physical proximity, recipient identity, profession, recipe, costs and ownership are checked by the server.
+| Equipment | Randomized effects |
+|---|---|
+| Martial weapons | Ember (damage), Frost Ward (slow), Storm (stagger), Venom (poison) |
+| Staff / scepter | Focus (mana efficiency), Channeling (spell power), Quickcast (faster casting) |
+| Armor | Ward (damage resistance), Resolve (guard defense), Flow (stamina regeneration), Attunement (mana regeneration for arcane classes) |
 
-### Advanced crafting
+The Spellsword can roll martial and casting enchantments. Enchantments have bounded modifiers. Inspect any item in the backpack for effect descriptions. Treasure discovered near allies awards class-relevant equipment to them as well. If an inventory is full, ordinary drops convert to gold.
 
-Visit the corresponding cathedral workbench and select an equipped item in the crafting target selector. The Alchemy laboratory uses two magical reagents and a mixing rhythm. Preview the result before brewing healing, mana, stamina or cleansing infusions. Tonics can be favorited and used during combat. Temper a weapon with a Keen, Enduring, Swift or Balanced profile for tradeoffs in damage, attack timing and maximum durability. Re-inscribing words of power provides weapon or armor effects; potency, efficiency and stability change the actual combat statistics. The existing profession levels advance with each completed activity.
-
-Equipment appearance now supports the active and backup weapons separately, armor head/cape/shoulder overlays, and a direction-selectable sprite preview. Individual overlay positions remain approximate and depend on the base sprite. Select an unwanted backpack item and choose Salvage at the sanctuary to reclaim ordinary crafting resources and some EP-dependent materials.
+The quartermaster sells healing and greater healing potions, mana/stamina/cleansing tonics, backpack upgrades and bags of holding. Repair costs one gold per three missing durability, rounded up. Equipment appearance remains free and preserves all combat statistics, material, EP and enchantment.
 
 ### Mythic expeditions and loot
 
@@ -136,9 +134,13 @@ Equipment appearance now supports the active and backup weapons separately, armo
 | 7 | Lich | Destroy the phylactery; elemental attacks and bounded undead summons |
 | 9 | Elemental Dragon | Element shown on the cathedral gateway, themed hoard, breath and claw phases |
 
-The mythic sequence repeats every eight floors. Dragon elements rotate across six variants. Guardian wards, ember zones, ink disruption, fragment splitting, coiled defenses, time distortion and repeated-spell resistance distinguish the regional regular enemies. Defeated bosses award finite rare components to the killer and nearby party members. Dragon drops retain the elemental provenance. At the cathedral, visit Forge & Anvil, select an owned component and the active weapon, other equipped weapon or armor. Forging uses the rare drop plus three generic materials; scales support armor and weapons, while fangs and claws support weapons. A Dragon Scale staff or scepter lowers spell cost and casting time. Element-matched armor mitigates the corresponding magical effect. Unused horns, bones, essences and other rare ingredients remain in mythic stock for later recipe expansion. Lich loot can unlock a rune and recover one eligible historical weapon.
+The mythic sequence repeats every eight floors. Dragon elements rotate across six variants. Guardian wards, ember zones, ink disruption, fragment splitting, coiled defenses, time distortion and repeated-spell resistance distinguish regional enemies. Mythic bosses directly award class-appropriate enchanted trophy equipment, including dragon scales, fangs and claws, Hydra materials and Lich shard gear. Dragon affinity is preserved. A Dragon Scale staff or scepter lowers spell cost and casting time. Element-matched armor mitigates the corresponding magical effect. Lich treasure can unlock rare runes and recover a historical weapon.
 
-Between waves, return to the cathedral and interact with the physical service stations. Restore health, bank carried gold, withdraw in sets of five, select inventory items to equip/sell/list/archive. Kills grant class-specific weapons or armor, XP, materials, gold and weapon EP. Materials improve metallurgy, enchantment, storage and restoration. Potion crafting stocks consumable healing potions; Greater Potion restores 85 HP. Crafting uses named ingredients, with generic materials as the solo fallback. Choose a weapon or armor as the crafting target. Profession levels are tracked separately. Post one specialist order by reserving ingredients; another member of the party with the matching profession can fulfill it for a gold/experience reward. Orders are cancelled and ingredients restored on leaving, dying or restarting. Rune Research unlocks Void and Radiance. Inscribe up to three spell slots and equip them during an expedition using 1–3. Successful strikes improve mastery of the chosen technique or spell signature. Select profession for a matching crafting discount. Craft a rare Greatsword at the smithing station using the new recipe; it is heavy, slow and powerful. The equipment appearance panel provides color presets, independently customizable cloth/trim/metal colors, heraldry choices and plate or cloth sprite styles. At level three choose a second class. Combine up to three elemental runes with Bolt, Cone or Nova and an optional Focus or Lingering modifier, choose a stance/technique and customize equipment appearance. Buy escrowed gear with banked gold in the Aether Exchange. Publish learned spell configurations to the community Library. Death loses carried gold and inventory, records an echo, and generates a descendant with a parent-derived ancestry and randomized talent. The lineage records up to 20 ancestors. Your initial ancestral relic preserves its identity and EP. Reach level three and five worthiness points (boss kills and parries) to awaken it. Reforge its weapon form at the sanctuary for five materials, or equip the awakened relic in place of the current weapon. Restore after death for free.
+Between expeditions, bank gold, sell surplus equipment and replenish supplies. An augmentation costs 40 gold on initial unlock at level three; the ancestral altar reforges an awakened relic for 50 gold. Character progression, favorites, EP evolution, class powers, multiclassing, rune spellcraft, martial styles, marketplace, echoes and descendants remain available. Death loses carried gold and inventory and records an echo. The initial ancestral relic preserves its identity and EP. Restore a defeated descendant at the altar for free.
+
+### Performance
+
+Open Controls and select Low (480 × 270 / 20 FPS), Balanced (640 × 360 / 30 FPS), or High (960 × 540 / 60 FPS). These are target frame rates, dependent on hardware. The fixed-resolution canvas, cached sprite/prop rendering, map snapshot reuse and dormant enemy logic keep rendering and networking bounded. Low is intended for weaker systems.
 
 ## Troubleshooting
 
@@ -156,7 +158,7 @@ Between waves, return to the cathedral and interact with the physical service st
 ## Developer commands
 
 Linux/macOS: python3 server.py. Windows: py -3 server.py.
-Tests: python -m unittest -v test_game test_simulation test_workshop test_party
+Tests: python -m unittest -v test_game test_simulation test_workshop test_party test_expeditions
 Syntax: python -m py_compile server.py rules.py; node --check web/game.js; node --check web/input.js. Controller mapping verification: node tools/test_input.js; node tools/test_runes.js. Optional browser smoke: python tools/test_browser.py (Playwright and Chromium required for development only; set AETHER_CHROMIUM to the executable path when using an existing Chromium install).
 Configuration: --host, --port and AETHER_DB environment variable. Optional art rebuild: python tools/build_assets.py PATH_TO_ART_KIT_01 PATH_TO_ART_KIT_02 (requires Pillow, NumPy and SciPy only when regenerating the atlas). No additional game runtime libraries are needed.
 SQLite schema is initialized automatically at startup; no database or credentials are shipped.

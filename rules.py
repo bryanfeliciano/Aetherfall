@@ -78,6 +78,8 @@ def dungeon(seed,version=2,theme=None):
     """Connected room-and-corridor map; version one preserves older saves."""
     if version==1:
         return legacy_dungeon(seed)
+    if version in (17,18):return stronghold_dungeon(seed,mythic=version==18)
+    if version in (19,20):return catacomb_dungeon(seed,mythic=version==20)
     if version in (9,10):
         return organic_dungeon(seed,theme,mythic=version==10)
     if version in (11,12):
@@ -419,7 +421,7 @@ def cave_dungeon(seed,theme,mythic=False):
         if opened==3:break
     return [''.join(row) for row in grid]
 
-LAYOUT_NAMES={9:'Dungeon',10:'Dungeon',11:'Cave',12:'Cave',13:'Labyrinth',14:'Labyrinth',15:'Pit',16:'Pit'}
+LAYOUT_NAMES={9:'Dungeon',10:'Dungeon',11:'Cave',12:'Cave',13:'Labyrinth',14:'Labyrinth',15:'Pit',16:'Pit',17:'Stronghold',18:'Stronghold',19:'Catacombs',20:'Catacombs'}
 
 def layout_name(version):
     return LAYOUT_NAMES.get(version,'Cave' if version in (7,8) else 'Dungeon')
@@ -476,6 +478,50 @@ def pit_dungeon(seed,mythic=False):
     pier_x=rng.randint(17,22);floor(pier_x,9,pier_x+2,9+rng.randint(2,4))
     floor(35,7,38,11)
     if mythic:floor(27,17,37,27)
+    return [''.join(row) for row in grid]
+
+def stronghold_dungeon(seed,mythic=False):
+    """Fortified galleries surrounding a central court; gate positions vary."""
+    rng=random.Random(seed);w,h=45,33;grid=[['#']*w for _ in range(h)]
+    def floor(x1,y1,x2,y2):
+        for y in range(y1,y2):
+            for x in range(x1,x2):grid[y][x]='.'
+    floor(1,1,7,6);floor(5,3,12,6)
+    # Ring galleries and connecting entrance.
+    floor(10,4,42,7);floor(10,4,13,30);floor(39,4,42,30);floor(10,27,42,30)
+    floor(17,11,35,25)
+    # Gates opening into the courtyard through randomized outer wall locations.
+    gx=rng.randint(20,29);gy=rng.randint(13,21)
+    floor(gx,6,gx+2,12);floor(gx+3,24,gx+5,28)
+    floor(12,gy,18,gy+2);floor(34,gy-2,40,gy)
+    # Four guard halls remain physically connected to the main watch galleries.
+    for x,y in ((13,7),(29,7),(13,23),(29,23)):
+        rw=rng.randint(4,7);rh=rng.randint(3,4)
+        floor(x,y,x+rw,y+rh)
+    # Upper galleries touch the north ring; lower galleries touch the south ring.
+    for x in (14,32):floor(x,6,x+1,11);floor(x,24,x+1,28)
+    if mythic:floor(22,14,34,24)
+    return [''.join(row) for row in grid]
+
+def catacomb_dungeon(seed,mythic=False):
+    """Long tomb galleries with alternating alcoves, crosscuts and crypt chambers."""
+    rng=random.Random(seed);w,h=45,33;grid=[['#']*w for _ in range(h)]
+    def floor(x1,y1,x2,y2):
+        for y in range(y1,y2):
+            for x in range(x1,x2):grid[y][x]='.'
+    floor(1,1,7,6)
+    galleries=[6,14+rng.randrange(-1,2),22+rng.randrange(-1,2),30+rng.randrange(-1,2),38]
+    for x in galleries:
+        floor(x,4,x+2,30)
+        for y in range(6,28,4):
+            width=rng.randint(2,4);side=rng.choice((-1,1))
+            if side<0:floor(x-width,y,x+1,y+2)
+            else:floor(x+1,y,x+2+width,y+2)
+    for a,b in zip(galleries,galleries[1:]):
+        y=rng.choice((7,12,17,22,27));floor(a,y,b+2,y+2)
+        y2=rng.choice((5,10,15,20,25));floor(a,y2,b+2,y2+1)
+    floor(5,3,8,6)
+    if mythic:floor(29,19,43,30)
     return [''.join(row) for row in grid]
 
 def item(cls, material='Iron', kind=None):
@@ -633,14 +679,14 @@ def normalize_style_conditions(moves,conditions=None):
 def martial_slots(hits):
     return 2+(hits>=6)+(hits>=15)
 
-def validate_style(player,moves,augment,conditions=None):
+def validate_style(player,moves,augment,conditions=None,browser=False):
     if not player['training_open']: raise ValueError('Complete your first wave to unlock style training')
     if not isinstance(moves,list) or not 1<=len(moves)<=martial_slots(player['martial_hits']) or any(move not in MARTIAL_MOVES for move in moves):
         raise ValueError('Choose trained moves within your style slot limit')
     normalize_style_conditions(moves,conditions)
     if augment not in AUGMENTS: raise ValueError('Unknown augmentation')
     if augment!='None' and augment!=player['augmentation'] and augment not in player.get('unlocked_augments',[]):
-        if player['level']<3 or player['materials']<4: raise ValueError('Augmentation requires level 3 and four materials')
+        if player['level']<3 or player['gold' if browser else 'materials']<(40 if browser else 4):raise ValueError('Augmentation requires level 3 and '+('40 gold' if browser else 'four materials'))
 
 # Game-defined modular equipment choices. Defaults preserve earlier balance.
 COMPONENTS={
