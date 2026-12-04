@@ -145,3 +145,5 @@ main:has(#game[style*="block"]){max-width:1800px;padding:10px}
 
 .creation-grid [hidden]{display:none!important}
 #appearanceStatus{min-height:1.3em;color:#c4d9b7;font-size:14px;margin:8px 0 0}
+
+.smith-preview{display:flex;align-items:center;gap:12px;margin:10px 0}.smith-preview canvas{width:96px;height:96px;image-rendering:pixelated;background:#11151b;border:1px solid #6c5540}.smith-stats{width:100%;border-collapse:collapse;margin:8px 0}.smith-stats th,.smith-stats td{padding:5px;border-bottom:1px solid #443b32;text-align:right}.smith-stats th:first-child,.smith-stats td:first-child{text-align:left}.smith-better{color:#91e3a4;font-weight:bold}.smith-worse{color:#ff9494;font-weight:bold}#smithAvailable{width:auto}

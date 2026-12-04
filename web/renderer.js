@@ -194,6 +194,7 @@
    let key=state.seed+':'+state.hub+':'+state.safe+':'+state.floor+':'+state.cleared+':'+state.theme;if(key===worldKey)return worldProps;worldKey=key;worldProps=[];
    if(state.hub){
      for(const station of state.stations||[])worldProps.push({...station,station:station.id});
+     if((state.stations||[]).some(s=>s.id==='blacksmith'))worldProps.push({kind:'Forge',x:4.6,y:7.5,size:.85});
      for(const [x,y] of [[8,8],[8,11],[16,8],[16,11]])worldProps.push({kind:'Brazier',x,y,size:.85});
      for(const gate of state.gateways||[])worldProps.push({...gate,kind:gate.available?'ArcaneDoorOpen':'ArcaneDoorClosed',size:2.1,title:gate.theme+' · '+(gate.layout||'Dungeon')+(gate.encounter?' · '+gate.encounter:'')+(gate.available?' · OPEN':' · CLEARED'),gate:true});
      return worldProps;

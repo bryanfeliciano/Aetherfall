@@ -1,4 +1,4 @@
-# Aetherfall — Alpha 0.15 private beta preview
+# Aetherfall — Alpha 0.16 private beta preview
 
 A local first-person dungeon expedition for one to four players. Python 3.11+ and a modern desktop browser are the only runtime requirements.
 
@@ -16,7 +16,7 @@ A local first-person dungeon expedition for one to four players. Python 3.11+ an
 
 Stop the old server with Ctrl+C. Back up your current folder and save.db. Extract this ZIP into a separate folder and copy your existing save.db into it while both servers are stopped. Start the new server on the same address and port, and use the same browser profile to retain your account token. Existing character records receive defaults for the new fields, including a class-appropriate sidearm and a favorites list. Keep the old folder and database backup until you have confirmed the upgrade. If the browser displays an older interface, refresh it with Ctrl+F5.
 
-## Character creation and private parties (Alpha 0.15)
+## Character creation and private parties (Alpha 0.16)
 
 Choose Create new character in the starting ledger, then name, class, ancestry and starting talent. Vitality adds 10 base HP, Attunement adds 10 base mana, and Resolve reduces guard damage. Choose armor silhouette, helmet, faceplate, breastplate, pauldrons, cape, palette, heraldry, trim, grip, crossguard, blade style and pommel with live sprite previews. Sword-family shape options are shown for relevant weapons. The starting outfit remains editable at the Armory. All appearance changes are free and purely cosmetic. Weapon and armor statistics come from found equipment and progression. Existing characters retain their equipment and progression.
 
@@ -38,7 +38,7 @@ See [BETA_DEPLOYMENT.md](BETA_DEPLOYMENT.md) for complete Windows, LAN and priva
 - All active living players must ready up together. Join during a sanctuary. The room supports four players. Departing players become inactive after 25 seconds and are removed after a sanctuary timeout. Rejoin using the same browser and room code to resume while the server is running.
 - On restart, personal progress, gear, bank, map seed, wave, enemy HP and last checkpointed character position/resources survive. Resume using the same room code and browser token. Active expeditions are checkpointed approximately once per second and immediately when persistent combat rewards or transactions change. A disconnected living party pauses if nobody is active. Combat timers restart on load. A different room code begins a separate expedition when the prior room is no longer occupied.
 
-## Interface and expedition layouts (Alpha 0.15)
+## Interface and expedition layouts (Alpha 0.16)
 
 The open-air cathedral sanctuary has a rotating starry sky above its Gothic walls and pillars. The freestanding archway rendering path has been removed. The expedition view uses a separate location and menu header, larger explored map, and a full-width combat HUD. HP, mana, stamina, both weapon slots, spells, potions and interaction actions are visible in the HUD. Click Character to open the full-screen workspace. The Backpack page shows equipped items, inventory capacity and the selected item's details. At a sanctuary station, Station and Backpack tabs switch between services without leaving the station. Esc or controller B returns to gameplay; D-pad navigation uses the existing panel controls.
 
@@ -93,6 +93,7 @@ Walk to a service, face its prop and press G / D-pad up. Blue minimap markers id
 | Station | Services |
 |---|---|
 | Expedition quartermaster | Purchase potions, tonics, backpacks and bags; repair equipment with gold |
+| Master Orvan, blacksmith | Commission weapons using collected components and carried gold; compare active or backup gear |
 | Rune lectern | Spell circles and glyph inscription; rare runes discovered in treasure |
 | Martial training | Stances, conditional styles, body augmentations and multiclassing |
 | Equipment armory | Free visual-only weapon and armor customization |
@@ -101,7 +102,7 @@ Walk to a service, face its prop and press G / D-pad up. Blue minimap markers id
 | Community library | Publish spells/gear and recover eligible echoes |
 | Ancestral altar | Restore resources and manage ancestral relics |
 
-Smithing, metallurgy, crafting, enchanting, alchemy, functional assembly and profession work orders are reserved for the standalone RPG. Their browser menus and actions have been removed. Existing save data and previously acquired equipment remain compatible. The original design and legacy implementation are retained for future standalone development.
+Master Orvan is an NPC in the west sanctuary aisle. Face him and interact to open his commission menu. Choose a weapon type, optionally filter for craftable recipes, then choose a material. Green numbers with upward markers indicate improvements; red numbers with downward markers indicate tradeoffs. Lower stamina, mana and timing values are improvements. The quote shows owned/required components and carried gold. Orders consume those resources and deliver a new weapon to your backpack. The equipped weapon remains in place until you choose to equip the new one. Enemies and chests award ordinary components, and bosses award mythic components in addition to direct loot. Player-run smithing, metallurgy, enchanting, alchemy, functional assembly and profession work orders remain reserved for the standalone RPG. Existing save data and previously acquired equipment remain compatible.
 
 ### Advanced spellcraft and martial training
 

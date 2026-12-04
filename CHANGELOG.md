@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16 private beta preview — NPC blacksmith
+
+- Master Orvan, a weathered veteran smith with a custom pixel sprite and sanctuary forge.
+- Fixed-price weapon commissions across all eleven weapon types, four common materials and discovered mythic components.
+- Craftable filter, component cost breakdown, weapon sprite preview and color-coded active/backup equipment comparisons.
+- Server-side proximity, inventory, component and gold validation with persistent delivery.
+- Ordinary components from enemies and chests, mythic components from bosses, and shared nearby-party rewards.
+- Quote payload reused until equipment, inventory, currency or components change.
+
 ## 0.15 private beta preview — Multi-floor expeditions and focused browser gameplay
 - Crafting, enchanting, alchemy, metallurgy and cooperative profession work orders reserved for the standalone RPG; browser menus and endpoints disabled.
 - Three-floor initial expedition and four-floor later runs with physical descents, party readiness, final boss extraction and persistent floor checkpoints.

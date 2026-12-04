@@ -1,4 +1,4 @@
-# Alpha 0.15 private beta preview verification
+# Alpha 0.16 private beta preview verification
 
 - 45 Python gameplay and HTTP integration test methods pass, including linked compilation and validation, named spell persistence, conditional move selection and profile switching, augmentation purchase, tonic brewing and consumption, temper/repair, enchanting, backup components, visual part persistence and salvage ownership.
 - Node recognized all six glyph guide templates in both stroke directions; degenerate and locked inputs rejected.
@@ -43,3 +43,5 @@ Alpha 0.14: 61 Python tests passed, including a new cosmetic stat invariance reg
 Alpha 0.15: 65 Python test methods passed. Four new tests cover two-client three-floor descent and extraction, return/start skip rejection, static map snapshot reuse, deterministic 200 stronghold/catacomb variants, 490 class-directed boss loot rolls, spell enchantment effects, gold merchant transactions and distant enemy awareness. The browser API rejects all deferred crafting/profession actions. Native rendering, input and rune checks remain available; real Windows/browser/controller verification is pending.
 
 Native Canvas render profile fixture (12 frames each): 480×270 6.68 ms, 640×360 5.93 ms, 960×540 5.83 ms. These short warmed/cold sample timings are not hardware FPS or comparative performance guarantees. Input/glyph/customization checks passed.
+
+Alpha 0.16: two additional regression tests cover real HTTP station entry, remote order rejection, unknown recipe rejection, exact gold and component deductions, repeated unaffordable commission rejection, unchanged equipped item, quote cache reuse, persistent new item, legacy crafting rejection, full inventory rejection, and elemental mythic commissions. All 67 Python tests passed together. Controller, rune and cosmetic sprite checks passed, as did JS syntax and HTML ID checks. A native Canvas2D sanctuary rendering with the blacksmith sprite averaged 13.80 ms over five frames in this environment. The live browser smoke was attempted, but the Playwright Chromium executable is missing. Visual menu behavior and physical Windows/controller input still need live testing.

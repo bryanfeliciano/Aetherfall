@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id), c=$('view'),ctx=c.getContext('2d');let token=localStorage.aetherToken||'',account=localStorage.aetherAccount||token,state=null,a=0,busy=false,keys={},pending=[],mouseHeld=false,mouseGuard=false,errorUntil=0;const W=c.width,H=c.height,FOV=1.05;
-async function api(action,extra={}){let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,room:$('room').value,known_map:state?.map_key,...extra})});let j=await res.json();if(j.error)throw Error(j.error);if(j.map_key&&!j.map&&state?.map_key===j.map_key)j.map=state.map;return j}
+async function api(action,extra={}){let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,room:$('room').value,known_map:state?.map_key,known_smith:state?.smith_key,...extra})});let j=await res.json();if(j.error)throw Error(j.error);if(j.map_key&&!j.map&&state?.map_key===j.map_key)j.map=state.map;if(j.smith_key&&!j.smith&&state?.smith_key===j.smith_key)j.smith=state.smith;return j}
 let savedCharacters=[];
 const creationFields={creationTalent:['None','Vitality','Attunement','Resolve'],creationArmor:['Plate','Cloth','Royal Plate'],creationPalette:['Ash','Crimson','Azure','Verdant','Ivory','Silver Ward','Golden Court','Black Iron','Forest Watch'],creationHeraldry:['None','Sun','Raven','Cross','Star','Diamond','Crescent','Wolf','Tower','Flame'],creationTrim:['Bronze','Silver','Gold'],creationFinish:['Matte','Polished'],creationGuard:['Cross','Ring','Wing','None'],creationBlade:['Original','Broad','Tapered','Flamberge','Curved'],creationPommel:['Original','Wheel','Faceted','Stopper','None'],creationGrip:['Leather','Cloth'],creationHead:['Default','Helm','Sallet','Hood','Great Helm','Barbute'],creationShoulders:['Default','Pauldrons','Mantle','Rounded','Fluted','Winged'],creationBreastplate:['Default','Fluted','Brigandine','Ribbed'],creationFaceplate:['Default','Visor','Slit','Grille'],creationCape:['Default','Cape']};
 for(const [id,values] of Object.entries(creationFields))for(const value of values)$(id).add(new Option(value,value));
@@ -275,6 +275,7 @@ function renderStation(){
  paintWorkshopIcon('stationIcon',station.kind);
  $('stationHelp').textContent='Services available at this station. Use the Backpack tab to select equipment.';
  if(station.id==='merchant')renderMerchant();
+ if(station.id==='blacksmith')renderSmith();
 }
 function renderWorkspace(){
  const atStation=panelMode==='station'&&state?.hub&&state.me.station;
@@ -429,6 +430,43 @@ function renderMerchant(){
    entry.querySelector('button').disabled=p.gold<price||(id==='pack'&&p.pack>=1)||(id==='bag'&&p.pack>=2);
  }
 }
+// The server quotes all costs and comparison values; the client selects a recipe ID.
+let smithKey='';
+const smithLabels={damage:['Attack damage',false],reach:['Reach',false],stamina:['Stamina',true],windup:['Windup (ms)',true],recovery:['Recovery (ms)',true],durability:['Max durability',false],mana:['Spell mana (%)',true],cast:['Cast time (%)',true],power:['Spell power (%)',false]};
+function renderSmith(){
+ if(!state?.smith)return;
+ const p=state.me,smith=state.smith,kind=$('smithKind'),recipe=$('smithRecipe');
+ const kinds=[...new Set(smith.recipes.map(r=>r.gear.kind))];
+ if(!kind.options.length){for(const k of kinds)kind.add(new Option(k,k));kind.value=p.weapon.kind;}
+ const options=smith.recipes.filter(r=>r.gear.kind===kind.value&&(!$('smithAvailable').checked||r.craftable)).sort((a,b)=>Number(b.craftable)-Number(a.craftable));
+ const key=JSON.stringify([options,smith.stock,p.gold,p.items.length,smith.current,$('smithCompare').value,recipe.value,p.notice]);
+ if(key===smithKey)return;smithKey=key;
+ const selected=recipe.value;
+ recipe.replaceChildren(...options.map(r=>new Option((r.craftable?'✓ Craftable · ':'')+r.gear.material+' '+r.gear.kind+(r.gear.affinity?' · '+r.gear.affinity:'')+' — '+r.gold+'g',r.id)));
+ if(options.some(r=>r.id===selected))recipe.value=selected;
+ const choice=options.find(r=>r.id===recipe.value);
+ $('smithCompare').options[0].textContent='Active · '+p.weapon.material+' '+p.weapon.kind;
+ $('smithCompare').options[1].textContent='Backup · '+p.backup_weapon.material+' '+p.backup_weapon.kind;
+ $('smithBalance').textContent=p.gold+' carried gold · '+(state.capacity-p.items.length)+' free backpack slots';
+ $('smithStats').replaceChildren();$('smithCost').replaceChildren();
+ $('smithCommission').disabled=!choice?.craftable;
+ $('smithNotice').textContent=p.notice||'';
+ const canvas=$('smithPreview'),ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);
+ if(!choice){$('smithCost').textContent='No matching craftable weapon. Gather more components or change the filter.';return;}
+ AetherRenderer.loaded.then(()=>{if(recipe.value===choice.id){ctx.clearRect(0,0,canvas.width,canvas.height);AetherRenderer.previewEquipment(ctx,choice.gear,'weapon',p.ancestry);}});
+ for(const [name,required,owned] of [['Gold',choice.gold,p.gold],...Object.entries(choice.cost).map(([k,v])=>[k,v,smith.stock[k]||0])]){
+   const line=document.createElement('div');line.textContent=name+' · '+owned+' / '+required;line.className=owned>=required?'smith-better':'smith-worse';$('smithCost').append(line);
+ }
+ const old=smith.current[$('smithCompare').value];
+ for(const [stat,[label,lower]] of Object.entries(smithLabels)){
+   const tr=document.createElement('tr'),diff=choice.stats[stat]-old[stat],better=lower?diff<0:diff>0;
+   for(const value of [label,old[stat],choice.stats[stat]]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+   if(diff){tr.lastChild.className=better?'smith-better':'smith-worse';tr.lastChild.textContent+=' '+(better?'▲':'▼');tr.lastChild.title=better?'Improvement':'Tradeoff';}
+   $('smithStats').append(tr);
+ }
+}
+for(const id of ['smithKind','smithRecipe','smithCompare','smithAvailable'])$(id).onchange=()=>{smithKey='';renderSmith();};
+$('smithCommission').onclick=()=>queue('commission_weapon',{recipe:$('smithRecipe').value});
 function row(parent,label,fn,button){let div=document.createElement('div');div.className='item';let span=document.createElement('span');span.textContent=label;div.append(span);if(button){let b=document.createElement('button');b.textContent=button;b.onclick=fn;div.append(b)}else div.onclick=fn;parent.append(div);return div}
 let editorStateKey='';
 function updateUI(){

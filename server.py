@@ -1,4 +1,4 @@
-import json, math, random, time, threading, secrets, sqlite3, os, argparse, copy
+import hashlib, json, math, random, time, threading, secrets, sqlite3, os, argparse, copy
 from collections import deque, Counter
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -45,6 +45,7 @@ ALTAR_SPAWN=(18.8,9.5)
 # One authoritative station layout, used for interaction checks and client props.
 STATIONS={
     'merchant':dict(title='Expedition quartermaster',kind='MerchantTable',x=3.5,y=4.5,size=1.1),
+    'blacksmith':dict(title='Master Orvan — Blacksmith',kind='BlacksmithNPC',x=3.5,y=7.5,size=1.05),
     'forge':dict(title='Forge & Anvil',kind='Forge',x=3.5,y=4.5,size=1.1),
     'alchemy':dict(title='Alchemy laboratory',kind='AlchemyBench',x=3.5,y=14.5,size=1.05),
     'enchant':dict(title='Enchanting altar',kind='OrbPedestal',x=9.5,y=4.5,size=1.15),
@@ -58,12 +59,12 @@ STATIONS={
     'guild':dict(title='Profession guild',kind='StudyDesk',x=3.5,y=7.5,size=1.05),
     'altar':dict(title='Ancestral altar',kind='Altar',x=20.5,y=9.5,size=2.5),
 }
-BROWSER_STATIONS=('merchant','rune','martial','armory','bank','exchange','library','altar')
+BROWSER_STATIONS=('merchant','blacksmith','rune','martial','armory','bank','exchange','library','altar')
 STANDALONE_ACTIONS=frozenset(('craft','order','fulfill_order','cancel_order','request_equipment','accept_equipment','cancel_equipment','reject_equipment','forge_mythic','temper','salvage','brew','inscribe_words','assemble_equipment','profession'))
 SUPPLY_PRICES={'potion':8,'greater_potion':18,'mana_tonic':12,'stamina_tonic':12,'cleansing_tonic':12,'pack':60,'bag':150}
 PROFESSION_STATIONS={'Smithing':'forge','Alchemy':'alchemy','Enchanting':'enchant','Tailoring':'tailoring','Runecrafting':'rune'}
 STATION_ACTIONS={
-    'purchase_supply':'merchant','repair_gear':'merchant',
+    'purchase_supply':'merchant','repair_gear':'merchant','commission_weapon':'blacksmith',
     'forge_mythic':'forge','temper':'forge','salvage':'forge','brew':'alchemy','inscribe_words':'enchant',
     'spellbook':'rune','train_style':'martial','clear_style':'martial','stance':'martial','multiclass':'martial',
     'assemble_equipment':'armory','appearance':'armory','profession':'guild','fulfill_order':'guild','cancel_order':'guild',
@@ -365,6 +366,7 @@ def interact_chest(r,t,p):
         chest['state']='opened'
         p['gold']+=12+r['wave']*3
         if not r.get('browser_edition'):p['materials']+=2
+        else: smith_drops(p,r,3)
         gear=give_loot(p,r,treasure=True)
         p['potions']+=1
         if rng.random()<.25:p['greater_potions']+=1
@@ -463,6 +465,12 @@ def give_loot(p,r,*,treasure=False,boss=None):
     gear=roll_loot(p,r['floor'],treasure=treasure,boss=boss);p['items'].append(gear)
     return gear
 
+def smith_drops(p,r,count=1):
+    pool=['ore','coal']
+    if r['wave']>=2:pool.append('silver')
+    if r['wave']>=3:pool.append('obsidian')
+    for _ in range(count):p['resources'][rng.choice(pool)]+=1
+
 def award(t,p,r,e):
     p['gold']+=5+r['wave']
     if not r.get('browser_edition'):
@@ -471,6 +479,7 @@ def award(t,p,r,e):
         if r['wave']>=2:drops.append('silver')
         if r['wave']>=3:drops.append('obsidian')
         for resource in rng.sample(drops,2):p['resources'][resource]+=1
+    else:smith_drops(p,r,2)
     p['xp']+=10;p['weapon']['ep']+=2
     if p['xp']>=p['level']*25:
         p['xp']-=p['level']*25;level_up(p,heal=True)
@@ -484,11 +493,11 @@ def award_mythic(p,e,legacy_materials=True):
     kind=e['kind'];element=e.get('element','')
     materials=list(BOSS_LOOT.get(kind,()))
     if kind=='Dragon':materials.append('DragonScale')
-    if legacy_materials:
-        for material in materials:
+    for material in materials:
+        if legacy_materials or material in MYTHIC_FORGE:
             key=material+(':'+element if element else '')
             p['mythic_materials'][key]=p['mythic_materials'].get(key,0)+1
-        p['materials']+=3
+    if legacy_materials:p['materials']+=3
     p['gold']+=25
     if kind=='Lich':
         missing=[rune for rune in DISCOVERABLE_RUNES if rune not in p['known_runes']]
@@ -583,7 +592,9 @@ def defeat(r,t,p,e):
         if math.hypot(ally['x']-e['x'],ally['y']-e['y'])>6: continue
         ally['gold']+=max(1,r['wave']//2);ally['xp']+=5
         if not r.get('browser_edition'):ally['materials']+=1
-        elif e['kind'] not in BOSSES and rng.random()<.35:give_loot(ally,r)
+        else:
+            smith_drops(ally,r)
+            if e['kind'] not in BOSSES and rng.random()<.35:give_loot(ally,r)
         if e['kind'] in ('Warden',*BOSSES): ally['worthiness']+=2
         if e['kind'] in BOSSES:award_mythic(ally,e,not r.get('browser_edition'));give_loot(ally,r,boss=e)
         if ally['relic'] and ally['level']>=3 and ally['worthiness']>=5: ally['relic']['awakened']=True
@@ -858,6 +869,65 @@ def advance_profession(p,specialty=None):
 def max_durability(gear):
     profile=TEMPER_PROFILES.get(gear.get('temper','Balanced'),TEMPER_PROFILES['Balanced'])
     return round(MATERIALS[gear['material']][1]*profile[1])
+
+# NPC commissions use fixed server-side recipes and existing persistent component stocks.
+SMITH_BASE={
+    'Iron':(12,{'ore':2}), 'Steel':(25,{'ore':3,'coal':2}),
+    'Silver':(35,{'ore':2,'silver':2}), 'Obsidian':(45,{'obsidian':3,'coal':2}),
+}
+
+def smith_stats(p,gear):
+    damage,reach,cost,windup,recovery=WEAPONS[gear['kind']]
+    strength,energy,timing=component_factors(gear,'weapon')
+    damage=(damage+MATERIALS[gear['material']][0]+gear['ep']//8+(p['level']-1)*2)*strength
+    if gear['durability']<=0:damage*=.5
+    if gear['enchant']=='Ember':damage+=5*word_power(gear)
+    cost=math.ceil(cost*energy)
+    if gear.get('word_modifier')=='Efficient':cost=max(1,math.ceil(cost*.9))
+    mana=cast=power=1.
+    if gear['kind'] in ('Staff','Scepter') and gear['material'] in ('Dragon Scale','Lich Shard'):
+        mana=.8 if gear['material']=='Dragon Scale' else .88
+        cast=.85
+    if gear['enchant']=='Focus':mana*=1-.16*word_power(gear)
+    if gear['enchant']=='Quickcast':cast*=1-.15*word_power(gear)
+    if gear['enchant']=='Channeling':power*=1+.12*word_power(gear)
+    if gear.get('word_modifier')=='Efficient':mana*=.9
+    return dict(damage=round(damage,2),reach=reach,stamina=cost,windup=round(windup*timing*1000),
+                recovery=round(recovery*timing*(.92 if gear.get('word_modifier')=='Stable' else 1)*1000),
+                durability=max_durability(gear),mana=round(mana*100),cast=round(cast*100),power=round(power*100))
+
+def smith_catalog(p):
+    stock={key:p['resources'].get(key,0) for key in ('ore','coal','silver','obsidian')}
+    stock.update({key:count for key,count in p['mythic_materials'].items() if key.split(':')[0] in MYTHIC_FORGE and count>0})
+    materials=[(material,material,gold,cost,'') for material,(gold,cost) in SMITH_BASE.items()]
+    for key in sorted(p['mythic_materials']):
+        base,_,element=key.partition(':')
+        if base in MYTHIC_FORGE and p['mythic_materials'][key]>0:
+            material=MYTHIC_FORGE[base][0]
+            materials.append((key,material,60+3*MATERIALS[material][0],{key:1,'ore':2},element))
+    recipes=[]
+    for key,material,gold,cost,element in materials:
+        for kind in WEAPONS:
+            gear=dict(kind=kind,material=material,ep=0,durability=MATERIALS[material][1],enchant='None')
+            if element:gear['affinity']=element
+            if material=='Manticore Stinger':gear['enchant']='Venom'
+            recipes.append(dict(id=key+'|'+kind,gear=gear,gold=gold,cost=cost,stats=smith_stats(p,gear),
+                                craftable=p['gold']>=gold and all(stock.get(k,0)>=v for k,v in cost.items()) and len(p['items'])<capacity(p)))
+    return dict(stock=stock,recipes=recipes,current={slot:smith_stats(p,p[slot]) for slot in ('weapon','backup_weapon')})
+
+def commission_weapon(p,recipe_id):
+    recipe=next((recipe for recipe in smith_catalog(p)['recipes'] if recipe['id']==recipe_id),None)
+    if not recipe:raise ValueError('Unknown blacksmith commission')
+    if not recipe['craftable']:raise ValueError('Need components, carried gold and a free backpack slot')
+    template=recipe['gear']
+    gear=item(p['cls'],template['material'],template['kind'])
+    gear.update(template,provenance='Master Orvan')
+    if template['material'] not in SMITH_BASE:gear['mythic_source']=recipe_id.split('|')[0].split(':')[0]
+    for key,count in recipe['cost'].items():
+        stock=p['resources'] if key in p['resources'] else p['mythic_materials']
+        stock[key]-=count
+    p['gold']-=recipe['gold'];p['items'].append(gear)
+    p['notice']='Master Orvan completed your '+gear['material']+' '+gear['kind']
 
 def apply_gear_recipe(gear,recipe):
     if recipe in MATERIALS:
@@ -1223,6 +1293,8 @@ def sanctuary(action,q,t,p,r):
         for hero in r['players'].values():
             x,y=ALTAR_SPAWN if hero['hp']<=0 else HUB_SPAWN;hero.update(x=x,y=y,a=0,ready=False,station=None,notice='Returned to the cathedral')
         r['status']='Cathedral sanctuary — next gate revealed'
+    elif action=='commission_weapon':
+        commission_weapon(p,q.get('recipe'))
     elif action=='purchase_supply':
         supply=q.get('value');price=SUPPLY_PRICES.get(supply)
         if price is None:raise ValueError('Unknown supply')
@@ -1694,6 +1766,10 @@ class Handler(SimpleHTTPRequestHandler):
                     if db.in_transaction or action in ('start','leave','potion','greater_potion','interact','disarm_trap','throw_pebble'):
                         checkpoint(code,r);db.commit()
                     result=copy.deepcopy(snapshot(r,t,p))
+                    if p.get('station')=='blacksmith' and in_hub(r):
+                        quote_state=[p['level'],p['gold'],len(p['items']),p['pack'],p['weapon'],p['backup_weapon'],p['resources'],p['mythic_materials']]
+                        result['smith_key']=hashlib.sha256(json.dumps(quote_state,sort_keys=True).encode()).hexdigest()
+                        if q.get('known_smith')!=result['smith_key']:result['smith']=smith_catalog(p)
                     result['stations']=[station for station in result['stations'] if station['id'] in BROWSER_STATIONS]
                     result.update(orders=[],equipment_orders=[],equipment_recipes={},recipes={})
                     for key in ('resources','profession_levels','mythic_materials','order_escrow','equipment_escrow','materials','profession','skill'):

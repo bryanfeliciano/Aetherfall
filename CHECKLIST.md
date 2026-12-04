@@ -17,7 +17,8 @@ Status: T = implemented with an automated test of the identified path; I = imple
 | Inventory, pack, bag | T | Capacity test |
 | Rune spellcraft | P | Four-ring linked compiler, forms/modifiers/mastery, named grimoire and six recognized glyphs; general arbitrary graph drawing pending |
 | Martial customization | P | Conditional moves, three saved profiles, eight moves, augmentation unlocks; richer pose sets pending |
-| Smithing/metallurgy/enchanting/alchemy | Excluded | Reserved for standalone RPG; browser actions disabled |
+| NPC blacksmith | Implemented and HTTP-tested | Fixed weapon commissions, resource costs, active/backup stats and persistent delivery |
+| Player smithing/metallurgy/enchanting/alchemy | Excluded | Reserved for standalone RPG; browser actions disabled |
 | Cooperative professions | Excluded | Standalone RPG only; legacy design retained |
 | Gothic entry menu and workshop interfaces | I | Full-screen tabbed workspace, data-driven HUD, inventory inspector and sprite previews; live browser verification pending |
 | Full dungeon-clear restoration | T | Living party HP, mana, stamina, harmful statuses; optional mimic cannot repeat refill |

@@ -183,3 +183,7 @@ print(len(manifest),'sprite cells;',sum(f.stat().st_size for f in OUT.iterdir())
 import build_customization
 import build_cosmetic_parts
 import build_expedition_assets
+
+# Restore the NPC sprite and atlas entry after rebuilding the base assets.
+import runpy
+runpy.run_path(str(ROOT / "tools" / "build_blacksmith.py"))
